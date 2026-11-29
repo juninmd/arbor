@@ -2358,7 +2358,9 @@ impl App {
                 }
             }
             PromptKind::GoTo => {
-                let value = self.chosen_suggestion().unwrap_or(value);
+                let picked = self.chosen_suggestion();
+                let typed = picked.is_none().then(|| value.clone());
+                let value = picked.unwrap_or(value);
                 let expanded = if let Some(rest) = value.strip_prefix('~') {
                     dirs::home_dir().map(|h| h.join(rest.trim_start_matches(['/', '\\']))).unwrap_or_else(|| PathBuf::from(&value))
                 } else {
@@ -2373,6 +2375,13 @@ impl App {
                     let task = self.navigate(pane, parent.to_path_buf());
                     self.tab_mut().focus_on_load = vec![target];
                     task
+                } else if let Some(result) =
+                    typed.filter(|_| crate::address_cmd::enabled()).and_then(|t| crate::address_cmd::start(&t, &dir))
+                {
+                    match result {
+                        Ok(()) => Task::none(),
+                        Err(e) => self.notify(e, true),
+                    }
                 } else {
                     self.notify(format!("Caminho não encontrado: {}", target.display()), true)
                 }
