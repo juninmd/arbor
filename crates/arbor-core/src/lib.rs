@@ -9,6 +9,8 @@ pub mod entry;
 pub mod frecency;
 pub mod fuzzy;
 pub mod group;
+pub mod journal;
+pub mod limiter;
 pub mod lockers;
 pub mod ops;
 pub mod rename;

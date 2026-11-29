@@ -11,6 +11,7 @@ mod columns;
 mod commands;
 mod complete;
 mod computer;
+mod copy_opts;
 mod diff;
 mod discovery;
 mod folder_views;

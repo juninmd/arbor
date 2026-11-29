@@ -57,3 +57,18 @@ Medido numa máquina só, sem disco NVMe; o ganho depende da latência por arqui
   dela é o tempo que a thread ficou presa. Cada bloqueio acima do limite (padrão 50 ms) vai para o stderr.
   Desligado, não custa nada. Use com `F12` para provar fluidez em GPU real.
 * Paleta: **Teste de velocidade desta pasta** lista, ordena e filtra a pasta aberta e mostra os tempos na tela.
+
+## Cópia segura: diário, retomar, conferir, limitar
+
+Em `settings` (`~/.config/arbor/settings`), pela paleta:
+
+| Comando | Chave | Efeito |
+|---|---|---|
+| Conferir cópias byte a byte | `copy_verify=true` | relê origem e cópia antes de dar o nome final; falha apaga o `.arbor-part` |
+| Limite de velocidade da cópia | `copy_limit_mbps=10\|50\|100\|0` | teto do total entre todas as threads |
+| Retomar cópia interrompida | | continua do diário em `~/.config/arbor/jobs/` |
+
+Cópias com 50 arquivos ou mais (ou um arquivo de 64 MiB ou mais) gravam antes do 1º byte um diário (`crc32<TAB>tipo<TAB>campos`,
+sincronizado no disco) com o plano e vão marcando os arquivos prontos. O diário é apagado quando a cópia acaba, com
+sucesso, erro ou cancelamento: só uma queda o deixa. Linha com soma errada, e tudo depois dela, é ignorada. Ao abrir, o
+arbor avisa que há uma cópia interrompida. Retomar mantém as decisões de conflito e só copia o que não tem o nome final.
