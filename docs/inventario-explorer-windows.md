@@ -101,3 +101,5 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 * Comandos na barra de endereço (`Ctrl+L`, `code .`, `wt`, `cmd` + Enter): o texto é lido primeiro como lugar; só sem lugar a
   primeira palavra vira programa do PATH (nome simples, sem shell), iniciado na pasta aberta. `address_commands=false` em
   `settings` desliga.
+* Abrir com por tipo (paleta: "Editar abrir com por tipo"): `rs,toml = code | nvim-qt` no arquivo `open`; o primeiro programa
+  que existir abre no duplo clique, sem mexer nos padrões do sistema.

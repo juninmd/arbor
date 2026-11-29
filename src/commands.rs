@@ -123,6 +123,7 @@ pub enum Cmd {
     EditKeys,
     ReloadKeys,
     EditColors,
+    EditOpenRules,
     ReloadColors,
     SetDefault,
     UnsetDefault,
@@ -254,6 +255,7 @@ pub const ALL: &[Cmd] = &[
     Cmd::EditKeys,
     Cmd::ReloadKeys,
     Cmd::EditColors,
+    Cmd::EditOpenRules,
     Cmd::ReloadColors,
     Cmd::SetDefault,
     Cmd::UnsetDefault,
@@ -388,6 +390,7 @@ impl Cmd {
             Cmd::EditKeys => "Editar atalhos",
             Cmd::ReloadKeys => "Recarregar atalhos",
             Cmd::EditColors => "Editar filtros de cor (pintar nomes por máscara)",
+            Cmd::EditOpenRules => "Editar abrir com por tipo (programa de cada extensão)",
             Cmd::ReloadColors => "Recarregar filtros de cor",
             Cmd::SetDefault => "Usar o arbor para abrir pastas (explorer padrão)",
             Cmd::UnsetDefault => "Voltar a abrir pastas no gerenciador do sistema",
@@ -519,6 +522,7 @@ impl Cmd {
             | Cmd::EditKeys
             | Cmd::ReloadKeys
             | Cmd::EditColors
+            | Cmd::EditOpenRules
             | Cmd::ReloadColors => String::new(),
             Cmd::Palette => format!("{m}+Shift+P"),
         }

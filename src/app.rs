@@ -2043,6 +2043,10 @@ impl App {
                 Ok(f) => self.notify(format!("Editando {}. Salve e use \"Recarregar atalhos\".", f.display()), false),
                 Err(e) => self.notify(format!("Atalhos: {e}"), true),
             },
+            Cmd::EditOpenRules => match crate::open_rules::ensure_file().and_then(|f| launch::open_default(&f).map(|_| f)) {
+                Ok(f) => self.notify(format!("Editando {}. Vale já no próximo duplo clique.", f.display()), false),
+                Err(e) => self.notify(format!("Abrir com por tipo: {e}"), true),
+            },
             Cmd::EditColors => match crate::colors::ensure_file().and_then(|f| launch::open_default(&f).map(|_| f)) {
                 Ok(f) => self.notify(format!("Editando {}. Salve e use \"Recarregar filtros de cor\".", f.display()), false),
                 Err(e) => self.notify(format!("Filtros de cor: {e}"), true),
