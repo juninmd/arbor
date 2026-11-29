@@ -13,7 +13,7 @@ use std::path::Path;
 const LABEL_W: f32 = 132.0;
 
 fn line<'a>(k: String, v: String) -> Element<'a, Message> {
-    row![text(k).size(12).style(theme::ink3).width(LABEL_W), text(v).size(12.5).width(Fill).wrapping(Wrapping::WordOrGlyph)]
+    row![text(k).size(theme::TEXT_SM).style(theme::ink3).width(LABEL_W), text(v).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::WordOrGlyph)]
         .spacing(12)
         .into()
 }
@@ -36,7 +36,7 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
     };
     let head = row![
         hero,
-        column![text(name).font(theme::DISPLAY).size(17).wrapping(Wrapping::WordOrGlyph), text(kind).size(12).style(theme::ink3)]
+        column![text(name).font(theme::DISPLAY).size(theme::TEXT_HEAD).wrapping(Wrapping::WordOrGlyph), text(kind).size(theme::TEXT_SM).style(theme::ink3)]
             .spacing(3)
             .width(Fill)
     ]
@@ -44,7 +44,7 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
     .align_y(Alignment::Center);
 
     let table: Element<_> = match props {
-        None => center(text("Lendo…").size(12.5).style(theme::ink3)).height(120).into(),
+        None => center(text("Lendo…").size(theme::TEXT_BODY).style(theme::ink3)).height(120).into(),
         Some(list) => {
             let mut rows = Column::new().spacing(9);
             // Pasta: o conteúdo vem da contagem do preview (com teto; "+" quando passou dele).
@@ -63,9 +63,9 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
     };
     let footer = row![
         kbd("Esc".into()),
-        text("fecha").size(11.5).style(theme::ink3),
+        text("fecha").size(theme::TEXT_SM).style(theme::ink3),
         space().width(Fill),
-        button(text("Fechar").size(13)).padding([7, 16]).on_press(Message::CloseOverlay).style(theme::primary),
+        button(text("Fechar").size(theme::TEXT_BODY)).padding([7, 16]).on_press(Message::CloseOverlay).style(theme::primary),
     ]
     .spacing(6)
     .align_y(Alignment::Center);

@@ -53,10 +53,10 @@ pub fn bar(app: &App) -> Element<'_, Message> {
         let b = button(icon(ic, 15.0, color)).padding([5, 8]).on_press_maybe(on.then_some(Message::Run(cmd))).style(theme::ghost);
         let sc = cmd.shortcut();
         let tip = if sc.is_empty() { cmd.label().to_string() } else { format!("{}  {sc}", cmd.label()) };
-        tooltip(b, text(tip).size(12), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
+        tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
     };
     let labeled = |ic: Icon, label: &'static str, msg: Option<Message>| -> Element<'_, Message> {
-        let content = row![icon(ic, 14.0, theme::now().ink2), text(label).size(12.5)].spacing(6).align_y(Alignment::Center);
+        let content = row![icon(ic, 14.0, theme::now().ink2), text(label).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
         button(content).padding([5, 9]).on_press_maybe(msg).style(theme::ghost).into()
     };
     let new = labeled(Icon::Plus, "Novo", app.enabled(Cmd::NewFolder).then_some(Message::OpenMenu(MenuKind::New)));
@@ -96,18 +96,18 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
         let on = app.enabled(cmd);
         let hot = m.selected == Some(i);
         let ic: Element<_> = match icon_of(cmd) {
-            None if app.checked(cmd) => text("✓").size(13).width(14).style(theme::accent).into(),
+            None if app.checked(cmd) => text("✓").size(theme::TEXT_BODY).width(14).style(theme::accent).into(),
             Some(ic) => icon(ic, 14.0, if on { theme::now().ink2 } else { theme::alpha(theme::now().ink3, 0.5) }),
             None => space().width(14).into(),
         };
-        let label = text(cmd.label()).size(12.5).width(Fill).wrapping(Wrapping::None).style(move |t: &Theme| {
+        let label = text(cmd.label()).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None).style(move |t: &Theme| {
             if on {
                 text::Style { color: Some(theme::tokens(t).ink) }
             } else {
                 theme::ink3(t)
             }
         });
-        let sc = text(cmd.shortcut()).font(theme::MONO).size(10.5).style(theme::ink3);
+        let sc = text(cmd.shortcut()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
         let content = row![ic, label, sc].spacing(10).align_y(Alignment::Center);
         let b = button(content)
             .height(ITEM_H)
@@ -152,10 +152,10 @@ const JUMP_ROWS: usize = 14;
 /// Subpastas do "›" ou histórico de Voltar/Avançar.
 pub fn jump<'a>(app: &'a App, j: &'a Jump) -> Element<'a, Message> {
     let Some(items) = &j.items else {
-        return floating(app, container(text("Lendo…").size(12.5).style(theme::ink3)).padding([6, 10]).into(), j.at, ITEM_H + 12.0);
+        return floating(app, container(text("Lendo…").size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(), j.at, ITEM_H + 12.0);
     };
     if items.is_empty() {
-        return floating(app, container(text("Sem subpastas").size(12.5).style(theme::ink3)).padding([6, 10]).into(), j.at, ITEM_H + 12.0);
+        return floating(app, container(text("Sem subpastas").size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(), j.at, ITEM_H + 12.0);
     }
     let current = &app.tab().path;
     let mut col = Column::new().spacing(0);
@@ -163,7 +163,7 @@ pub fn jump<'a>(app: &'a App, j: &'a Jump) -> Element<'a, Message> {
         let hot = j.selected == Some(i);
         let here = path == current;
         let content =
-            row![icon(Icon::Folder, 14.0, theme::now().hues.ice), text(label.as_str()).size(12.5).width(Fill).wrapping(Wrapping::None)]
+            row![icon(Icon::Folder, 14.0, theme::now().hues.ice), text(label.as_str()).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None)]
                 .spacing(10)
                 .align_y(Alignment::Center);
         let b = button(content)
@@ -182,7 +182,7 @@ pub fn jump<'a>(app: &'a App, j: &'a Jump) -> Element<'a, Message> {
 /// Na Lixeira a barra troca para o que faz sentido ali, como no Explorer.
 fn trash_bar(app: &App) -> Element<'_, Message> {
     let b = |ic: Icon, cmd: Cmd| -> Element<'_, Message> {
-        let content = row![icon(ic, 14.0, theme::now().ink2), text(cmd.label()).size(12.5)].spacing(6).align_y(Alignment::Center);
+        let content = row![icon(ic, 14.0, theme::now().ink2), text(cmd.label()).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
         button(content).padding([5, 9]).on_press_maybe(app.enabled(cmd).then_some(Message::Run(cmd))).style(theme::ghost).into()
     };
     row![b(Icon::Up, Cmd::Restore), b(Icon::Trash, Cmd::Purge), separator_v(), b(Icon::Trash, Cmd::EmptyTrash)]

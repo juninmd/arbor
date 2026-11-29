@@ -884,7 +884,7 @@ impl App {
     }
 
     pub fn title(&self) -> String {
-        format!("{} — arbor", self.tab().title())
+        format!("{} · arbor", self.tab().title())
     }
 
     fn set_palette(&mut self, p: crate::palettes::Palette) -> Task<Message> {

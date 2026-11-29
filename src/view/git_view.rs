@@ -22,12 +22,12 @@ fn change_color(c: Change) -> Color {
 pub fn marker<'a>(tab: &Tab, path: &std::path::Path, is_dir: bool) -> Option<Element<'a, Message>> {
     let c = *tab.git.as_ref()?.children.get(path)?;
     let color = change_color(c);
-    let mark = if is_dir { text("●").size(8) } else { text(c.letter()).font(theme::MONO).size(11) };
+    let mark = if is_dir { text("●").size(8) } else { text(c.letter()).font(theme::MONO).size(theme::TEXT_XS) };
     Some(mark.style(move |_: &Theme| text::Style { color: Some(color) }).into())
 }
 
 fn tip<'a>(content: impl Into<Element<'a, Message>>, lines: Vec<String>) -> Element<'a, Message> {
-    let body = column(lines.into_iter().map(|l| text(l).size(12).into())).spacing(3);
+    let body = column(lines.into_iter().map(|l| text(l).size(theme::TEXT_SM).into())).spacing(3);
     tooltip(content, body, tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
 }
 
@@ -59,7 +59,7 @@ fn summary(g: &GitInfo) -> Vec<String> {
 }
 
 fn colored<'a>(s: String, color: Color) -> Element<'a, Message> {
-    text(s).font(theme::MONO).size(11).style(move |_: &Theme| text::Style { color: Some(color) }).into()
+    text(s).font(theme::MONO).size(theme::TEXT_XS).style(move |_: &Theme| text::Style { color: Some(color) }).into()
 }
 
 /// "⎇ main  ⧉ wt  ↑2 ↓1  +12 −3  6": cabe na barra; o detalhe fica na dica.
@@ -67,12 +67,12 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     let g = tab.git.as_ref()?;
     let ink2 = theme::now().ink2;
     let mut r = Row::new().spacing(7).align_y(Alignment::Center);
-    r = r.push(icon(Icon::Branch, 13.0, theme::CORAL)).push(text(super::shorten(&g.branch, 28)).font(theme::UI_BOLD).size(11.5));
+    r = r.push(icon(Icon::Branch, 13.0, theme::CORAL)).push(text(super::shorten(&g.branch, 28)).font(theme::UI_BOLD).size(theme::TEXT_SM));
     if let Some(w) = &g.worktree {
-        r = r.push(row![icon(Icon::Copy, 11.0, ink2), text(super::shorten(w, 18)).size(11)].spacing(3).align_y(Alignment::Center));
+        r = r.push(row![icon(Icon::Copy, 11.0, ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)].spacing(3).align_y(Alignment::Center));
     }
     if g.ahead > 0 || g.behind > 0 {
-        r = r.push(text(format!("↑{} ↓{}", g.ahead, g.behind)).font(theme::MONO).size(11).style(theme::ink2));
+        r = r.push(text(format!("↑{} ↓{}", g.ahead, g.behind)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink2));
     }
     if g.added_lines > 0 || g.removed_lines > 0 {
         r = r.push(colored(format!("+{}", g.added_lines), theme::MINT)).push(colored(format!("−{}", g.removed_lines), theme::CORAL));
@@ -95,7 +95,7 @@ pub fn remote<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     let url = tab.git.as_ref()?.remote.as_deref()?;
     let label = url.split_once("://").map_or(url, |(_, rest)| rest);
     let content =
-        row![icon(Icon::Link, 12.0, theme::now().ink2), text(super::shorten(label, 34)).size(11.5)].spacing(5).align_y(Alignment::Center);
+        row![icon(Icon::Link, 12.0, theme::now().ink2), text(super::shorten(label, 34)).size(theme::TEXT_SM)].spacing(5).align_y(Alignment::Center);
     let b = button(content).padding([3, 9]).on_press(Message::Run(Cmd::OpenRemote)).style(theme::pill(theme::now().accent, false));
     Some(tip(b, vec![format!("Abrir no navegador: {url}")]))
 }
@@ -107,7 +107,7 @@ pub fn hidden<'a>(tab: &Tab, showing: bool) -> Option<Element<'a, Message>> {
     }
     let label = if tab.hidden == 1 { "1 oculto".to_string() } else { format!("{} ocultos", arbor_core::human_count(tab.hidden)) };
     let ink = if showing { theme::now().ink } else { theme::now().ink2 };
-    let content = row![icon(Icon::Eye, 13.0, ink), text(label).size(11.5)].spacing(5).align_y(Alignment::Center);
+    let content = row![icon(Icon::Eye, 13.0, ink), text(label).size(theme::TEXT_SM)].spacing(5).align_y(Alignment::Center);
     let b = button(content).padding([3, 9]).on_press(Message::Run(Cmd::ToggleHidden)).style(theme::pill(theme::now().accent, showing));
     let what = if showing { "Esconder os itens ocultos" } else { "Mostrar os itens ocultos" };
     Some(tip(b, vec![format!("{what}  {}", Cmd::ToggleHidden.shortcut())]))

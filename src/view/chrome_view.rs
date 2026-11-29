@@ -60,7 +60,7 @@ fn title_tabs(app: &App) -> Element<'_, Message> {
             .padding(6)
             .on_press(Message::CloseTabAt { pane, index: i })
             .style(theme::ghost);
-        let label = row![tab_icon(p, i), text(shorten(&tab.title(), 26)).size(12.5).width(Fill).wrapping(Wrapping::None), close]
+        let label = row![tab_icon(p, i), text(shorten(&tab.title(), 26)).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None), close]
             .spacing(9)
             .align_y(Alignment::Center);
         let b = button(label)
@@ -92,7 +92,7 @@ fn title_tabs(app: &App) -> Element<'_, Message> {
 
 fn chrome_button<'a>(ic: Icon, msg: Message, tip: &'a str) -> Element<'a, Message> {
     let b = button(container(icon(ic, 15.0, theme::now().ink2)).center(Fill)).width(38).height(32).on_press(msg).style(theme::ghost);
-    tooltip(b, text(tip).size(12), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
+    tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
 }
 
 fn window_button<'a>(ic: Icon, action: WindowAction, close: bool) -> Element<'a, Message> {
@@ -119,7 +119,7 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
             .padding(0)
             .on_press(Message::OpenMenu(MenuKind::Themes))
             .style(theme::ghost),
-        text("Tema e abas").size(12),
+        text("Tema e abas").size(theme::TEXT_SM),
         tooltip::Position::Bottom,
     )
     .padding(8)
@@ -128,7 +128,7 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
     let tabs: Element<_> = if merged(app) {
         super::toolbar(app, app.tab())
     } else if app.vertical_tabs || app.dual {
-        container(text(app.title()).size(12.5).style(theme::ink2).wrapping(Wrapping::None)).center_y(TITLE_H).into()
+        container(text(app.title()).size(theme::TEXT_BODY).style(theme::ink2).wrapping(Wrapping::None)).center_y(TITLE_H).into()
     } else {
         container(title_tabs(app)).height(TITLE_H).align_bottom(TITLE_H).into()
     };
@@ -163,7 +163,7 @@ pub fn tab_rows(app: &App, full: bool) -> Column<'_, Message> {
                 .padding(5)
                 .on_press(Message::CloseTabAt { pane, index: i })
                 .style(theme::ghost);
-            let label = row![tab_icon(p, i), text(tab.title()).size(12.5).width(Fill).wrapping(Wrapping::None), close]
+            let label = row![tab_icon(p, i), text(tab.title()).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None), close]
                 .spacing(9)
                 .align_y(Alignment::Center);
             button(label)
@@ -178,7 +178,7 @@ pub fn tab_rows(app: &App, full: bool) -> Column<'_, Message> {
                 .padding([7, 0])
                 .on_press(Message::SelectTab { pane, index: i })
                 .style(move |t: &Theme, s| theme::side_tab(t, s, selected));
-            tooltip(b, text(tab.title()).size(12), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
+            tooltip(b, text(tab.title()).size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
         };
         let item =
             mouse_area(b).on_middle_press(Message::CloseTabAt { pane, index: i }).on_right_press(Message::TabMenu { pane, index: i });
@@ -196,10 +196,10 @@ pub fn new_tab_button(app: &App, full: bool) -> Element<'_, Message> {
             .padding([7, 0])
             .on_press(Message::NewTabIn(pane))
             .style(theme::ghost);
-        return tooltip(b, text("Nova aba").size(12), tooltip::Position::Right).padding(8).style(theme::tooltip).into();
+        return tooltip(b, text("Nova aba").size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into();
     }
     button(
-        row![icon(Icon::Plus, 14.0, theme::now().ink2), text("Nova aba").size(12.5), space().width(Fill), kbd(Cmd::NewTab.shortcut())]
+        row![icon(Icon::Plus, 14.0, theme::now().ink2), text("Nova aba").size(theme::TEXT_BODY), space().width(Fill), kbd(Cmd::NewTab.shortcut())]
             .spacing(9)
             .align_y(Alignment::Center),
     )

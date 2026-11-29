@@ -20,6 +20,13 @@ pub const UI_BOLD: Font = Font { weight: iced::font::Weight::Bold, ..Font::with_
 pub const DISPLAY: Font = Font { weight: iced::font::Weight::Semibold, ..Font::with_name("Sora") };
 pub const MONO: Font = Font::with_name("JetBrains Mono");
 
+// Escala tipográfica: quatro passos de corpo (denso, como um explorador pede) e um de destaque.
+pub const TEXT_XS: f32 = 11.0;
+pub const TEXT_SM: f32 = 12.0;
+pub const TEXT_BODY: f32 = 13.0;
+pub const TEXT_TITLE: f32 = 15.0;
+pub const TEXT_HEAD: f32 = 17.0;
+
 // ---------- cores ----------
 
 const fn rgb(hex: u32) -> Color {

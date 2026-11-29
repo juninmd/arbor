@@ -114,7 +114,7 @@ fn place_icon(label: &str) -> (Icon, Color) {
 }
 
 fn heading(label: &str) -> Element<'_, Message> {
-    container(text(label.to_uppercase()).font(theme::UI_BOLD).size(10).style(theme::ink3)).padding(Padding::new(4.0).left(10.0)).into()
+    container(text(label).font(theme::UI_BOLD).size(theme::TEXT_SM).style(theme::ink3)).padding(Padding::new(4.0).left(10.0)).into()
 }
 
 // ---------- painel ----------
@@ -146,12 +146,12 @@ fn tabs_bar<'a>(app: &App, p: &'a Pane, pane: usize, pane_active: bool) -> Eleme
         let selected = i == p.active;
         let color = if selected { theme::now().hues.ice } else { theme::now().ink3 };
         let ic = if tab.locked { Icon::Lock } else { Icon::Folder };
-        let mut label = row![icon(ic, 14.0, color), text(shorten(&tab.title(), 24)).size(12).wrapping(Wrapping::None)]
+        let mut label = row![icon(ic, 14.0, color), text(shorten(&tab.title(), 24)).size(theme::TEXT_SM).wrapping(Wrapping::None)]
             .spacing(7)
             .align_y(Alignment::Center);
         if p.tabs.len() > 1 {
             label =
-                label.push(button(text("×").size(13)).padding([0, 5]).on_press(Message::CloseTabAt { pane, index: i }).style(theme::ghost));
+                label.push(button(text("×").size(theme::TEXT_BODY)).padding([0, 5]).on_press(Message::CloseTabAt { pane, index: i }).style(theme::ghost));
         }
         let b = button(label)
             .padding([6, 11])
@@ -179,7 +179,7 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         .id(tab.filter_id())
         .on_input(move |value| Message::FilterChanged { tab: id, value })
         .on_submit(Message::FilterSubmit)
-        .size(12.5)
+        .size(theme::TEXT_BODY)
         .padding(Padding::from([6, 10]).left(30.0))
         .width(if tab.filter.is_empty() { 150 } else { 210 })
         .style(theme::input);
@@ -196,9 +196,9 @@ fn latency_badge(tab: &Tab) -> Option<Element<'_, Message>> {
     let ms = elapsed.as_secs_f64() * 1000.0;
     let slow = ms > 150.0;
     let label = format!("{} · {}", human_count(n), fmt_ms(ms));
-    let badge = container(text(label).font(theme::MONO).size(10.5)).padding([3, 7]).style(move |t: &Theme| theme::latency(t, slow));
+    let badge = container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 7]).style(move |t: &Theme| theme::latency(t, slow));
     Some(
-        tooltip(badge, text("Tempo para listar e ordenar esta pasta").size(12), tooltip::Position::Bottom)
+        tooltip(badge, text("Tempo para listar e ordenar esta pasta").size(theme::TEXT_SM), tooltip::Position::Bottom)
             .padding(8)
             .style(theme::tooltip)
             .into(),
@@ -276,7 +276,7 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     if first > 0 {
         let hidden = segments[first - 1].1.clone();
         r = r.push(
-            button(text("«").size(13).style(theme::ink3))
+            button(text("«").size(theme::TEXT_BODY).style(theme::ink3))
                 .padding([4, 6])
                 .on_press(Message::JumpOpen { kind: JumpKind::Ancestors, dir: Some(hidden) })
                 .style(theme::ghost),
@@ -294,7 +294,7 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
 fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
     if let Some(err) = &tab.error {
         return center(
-            column![text("Não foi possível abrir a pasta").font(theme::DISPLAY).size(15), text(err.as_str()).size(12).style(theme::danger)]
+            column![text("Não foi possível abrir a pasta").font(theme::DISPLAY).size(theme::TEXT_TITLE), text(err.as_str()).size(theme::TEXT_SM).style(theme::danger)]
                 .spacing(6)
                 .align_x(Alignment::Center),
         )
@@ -313,7 +313,7 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
             ("Pasta vazia", "F7 cria uma nova pasta aqui")
         };
         let empty = center(
-            column![text(title).font(theme::DISPLAY).size(14).style(theme::ink2), text(hint).size(12).style(theme::ink3)]
+            column![text(title).font(theme::DISPLAY).size(theme::TEXT_BODY).style(theme::ink2), text(hint).size(theme::TEXT_SM).style(theme::ink3)]
                 .spacing(6)
                 .align_x(Alignment::Center),
         );
@@ -341,7 +341,7 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
             _ => "",
         };
         let on = tab.sort.key == key;
-        let t = text(format!("{}{arrow}", label.to_uppercase())).font(theme::UI_BOLD).size(10).style(move |t: &Theme| {
+        let t = text(format!("{label}{arrow}")).font(theme::UI_BOLD).size(theme::TEXT_SM).style(move |t: &Theme| {
             if on {
                 theme::accent(t)
             } else {
@@ -366,7 +366,7 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     let mut r = row![space().width(34), col("Nome", SortKey::Name, Fill, false)].align_y(Alignment::Center);
     for (c, label, key, right) in specs.into_iter().filter(|s| cols.shown(s.0)) {
         // Alça de 10 px entre as colunas (o espaçamento): arrastar muda a largura da coluna à direita.
-        let grip = mouse_area(container(text("│").size(10).style(theme::ink3)).width(10).center_x(10))
+        let grip = mouse_area(container(text("│").size(theme::TEXT_XS).style(theme::ink3)).width(10).center_x(10))
             .interaction(iced::mouse::Interaction::ResizingHorizontally)
             .on_press(Message::ColResizeStart(c));
         r = r.push(grip).push(col(label, key, Length::Fixed(cols.width(c)), right));
@@ -404,8 +404,8 @@ fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
         .width(Fill)
         .style(|t: &Theme| container::Style { background: Some(theme::alpha(theme::tokens(t).ink, 0.12).into()), ..Default::default() });
     let line = row![
-        text(label.as_str()).size(12.5).font(theme::UI_BOLD).style(theme::accent),
-        text(format!("({count})")).size(11).style(theme::ink3),
+        text(label.as_str()).size(theme::TEXT_BODY).font(theme::UI_BOLD).style(theme::accent),
+        text(format!("({count})")).size(theme::TEXT_XS).style(theme::ink3),
         rule
     ]
     .spacing(8)
@@ -439,7 +439,7 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     let strong = selected || cursor;
     let tint = crate::colors::of(&e.name);
     let name =
-        text(shown_name(app, e)).size(13).wrapping(Wrapping::None).width(Fill).font(if strong { theme::UI_BOLD } else { theme::UI }).style(
+        text(shown_name(app, e)).size(theme::TEXT_BODY).wrapping(Wrapping::None).width(Fill).font(if strong { theme::UI_BOLD } else { theme::UI }).style(
             move |t: &Theme| text::Style {
                 color: Some(theme::alpha(tint.unwrap_or(theme::tokens(t).ink), if dim { theme::HIDDEN_ALPHA } else { 1.0 })),
             },
@@ -451,7 +451,7 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     let name: Element<_> = match (&tab.search, place) {
         (Some(_), Some(rel)) => {
             let rel = if rel.as_os_str().is_empty() { ".".to_string() } else { rel.to_string_lossy().into_owned() };
-            column![name, text(rel).size(10.5).font(theme::MONO).wrapping(Wrapping::None).style(theme::ink3)].width(Fill).into()
+            column![name, text(rel).size(theme::TEXT_XS).font(theme::MONO).wrapping(Wrapping::None).style(theme::ink3)].width(Fill).into()
         }
         _ => name.into(),
     };
@@ -462,14 +462,14 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         .align_y(Alignment::Center);
     if cols.shown(Col::Kind) {
         let kind = if drive.is_some() { "Disco".into() } else { kind_label(e) };
-        line = line.push(text(kind).size(11.5).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3));
+        line = line.push(text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3));
     }
     if cols.shown(Col::Size) {
-        line = line.push(text(size).font(theme::MONO).size(11).width(cols.width(Col::Size)).align_x(Alignment::End).style(theme::ink3));
+        line = line.push(text(size).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Size)).align_x(Alignment::End).style(theme::ink3));
     }
     if cols.shown(Col::Modified) {
         line =
-            line.push(text(when).font(theme::MONO).size(11).width(cols.width(Col::Modified)).wrapping(Wrapping::None).style(theme::ink3));
+            line.push(text(when).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Modified)).wrapping(Wrapping::None).style(theme::ink3));
     }
     let cell = container(line)
         .height(ROW_H)
@@ -590,7 +590,7 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
     };
     let tint = crate::colors::of(&e.name);
     let label = text(shorten(shown_name(app, e), 30))
-        .size(12)
+        .size(theme::TEXT_SM)
         .width(Fill)
         .wrapping(Wrapping::None)
         .font(if selected { theme::UI_BOLD } else { theme::UI })
@@ -603,21 +603,21 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
         None if e.is_dir => "Pasta".to_string(),
         None => human_size(e.size),
     };
-    let meta = text(meta).font(theme::MONO).size(10).style(theme::ink3);
+    let meta = text(meta).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
     let body: Element<_> = match mode.shape {
         Shape::Line => row![thumb, label].spacing(8).align_y(Alignment::Center).into(),
         Shape::Tile => {
             // Pasta já diz o tipo no lugar do tamanho; repetir "Pasta" duas vezes só ocupa a linha.
             let mut info = column![label].spacing(3);
             if !e.is_dir || drive.is_some() {
-                info = info.push(text(kind_label(e)).size(11).style(theme::ink3));
+                info = info.push(text(kind_label(e)).size(theme::TEXT_XS).style(theme::ink3));
             }
             row![thumb, info.push(meta)].spacing(10).align_y(Alignment::Center).into()
         }
         Shape::Icon => column![thumb, label, meta].spacing(4).into(),
         Shape::Content => {
-            let kind = text(if drive.is_some() { "Disco".into() } else { kind_label(e) }).size(11).style(theme::ink3);
-            let when = text(human_time(e.modified)).font(theme::MONO).size(10.5).style(theme::ink3);
+            let kind = text(if drive.is_some() { "Disco".into() } else { kind_label(e) }).size(theme::TEXT_XS).style(theme::ink3);
+            let when = text(human_time(e.modified)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
             row![thumb, column![label, kind].spacing(3).width(Fill), column![when, meta].spacing(3).align_x(Alignment::End)]
                 .spacing(12)
                 .align_y(Alignment::Center)
@@ -675,7 +675,7 @@ fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     }
     let mut r = Row::new().spacing(8).align_y(Alignment::Center);
     r = r.push(git_view::pill(tab)).push(git_view::remote(tab)).push(git_view::hidden(tab, show_hidden));
-    r = r.push(text(parts.join("  ·  ")).size(11.5).style(theme::ink3).wrapping(Wrapping::None));
+    r = r.push(text(parts.join("  ·  ")).size(theme::TEXT_SM).style(theme::ink3).wrapping(Wrapping::None));
     if let Some(badge) = latency_badge(tab) {
         r = r.push(badge);
     }
@@ -684,7 +684,7 @@ fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
 
 /// "›" entre os degraus: clicar lista as subpastas daquele nível, como no Explorer.
 fn chevron<'a>(dir: PathBuf) -> Element<'a, Message> {
-    button(text("›").size(12).style(theme::ink3))
+    button(text("›").size(theme::TEXT_SM).style(theme::ink3))
         .padding([4, 4])
         .on_press(Message::JumpOpen { kind: JumpKind::Children, dir: Some(dir) })
         .style(theme::ghost)
@@ -692,7 +692,7 @@ fn chevron<'a>(dir: PathBuf) -> Element<'a, Message> {
 }
 
 fn crumb<'a>(tab: u64, label: String, path: PathBuf, last: bool) -> Element<'a, Message> {
-    let label = text(label).size(12.5).wrapping(Wrapping::None).font(if last { theme::UI_BOLD } else { theme::UI });
+    let label = text(label).size(theme::TEXT_BODY).wrapping(Wrapping::None).font(if last { theme::UI_BOLD } else { theme::UI });
     button(label)
         .padding([4, 7])
         .on_press(Message::NavigateIn { tab, path })
@@ -748,14 +748,14 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
         };
         let actions = row![
             speed_graph(&job.rate.history),
-            text(detail).font(theme::MONO).size(10.5).style(theme::ink3).width(Fill).wrapping(Wrapping::None),
+            text(detail).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3).width(Fill).wrapping(Wrapping::None),
             (!job.queued).then(|| {
-                button(text(if job.paused { "Continuar" } else { "Pausar" }).size(11))
+                button(text(if job.paused { "Continuar" } else { "Pausar" }).size(theme::TEXT_XS))
                     .padding([3, 9])
                     .on_press(Message::PauseJob(job.id))
                     .style(theme::ghost)
             }),
-            button(text(if job.queued { "Tirar da fila" } else { "Cancelar" }).size(11))
+            button(text(if job.queued { "Tirar da fila" } else { "Cancelar" }).size(theme::TEXT_XS))
                 .padding([3, 9])
                 .on_press(Message::CancelJob(job.id))
                 .style(theme::ghost),
@@ -764,7 +764,7 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
         .align_y(Alignment::Center);
         col = col.push(
             column![
-                text(job.label.as_str()).font(theme::UI_BOLD).size(12).wrapping(Wrapping::None),
+                text(job.label.as_str()).font(theme::UI_BOLD).size(theme::TEXT_SM).wrapping(Wrapping::None),
                 progress_bar(0.0..=1.0, pct).length(Fill).girth(5).style(theme::progress),
                 actions
             ]
@@ -776,13 +776,13 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
     }
     if let Some(t) = &app.toast {
         let err = t.error;
-        col = col.push(text(t.text.as_str()).size(12).style(move |th: &Theme| if err { theme::danger(th) } else { theme::ink2(th) }));
+        col = col.push(text(t.text.as_str()).size(theme::TEXT_SM).style(move |th: &Theme| if err { theme::danger(th) } else { theme::ink2(th) }));
     }
     if let Some(fps) = &app.fps {
         let (frames, worst) = fps.stats();
         let slow = worst > 16.7;
         let label = format!("{frames} fps · pior {worst:.1} ms");
-        col = col.push(container(text(label).font(theme::MONO).size(10.5)).padding([3, 8]).style(move |t: &Theme| theme::latency(t, slow)));
+        col = col.push(container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 8]).style(move |t: &Theme| theme::latency(t, slow)));
     }
     Some(opaque(container(col).padding([10, 12]).width(380).style(|t: &Theme| {
         let mut s = theme::glass(t, false);
@@ -799,13 +799,13 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
         UpdateState::Idle => return None,
         UpdateState::Available(u) => row![
             icon(Icon::Bolt, 15.0, theme::now().hues.ice),
-            text(format!("arbor {} disponível", u.version)).font(theme::UI_BOLD).size(12.5),
-            text(format!("você usa a {}", update::CURRENT)).size(11.5).style(theme::ink3).width(Fill),
-            button(text("Atualizar e reiniciar").font(theme::UI_BOLD).size(12))
+            text(format!("arbor {} disponível", u.version)).font(theme::UI_BOLD).size(theme::TEXT_BODY),
+            text(format!("você usa a {}", update::CURRENT)).size(theme::TEXT_SM).style(theme::ink3).width(Fill),
+            button(text("Atualizar e reiniciar").font(theme::UI_BOLD).size(theme::TEXT_SM))
                 .padding([5, 12])
                 .on_press(Message::UpdateInstall)
                 .style(theme::primary),
-            button(text("Depois").size(12)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost),
+            button(text("Depois").size(theme::TEXT_SM)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost),
         ]
         .spacing(10)
         .align_y(Alignment::Center)
@@ -822,16 +822,16 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
             };
             let ready = matches!(p, Progress::Ready);
             let action = if ready {
-                button(text("Reiniciar agora").font(theme::UI_BOLD).size(12))
+                button(text("Reiniciar agora").font(theme::UI_BOLD).size(theme::TEXT_SM))
                     .padding([5, 12])
                     .on_press(Message::UpdateRestart)
                     .style(theme::primary)
             } else {
-                button(text("Cancelar").size(12)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost)
+                button(text("Cancelar").size(theme::TEXT_SM)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost)
             };
             row![
                 icon(Icon::Download, 15.0, theme::now().hues.ice),
-                text(label).size(12).width(Length::FillPortion(2)),
+                text(label).size(theme::TEXT_SM).width(Length::FillPortion(2)),
                 progress_bar(0.0..=1.0, pct).length(Length::FillPortion(3)).girth(5).style(theme::progress),
                 action
             ]
@@ -878,23 +878,23 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
                 .on_input(Message::PromptChanged)
                 .on_submit(Message::PromptSubmit)
                 .padding(10)
-                .size(14)
+                .size(theme::TEXT_BODY)
                 .style(theme::input);
             let suggestions = suggestions(app, *kind);
             let hint: Option<Element<_>> = (*kind == PromptKind::BatchRename).then(|| batch_hint(app, value));
             sheet(
                 column![
-                    text(kind.title()).font(theme::DISPLAY).size(16),
+                    text(kind.title()).font(theme::DISPLAY).size(theme::TEXT_TITLE),
                     input,
                     suggestions,
                     hint,
                     row![
                         kbd("Enter".into()),
-                        text("confirma").size(11.5).style(theme::ink3),
+                        text("confirma").size(theme::TEXT_SM).style(theme::ink3),
                         kbd("Tab".into()),
-                        text("completa").size(11.5).style(theme::ink3),
+                        text("completa").size(theme::TEXT_SM).style(theme::ink3),
                         kbd("Esc".into()),
-                        text("cancela").size(11.5).style(theme::ink3)
+                        text("cancela").size(theme::TEXT_SM).style(theme::ink3)
                     ]
                     .spacing(6)
                     .align_y(Alignment::Center)
@@ -909,12 +909,12 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         Overlay::Jump(j) => return Some(commands_view::jump(app, j)),
         Overlay::Confirm { text: question, action } => sheet(
             column![
-                text("Confirmar").font(theme::DISPLAY).size(16),
-                text(question.as_str()).size(13.5),
+                text("Confirmar").font(theme::DISPLAY).size(theme::TEXT_TITLE),
+                text(question.as_str()).size(theme::TEXT_BODY),
                 row![
                     space().width(Fill),
-                    button(text("Cancelar").size(13)).padding([7, 14]).on_press(Message::CloseOverlay).style(theme::ghost),
-                    button(text(action.verb()).size(13)).padding([7, 14]).on_press(Message::Confirmed).style(theme::primary),
+                    button(text("Cancelar").size(theme::TEXT_BODY)).padding([7, 14]).on_press(Message::CloseOverlay).style(theme::ghost),
+                    button(text(action.verb()).size(theme::TEXT_BODY)).padding([7, 14]).on_press(Message::Confirmed).style(theme::primary),
                 ]
                 .spacing(8)
             ]
@@ -933,7 +933,7 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
         _ => format!("{n} itens já existem no destino"),
     };
     let side = |label: &'static str, info: String| {
-        row![text(label).size(11.5).style(theme::ink3).width(58), text(info).size(11.5).font(theme::MONO).style(theme::ink2)].spacing(6)
+        row![text(label).size(theme::TEXT_SM).style(theme::ink3).width(58), text(info).size(theme::TEXT_SM).font(theme::MONO).style(theme::ink2)].spacing(6)
     };
     let shown: Vec<Element<_>> = clashes
         .iter()
@@ -941,9 +941,9 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
         .map(|c| {
             let newer = c.source_newer();
             let older = !newer && !c.same() && c.source.modified.is_some() && c.dest.modified.is_some();
-            let same = c.same().then(|| text("mesmo tamanho e data").size(11).style(theme::ink3));
+            let same = c.same().then(|| text("mesmo tamanho e data").size(theme::TEXT_XS).style(theme::ink3));
             column![
-                row![text(shorten(&c.name, 52)).size(12.5), same].spacing(8).align_y(Alignment::Center),
+                row![text(shorten(&c.name, 52)).size(theme::TEXT_BODY), same].spacing(8).align_y(Alignment::Center),
                 side("Origem", crate::clash::describe(&c.source, newer)),
                 side("Destino", crate::clash::describe(&c.dest, older)),
             ]
@@ -951,9 +951,9 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
             .into()
         })
         .collect();
-    let more = (n > 4).then(|| text(format!("… e mais {}", n - 4)).size(11.5).style(theme::ink3));
+    let more = (n > 4).then(|| text(format!("… e mais {}", n - 4)).size(theme::TEXT_SM).style(theme::ink3));
     let choice = |label: &'static str, key: &'static str, msg: Message| {
-        button(row![kbd(key.to_string()), text(label).size(12.5)].spacing(8).align_y(Alignment::Center))
+        button(row![kbd(key.to_string()), text(label).size(theme::TEXT_BODY)].spacing(8).align_y(Alignment::Center))
             .padding([6, 12])
             .on_press(msg)
             .style(theme::ghost)
@@ -961,11 +961,11 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
     use arbor_core::ops::Conflict;
     sheet(
         column![
-            text(title).font(theme::DISPLAY).size(16),
+            text(title).font(theme::DISPLAY).size(theme::TEXT_TITLE),
             column(shown).spacing(8),
             more,
             text("Substituir manda o que já existe para a lixeira. Manter os dois cria \"nome (2)\". Só os mais novos substitui onde a origem é mais recente e pula o resto.")
-                .size(11.5)
+                .size(theme::TEXT_SM)
                 .style(theme::ink3),
             row![
                 choice("Substituir", "S", Message::ResolveConflict(Some(Conflict::Replace))),
@@ -993,7 +993,7 @@ fn suggestions(app: &App, kind: PromptKind) -> Element<'_, Message> {
         let hot = app.suggest.selected == Some(i);
         let label = row![
             icon(Icon::Folder, 14.0, theme::now().hues.ice),
-            text(p.to_string_lossy().into_owned()).size(12.5).wrapping(Wrapping::None)
+            text(p.to_string_lossy().into_owned()).size(theme::TEXT_BODY).wrapping(Wrapping::None)
         ]
         .spacing(8)
         .align_y(Alignment::Center);
@@ -1021,7 +1021,7 @@ fn drag_ghost(app: &App) -> Option<Element<'_, Message>> {
         }
         _ => "Solte numa pasta".to_string(),
     };
-    let tag = container(column![text(what).size(12.5).font(theme::UI_BOLD), text(action).size(11.5).style(theme::ink2)].spacing(2))
+    let tag = container(column![text(what).size(theme::TEXT_BODY).font(theme::UI_BOLD), text(action).size(theme::TEXT_SM).style(theme::ink2)].spacing(2))
         .padding([6, 10])
         .style(theme::tooltip);
     Some(container(tag).padding(Padding::new(0.0).left(at.x + 14.0).top(at.y + 14.0)).into())
@@ -1030,23 +1030,23 @@ fn drag_ghost(app: &App) -> Option<Element<'_, Message>> {
 /// Ajuda e prévia ao vivo da renomeação em lote.
 fn batch_hint<'a>(app: &'a App, value: &str) -> Element<'a, Message> {
     let help = text("{name} nome · {n} ou {n:3} contador · {ext} extensão · {date} data · {upper} {lower} · antigo => novo")
-        .size(11.5)
+        .size(theme::TEXT_SM)
         .style(theme::ink3);
     let preview: Element<_> = match app.batch_preview(value) {
         Ok((n, pairs)) => {
             let rows = pairs.into_iter().map(|(from, to)| {
                 row![
-                    text(shorten(&from, 28)).size(12).font(theme::MONO).style(theme::ink3).width(Fill),
-                    text("→").size(12).style(theme::ink3),
-                    text(shorten(&to, 28)).size(12).font(theme::MONO).width(Fill)
+                    text(shorten(&from, 28)).size(theme::TEXT_SM).font(theme::MONO).style(theme::ink3).width(Fill),
+                    text("→").size(theme::TEXT_SM).style(theme::ink3),
+                    text(shorten(&to, 28)).size(theme::TEXT_SM).font(theme::MONO).width(Fill)
                 ]
                 .spacing(8)
                 .into()
             });
-            let more = (n > 6).then(|| text(format!("… e mais {}", n - 6)).size(11.5).style(theme::ink3));
-            column![text(format!("{n} item(ns) mudam de nome")).size(12), column(rows).spacing(3), more].spacing(6).into()
+            let more = (n > 6).then(|| text(format!("… e mais {}", n - 6)).size(theme::TEXT_SM).style(theme::ink3));
+            column![text(format!("{n} item(ns) mudam de nome")).size(theme::TEXT_SM), column(rows).spacing(3), more].spacing(6).into()
         }
-        Err(e) => text(e).size(12).style(theme::danger).into(),
+        Err(e) => text(e).size(theme::TEXT_SM).style(theme::danger).into(),
     };
     column![help, preview].spacing(8).into()
 }
@@ -1074,7 +1074,7 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
         .on_input(Message::JumpQuery)
         .on_submit(Message::JumpRun(usize::MAX))
         .padding(Padding::from([12, 14]).left(42.0))
-        .size(16)
+        .size(theme::TEXT_TITLE)
         .style(|t, s| {
             let mut st = theme::input(t, s);
             st.border.width = 0.0;
@@ -1085,15 +1085,15 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
     let items = app.jump_view();
     let mut list = Column::new().spacing(2);
     if items.is_empty() {
-        list = list.push(container(text("Nenhuma pasta visitada combina ainda").size(12.5).style(theme::ink3)).padding([8, 12]));
+        list = list.push(container(text("Nenhuma pasta visitada combina ainda").size(theme::TEXT_BODY).style(theme::ink3)).padding([8, 12]));
     }
     for (i, dir) in items.into_iter().enumerate() {
         let active = i == selected;
         let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| dir.to_string_lossy().into_owned());
         let parent = dir.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         let line = row![
-            text(name).size(13.5),
-            text(shorten(&parent, 60)).size(11).font(theme::MONO).style(theme::ink3).width(Fill).wrapping(Wrapping::None)
+            text(name).size(theme::TEXT_BODY),
+            text(shorten(&parent, 60)).size(theme::TEXT_XS).font(theme::MONO).style(theme::ink3).width(Fill).wrapping(Wrapping::None)
         ]
         .spacing(10)
         .align_y(Alignment::Center);
@@ -1104,11 +1104,11 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
     let foot = row![
         kbd("↑".into()),
         kbd("↓".into()),
-        text("navegar").size(11).style(theme::ink3),
+        text("navegar").size(theme::TEXT_XS).style(theme::ink3),
         kbd("Enter".into()),
-        text("abrir").size(11).style(theme::ink3),
+        text("abrir").size(theme::TEXT_XS).style(theme::ink3),
         kbd("Esc".into()),
-        text("fechar").size(11).style(theme::ink3)
+        text("fechar").size(theme::TEXT_XS).style(theme::ink3)
     ]
     .spacing(6)
     .align_y(Alignment::Center);
@@ -1121,7 +1121,7 @@ fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Mes
         .on_input(Message::PaletteQuery)
         .on_submit(Message::PaletteRun(usize::MAX))
         .padding(Padding::from([12, 14]).left(42.0))
-        .size(16)
+        .size(theme::TEXT_TITLE)
         .style(|t, s| {
             let mut st = theme::input(t, s);
             st.border.width = 0.0;
@@ -1134,7 +1134,7 @@ fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Mes
     for (i, cmd) in app.palette_view().into_iter().enumerate().skip(start).take(12) {
         let active = i == selected;
         let sc = cmd.shortcut();
-        let mut line = row![text(cmd.label()).size(13.5).width(Fill)].align_y(Alignment::Center);
+        let mut line = row![text(cmd.label()).size(theme::TEXT_BODY).width(Fill)].align_y(Alignment::Center);
         if !sc.is_empty() {
             line = line.push(kbd(sc));
         }
@@ -1148,11 +1148,11 @@ fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Mes
     let foot = row![
         kbd("↑".into()),
         kbd("↓".into()),
-        text("navegar").size(11).style(theme::ink3),
+        text("navegar").size(theme::TEXT_XS).style(theme::ink3),
         kbd("Enter".into()),
-        text("executar").size(11).style(theme::ink3),
+        text("executar").size(theme::TEXT_XS).style(theme::ink3),
         kbd("Esc".into()),
-        text("fechar").size(11).style(theme::ink3)
+        text("fechar").size(theme::TEXT_XS).style(theme::ink3)
     ]
     .spacing(6)
     .align_y(Alignment::Center);
@@ -1167,7 +1167,7 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
         let mut c = Column::new().spacing(8);
         for (k, v) in info {
             c = c.push(
-                row![text(k.as_str()).size(12).style(theme::ink3).width(Fill), text(v.as_str()).font(theme::MONO).size(11.5)].spacing(10),
+                row![text(k.as_str()).size(theme::TEXT_SM).style(theme::ink3).width(Fill), text(v.as_str()).font(theme::MONO).size(theme::TEXT_SM)].spacing(10),
             );
         }
         scrollable(c).width(270).style(theme::scrollbar).into()
@@ -1181,9 +1181,9 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
         .spacing(18)
         .into(),
         Some(Preview::Text { content, truncated }) => {
-            let mut c = column![text(content.as_str()).font(theme::MONO).size(12.5)];
+            let mut c = column![text(content.as_str()).font(theme::MONO).size(theme::TEXT_BODY)];
             if *truncated {
-                c = c.push(text("… (mostrando os primeiros 64 KB)").size(11).style(theme::ink3));
+                c = c.push(text("… (mostrando os primeiros 64 KB)").size(theme::TEXT_XS).style(theme::ink3));
             }
             container(scrollable(c.padding(14)).height(Length::Fixed(max_h - 70.0)).width(Fill).style(theme::scrollbar))
                 .style(|t: &Theme| iced::widget::container::Style {
@@ -1199,7 +1199,7 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
                 column![
                     icon(Icon::Folder, 64.0, theme::now().hues.ice),
                     text(format!("{dirs}{plus} pastas · {files}{plus} arquivos · {}{plus}", human_size(*bytes)))
-                        .size(14)
+                        .size(theme::TEXT_BODY)
                         .style(theme::ink2)
                 ]
                 .spacing(14)
@@ -1214,13 +1214,13 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
         Some(Preview::Error(e)) => center(text(format!("Não foi possível mostrar: {e}")).style(theme::danger)).height(160).into(),
     };
     let title = row![
-        text(name).font(theme::DISPLAY).size(16).width(Fill).wrapping(Wrapping::None),
+        text(name).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill).wrapping(Wrapping::None),
         kbd("↑↓".into()),
-        text("navega").size(11).style(theme::ink3),
+        text("navega").size(theme::TEXT_XS).style(theme::ink3),
         kbd("Enter".into()),
-        text("abre").size(11).style(theme::ink3),
+        text("abre").size(theme::TEXT_XS).style(theme::ink3),
         kbd("Espaço".into()),
-        text("fecha").size(11).style(theme::ink3)
+        text("fecha").size(theme::TEXT_XS).style(theme::ink3)
     ]
     .spacing(6)
     .align_y(Alignment::Center);
@@ -1258,14 +1258,14 @@ fn thin_vertical() -> scrollable::Direction {
 }
 
 fn kbd<'a>(label: String) -> Element<'a, Message> {
-    container(text(label).font(theme::MONO).size(10)).padding([1, 6]).style(theme::kbd).into()
+    container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([1, 6]).style(theme::kbd).into()
 }
 
 fn icon_button<'a>(ic: Icon, cmd: Cmd, msg: Message) -> Element<'a, Message> {
     let b = button(icon(ic, 15.0, theme::now().ink2)).padding([5, 7]).on_press(msg).style(theme::ghost);
     let sc = cmd.shortcut();
     let tip = if sc.is_empty() { cmd.label().to_string() } else { format!("{}  {sc}", cmd.label()) };
-    tooltip(b, text(tip).size(12), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
+    tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
 }
 
 fn fmt_ms(ms: f64) -> String {

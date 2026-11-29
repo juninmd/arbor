@@ -19,7 +19,7 @@ pub fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Me
             has_recent = true;
         }
     }
-    let hint = |s: &'static str| -> Element<'a, Message> { text(s).size(12).style(theme::ink3).into() };
+    let hint = |s: &'static str| -> Element<'a, Message> { text(s).size(theme::TEXT_SM).style(theme::ink3).into() };
     let mut col = Column::new().spacing(6).push(heading("Acesso rápido"));
     col = col.push(if has_quick {
         quick.wrap().vertical_spacing(6).into()

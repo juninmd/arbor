@@ -19,7 +19,7 @@ fn toggle(app: &App, full: bool) -> Element<'_, Message> {
         .on_press(Message::Run(Cmd::SidebarAutoHide))
         .style(theme::ghost);
     let tip = if on { "Fixar barra lateral" } else { "Ocultar barra lateral automaticamente" };
-    tooltip(b, text(tip).size(12), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
+    tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
 }
 
 fn rail_place<'a>(app: &'a App, label: &str, path: &Path, ic: Icon, color: Color) -> Element<'a, Message> {
@@ -29,7 +29,7 @@ fn rail_place<'a>(app: &'a App, label: &str, path: &Path, ic: Icon, color: Color
         .padding([7, 0])
         .on_press(Message::Navigate(path.to_path_buf()))
         .style(move |t: &Theme, s| theme::place(t, s, active));
-    tooltip(b, text(label.to_owned()).size(12), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
+    tooltip(b, text(label.to_owned()).size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
 }
 
 fn rail_places(app: &App) -> Column<'_, Message> {
@@ -47,7 +47,7 @@ fn rail_places(app: &App) -> Column<'_, Message> {
 }
 
 fn heading<'a>(label: &'a str) -> Element<'a, Message> {
-    container(text(label).font(theme::UI_BOLD).size(10).style(theme::ink3)).padding(Padding::new(4.0).left(10.0)).into()
+    container(text(label).font(theme::UI_BOLD).size(theme::TEXT_XS).style(theme::ink3)).padding(Padding::new(4.0).left(10.0)).into()
 }
 
 /// Coluna completa: cabeçalho com o botão de ocultar, abas, "Nova aba" e a árvore de locais.

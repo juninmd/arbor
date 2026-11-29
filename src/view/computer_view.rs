@@ -48,13 +48,13 @@ pub fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Me
 pub(super) fn tile<'a>(tab: &'a Tab, i: usize, e: &'a Entry, drive: Option<&'a Drive>, pane_active: bool) -> Element<'a, Message> {
     let selected = tab.selected.contains(&e.path);
     let cursor = i == tab.cursor;
-    let name = text(e.name.as_str()).size(13).wrapping(Wrapping::None).font(if selected || cursor { theme::UI_BOLD } else { theme::UI });
+    let name = text(e.name.as_str()).size(theme::TEXT_BODY).wrapping(Wrapping::None).font(if selected || cursor { theme::UI_BOLD } else { theme::UI });
     let mut info = column![name].spacing(4).width(Fill);
     if let Some((free, total)) = drive.and_then(|d| d.space) {
         let used = if total == 0 { 0.0 } else { 1.0 - free as f32 / total as f32 };
         let bar = progress_bar(0.0..=1.0, used).length(Fill).girth(6);
         let bar = if used >= FULL { bar.style(theme::progress_full) } else { bar.style(theme::progress) };
-        let meta = text(format!("{} livres de {}", human_size(free), human_size(total))).font(theme::MONO).size(10.5).style(theme::ink3);
+        let meta = text(format!("{} livres de {}", human_size(free), human_size(total))).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
         info = info.push(bar).push(meta);
     }
     let content = row![chip(entry_kind(e, drive), 40.0), info].spacing(10).align_y(Alignment::Center);

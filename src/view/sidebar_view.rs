@@ -28,7 +28,7 @@ fn node<'a>(app: &'a App, label: String, path: &Path, ic: Icon, color: Color, de
             .style(theme::ghost)
             .into()
     };
-    let content = row![icon(ic, 16.0, color), text(label).size(13).wrapping(Wrapping::None)].spacing(10).align_y(Alignment::Center);
+    let content = row![icon(ic, 16.0, color), text(label).size(theme::TEXT_BODY).wrapping(Wrapping::None)].spacing(10).align_y(Alignment::Center);
     let b = button(content)
         .on_press(Message::Navigate(path.to_path_buf()))
         .width(Fill)
@@ -52,7 +52,7 @@ fn node<'a>(app: &'a App, label: String, path: &Path, ic: Icon, color: Color, de
 /// Área que aparece durante um arrasto: soltar pastas aqui as fixa.
 fn pin_drop<'a>(hot: bool) -> Element<'a, Message> {
     let content =
-        row![icon(Icon::Pin, 14.0, theme::now().hues.ice), text("Solte para fixar").size(12)].spacing(10).align_y(Alignment::Center);
+        row![icon(Icon::Pin, 14.0, theme::now().hues.ice), text("Solte para fixar").size(theme::TEXT_SM)].spacing(10).align_y(Alignment::Center);
     let zone = container(content).width(Fill).padding([7, 10]).style(move |t: &Theme| theme::drop_zone(t, hot));
     let p = crate::pins::drop_target();
     mouse_area(zone).on_enter(Message::DragOver(Some(p.clone()))).on_exit(Message::DragLeave { from: p, back: None }).into()
@@ -73,7 +73,7 @@ fn branch<'a>(
         return col;
     }
     match app.tree.children.get(path) {
-        None => col.push(container(text("…").size(12).style(theme::ink3)).padding(Padding::new(2.0).left((depth + 2) as f32 * INDENT))),
+        None => col.push(container(text("…").size(theme::TEXT_SM).style(theme::ink3)).padding(Padding::new(2.0).left((depth + 2) as f32 * INDENT))),
         Some(children) => {
             for child in children {
                 let name = child.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -93,7 +93,7 @@ fn drive<'a>(col: Column<'a, Message>, app: &'a App, d: &'a Drive) -> Column<'a,
     let full = used > 0.9;
     let usage = column![
         progress_bar(0.0..=1.0, used).length(Fill).girth(3).style(if full { theme::progress_full } else { theme::progress }),
-        text(format!("{} livres de {}", human_size(free), human_size(total))).size(10.5).style(theme::ink3),
+        text(format!("{} livres de {}", human_size(free), human_size(total))).size(theme::TEXT_XS).style(theme::ink3),
     ]
     .spacing(3);
     col.push(container(usage).padding(Padding::new(0.0).left(INDENT + 46.0).right(10.0).bottom(4.0)))
