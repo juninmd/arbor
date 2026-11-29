@@ -142,7 +142,8 @@ impl App {
         self.motion.set_sidebar(self.sidebar_hide && self.sidebar_hover, now);
         let ids: Vec<u64> = self.panes.iter().flat_map(|p| p.tabs.iter().map(|t| t.id)).collect();
         self.motion.observe_tabs(&ids, now);
-        let notices = !self.jobs.is_empty() || self.toast.is_some() || !matches!(self.update, UpdateState::Idle);
+        let notices =
+            !self.jobs.is_empty() || !self.cards.items.is_empty() || self.toast.is_some() || !matches!(self.update, UpdateState::Idle);
         self.motion.set_notices(notices, now);
     }
 }

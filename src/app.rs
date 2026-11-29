@@ -2,6 +2,7 @@
 
 use crate::commands::{self, Cmd};
 mod address;
+mod cards;
 mod compare_dirs;
 mod content;
 mod details;
@@ -74,6 +75,7 @@ pub struct App {
     clip: Option<(bool, Vec<PathBuf>)>,
     sysclip: crate::sysclip::SysClip,
     pub toast: Option<Toast>,
+    pub cards: cards::Cards,
     next_toast: u64,
     pub palette: crate::palettes::Palette,
     /// Abas numa coluna à esquerda em vez de na barra de título.
@@ -432,6 +434,7 @@ pub struct Job {
     pub queued: bool,
     pub paused: bool,
     pub rate: rate::Rate,
+    started: std::time::Instant,
     cancel: Arc<AtomicBool>,
     pause: Arc<AtomicBool>,
     op: Op,
@@ -692,6 +695,9 @@ pub enum Message {
         event: JobEvent,
     },
     CancelJob(u64),
+    /// Dispensa (ou expira) um cartão de operação concluída.
+    CardDismiss(u64),
+    CardUndo(u64),
     /// Texto para o aviso do rodapé, vindo de uma tarefa em segundo plano.
     Info(String),
     /// Resultado de abrir um arquivo de dentro de um compactado.
@@ -788,6 +794,7 @@ impl App {
             clip: None,
             sysclip: Default::default(),
             toast: None,
+            cards: Default::default(),
             next_toast: 0,
             palette,
             vertical_tabs: crate::session::setting("vertical_tabs").as_deref() == Some("true"),
@@ -1477,6 +1484,7 @@ impl App {
             queued,
             paused: false,
             rate: Default::default(),
+            started: std::time::Instant::now(),
             cancel,
             pause,
             op,
@@ -1812,7 +1820,10 @@ impl App {
                 }
             }
             Cmd::Undo => match self.undo.pop() {
-                Some((u, op)) => self.start_job(Op::Undo(u), JobKind::Undo { redo: op }),
+                Some((u, op)) => {
+                    self.cards.forget_undo();
+                    self.start_job(Op::Undo(u), JobKind::Undo { redo: op })
+                }
                 None => self.notify("Nada para desfazer", false),
             },
             Cmd::Redo => match self.redo.pop() {
@@ -2996,8 +3007,10 @@ impl App {
                     let job = self.jobs.remove(pos);
                     let refresh = self.refresh_all();
                     let next = self.next_queued();
+                    let detail = cards::detail(job.total, job.started.elapsed());
                     let toast = match result {
                         Ok(outcome) => {
+                            let undoable = outcome.undo.is_some() && matches!(job.kind, JobKind::Normal);
                             match (outcome.undo, job.kind) {
                                 (Some(u), JobKind::Normal) => {
                                     self.undo.push((u, job.op));
@@ -3010,9 +3023,13 @@ impl App {
                             }
                             let tab = self.tab_mut();
                             tab.focus_on_load = outcome.created.into_iter().filter(|p| p.parent() == Some(tab.path.as_path())).collect();
-                            self.notify(outcome.summary, false)
+                            let id = self.cards.push(outcome.summary, detail, false, undoable);
+                            Task::perform(tokio::time::sleep(Duration::from_secs(8)), move |_| Message::CardDismiss(id))
                         }
-                        Err(e) => self.notify(format!("Erro: {e}"), true),
+                        Err(e) => {
+                            self.cards.push(format!("Erro: {e}"), detail, true, false);
+                            Task::none()
+                        }
                     };
                     Task::batch([refresh, next, toast])
                 }
@@ -3030,6 +3047,14 @@ impl App {
                     j.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
                 }
                 Task::none()
+            }
+            Message::CardDismiss(id) => {
+                self.cards.dismiss(id);
+                Task::none()
+            }
+            Message::CardUndo(id) => {
+                self.cards.dismiss(id);
+                self.run(Cmd::Undo)
             }
             Message::PauseJob(id) => {
                 if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id && !j.queued) {
