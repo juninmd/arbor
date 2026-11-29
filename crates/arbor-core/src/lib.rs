@@ -9,6 +9,7 @@ pub mod entry;
 pub mod frecency;
 pub mod fuzzy;
 pub mod group;
+pub mod index;
 pub mod iso;
 pub mod journal;
 pub mod limiter;

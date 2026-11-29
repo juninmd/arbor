@@ -28,6 +28,7 @@ mod launch;
 mod layouts;
 mod listing;
 mod media;
+mod name_index;
 mod network;
 mod open_rules;
 mod palettes;

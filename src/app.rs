@@ -854,6 +854,9 @@ impl App {
             Some(session) => app.restore(session),
             None => Task::batch([app.load(0, start, false), app.load(1, second, false)]),
         };
+        if crate::name_index::enabled() {
+            crate::name_index::start();
+        }
         let tasks = Task::batch([
             window::oldest().and_then(|id| window::run(id, crate::glass::apply)).map(Message::Glass),
             lists,
@@ -1528,6 +1531,20 @@ impl App {
         }
     }
 
+    fn toggle_name_index(&mut self) -> Task<Message> {
+        let on = !crate::name_index::enabled();
+        if let Err(e) = crate::session::set_setting(crate::name_index::SETTING, if on { "true" } else { "false" }) {
+            return self.notify(format!("Índice de nomes: {e}"), true);
+        }
+        if on {
+            crate::name_index::start();
+            self.notify("Índice de nomes ligado: varrendo a pasta pessoal em segundo plano", false)
+        } else {
+            crate::name_index::stop();
+            self.notify("Índice de nomes desligado", false)
+        }
+    }
+
     fn notify(&mut self, text: impl Into<String>, error: bool) -> Task<Message> {
         self.next_toast += 1;
         let id = self.next_toast;
@@ -1750,6 +1767,7 @@ impl App {
             Cmd::CreateChecksums => self.create_checksums(),
             Cmd::VerifyChecksums => self.verify_checksums(),
             Cmd::FolderSizes => self.toggle_folder_sizes(),
+            Cmd::NameIndex => self.toggle_name_index(),
             Cmd::CompareDirs => self.compare_dirs(),
             Cmd::SyncDirs => self.sync_dirs(),
             Cmd::DuplicateTab => self.duplicate_tab(),
