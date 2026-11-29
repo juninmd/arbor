@@ -317,6 +317,8 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
             ("Nenhum computador encontrado", "Digite \\\\nome na barra de endereço (Ctrl+L) para abrir um servidor")
         } else if tab.hidden > 0 && !app.show_hidden {
             ("Só há itens ocultos aqui", "Ctrl+H ou o botão \"ocultos\" na barra mostra")
+        } else if crate::trashbin::is(&tab.path) {
+            ("A lixeira está vazia", "Os itens excluídos aparecem aqui")
         } else {
             ("Pasta vazia", "F7 cria uma nova pasta aqui")
         };
