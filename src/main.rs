@@ -28,6 +28,7 @@ mod layouts;
 mod listing;
 mod media;
 mod network;
+mod open_rules;
 mod palettes;
 mod pins;
 mod pointer;

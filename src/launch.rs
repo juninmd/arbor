@@ -5,6 +5,9 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 pub fn open(path: &Path) -> Result<(), String> {
+    if !path.is_dir() && crate::open_rules::try_open(path) {
+        return Ok(());
+    }
     if !path.is_dir() && vislo_core::formats::is_image(path) {
         if let Some(vislo) = vislo() {
             if spawn_vislo(vislo, path).is_ok() {

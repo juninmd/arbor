@@ -1560,7 +1560,7 @@ impl App {
             Cmd::Extract => {
                 let archives: Vec<PathBuf> = self.tab().targets().into_iter().filter(|p| archive::is_archive(p) && p.is_file()).collect();
                 if archives.is_empty() {
-                    return self.notify("Selecione um zip, 7z ou tar para extrair", false);
+                    return self.notify("Selecione um zip, 7z, rar ou tar para extrair", false);
                 }
                 let dir = self.tab().path.clone();
                 let tasks: Vec<_> = archives
@@ -2054,6 +2054,10 @@ impl App {
             Cmd::EditKeys => match keymap::ensure_file().and_then(|f| launch::open_default(&f).map(|_| f)) {
                 Ok(f) => self.notify(format!("Editando {}. Salve e use \"Recarregar atalhos\".", f.display()), false),
                 Err(e) => self.notify(format!("Atalhos: {e}"), true),
+            },
+            Cmd::EditOpenRules => match crate::open_rules::ensure_file().and_then(|f| launch::open_default(&f).map(|_| f)) {
+                Ok(f) => self.notify(format!("Editando {}. Vale já no próximo duplo clique.", f.display()), false),
+                Err(e) => self.notify(format!("Abrir com por tipo: {e}"), true),
             },
             Cmd::EditColors => match crate::colors::ensure_file().and_then(|f| launch::open_default(&f).map(|_| f)) {
                 Ok(f) => self.notify(format!("Editando {}. Salve e use \"Recarregar filtros de cor\".", f.display()), false),
@@ -3134,7 +3138,7 @@ fn start_dir_keep(p: PathBuf) -> Option<(PathBuf, Option<PathBuf>)> {
 fn folder_name(p: &Path) -> String {
     let name = ops::name(p);
     let lower = name.to_lowercase();
-    for ext in [".tar.gz", ".tar.xz", ".tgz", ".txz", ".tar", ".zip", ".7z"] {
+    for ext in [".tar.gz", ".tar.xz", ".tgz", ".txz", ".tar", ".zip", ".7z", ".rar"] {
         if lower.ends_with(ext) && name.len() > ext.len() {
             return name[..name.len() - ext.len()].to_string();
         }
