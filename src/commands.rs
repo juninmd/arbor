@@ -115,6 +115,9 @@ pub enum Cmd {
     Properties,
     ToggleFps,
     SpeedTest,
+    ToggleCopyVerify,
+    CycleCopyLimit,
+    ResumeCopy,
     CheckUpdates,
     ToggleAutoUpdate,
     EditKeys,
@@ -243,6 +246,9 @@ pub const ALL: &[Cmd] = &[
     Cmd::Properties,
     Cmd::ToggleFps,
     Cmd::SpeedTest,
+    Cmd::ToggleCopyVerify,
+    Cmd::CycleCopyLimit,
+    Cmd::ResumeCopy,
     Cmd::CheckUpdates,
     Cmd::ToggleAutoUpdate,
     Cmd::EditKeys,
@@ -374,6 +380,9 @@ impl Cmd {
             Cmd::Properties => "Propriedades",
             Cmd::ToggleFps => "Mostrar/ocultar medidor de fps",
             Cmd::SpeedTest => "Teste de velocidade desta pasta",
+            Cmd::ToggleCopyVerify => "Conferir cópias byte a byte (liga/desliga)",
+            Cmd::CycleCopyLimit => "Limite de velocidade da cópia (alterna)",
+            Cmd::ResumeCopy => "Retomar cópia interrompida",
             Cmd::CheckUpdates => "Procurar atualizações",
             Cmd::ToggleAutoUpdate => "Ligar/desligar atualização automática",
             Cmd::EditKeys => "Editar atalhos",
@@ -497,6 +506,9 @@ impl Cmd {
             Cmd::Properties => "Alt+Enter".into(),
             Cmd::ToggleFps => "F12".into(),
             Cmd::SpeedTest
+            | Cmd::ToggleCopyVerify
+            | Cmd::CycleCopyLimit
+            | Cmd::ResumeCopy
             | Cmd::CheckUpdates
             | Cmd::ToggleAutoUpdate
             | Cmd::SetDefault
