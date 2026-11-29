@@ -60,9 +60,10 @@ fn title_tabs(app: &App) -> Element<'_, Message> {
             .padding(6)
             .on_press(Message::CloseTabAt { pane, index: i })
             .style(theme::ghost);
-        let label = row![tab_icon(p, i), text(shorten(&tab.title(), 26)).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None), close]
-            .spacing(9)
-            .align_y(Alignment::Center);
+        let label =
+            row![tab_icon(p, i), text(shorten(&tab.title(), 26)).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None), close]
+                .spacing(9)
+                .align_y(Alignment::Center);
         let b = button(label)
             .width(TAB_W)
             .height(34)
@@ -199,9 +200,14 @@ pub fn new_tab_button(app: &App, full: bool) -> Element<'_, Message> {
         return tooltip(b, text("Nova aba").size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into();
     }
     button(
-        row![icon(Icon::Plus, 14.0, theme::now().ink2), text("Nova aba").size(theme::TEXT_BODY), space().width(Fill), kbd(Cmd::NewTab.shortcut())]
-            .spacing(9)
-            .align_y(Alignment::Center),
+        row![
+            icon(Icon::Plus, 14.0, theme::now().ink2),
+            text("Nova aba").size(theme::TEXT_BODY),
+            space().width(Fill),
+            kbd(Cmd::NewTab.shortcut())
+        ]
+        .spacing(9)
+        .align_y(Alignment::Center),
     )
     .width(Fill)
     .padding([7, 10])

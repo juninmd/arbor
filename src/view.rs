@@ -150,8 +150,12 @@ fn tabs_bar<'a>(app: &App, p: &'a Pane, pane: usize, pane_active: bool) -> Eleme
             .spacing(7)
             .align_y(Alignment::Center);
         if p.tabs.len() > 1 {
-            label =
-                label.push(button(text("×").size(theme::TEXT_BODY)).padding([0, 5]).on_press(Message::CloseTabAt { pane, index: i }).style(theme::ghost));
+            label = label.push(
+                button(text("×").size(theme::TEXT_BODY))
+                    .padding([0, 5])
+                    .on_press(Message::CloseTabAt { pane, index: i })
+                    .style(theme::ghost),
+            );
         }
         let b = button(label)
             .padding([6, 11])
@@ -196,7 +200,8 @@ fn latency_badge(tab: &Tab) -> Option<Element<'_, Message>> {
     let ms = elapsed.as_secs_f64() * 1000.0;
     let slow = ms > 150.0;
     let label = format!("{} · {}", human_count(n), fmt_ms(ms));
-    let badge = container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 7]).style(move |t: &Theme| theme::latency(t, slow));
+    let badge =
+        container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 7]).style(move |t: &Theme| theme::latency(t, slow));
     Some(
         tooltip(badge, text("Tempo para listar e ordenar esta pasta").size(theme::TEXT_SM), tooltip::Position::Bottom)
             .padding(8)
@@ -294,9 +299,12 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
 fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
     if let Some(err) = &tab.error {
         return center(
-            column![text("Não foi possível abrir a pasta").font(theme::DISPLAY).size(theme::TEXT_TITLE), text(err.as_str()).size(theme::TEXT_SM).style(theme::danger)]
-                .spacing(6)
-                .align_x(Alignment::Center),
+            column![
+                text("Não foi possível abrir a pasta").font(theme::DISPLAY).size(theme::TEXT_TITLE),
+                text(err.as_str()).size(theme::TEXT_SM).style(theme::danger)
+            ]
+            .spacing(6)
+            .align_x(Alignment::Center),
         )
         .into();
     }
@@ -313,9 +321,12 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
             ("Pasta vazia", "F7 cria uma nova pasta aqui")
         };
         let empty = center(
-            column![text(title).font(theme::DISPLAY).size(theme::TEXT_BODY).style(theme::ink2), text(hint).size(theme::TEXT_SM).style(theme::ink3)]
-                .spacing(6)
-                .align_x(Alignment::Center),
+            column![
+                text(title).font(theme::DISPLAY).size(theme::TEXT_BODY).style(theme::ink2),
+                text(hint).size(theme::TEXT_SM).style(theme::ink3)
+            ]
+            .spacing(6)
+            .align_x(Alignment::Center),
         );
         return column![if tab.grid { space().into() } else { header(app, tab) }, empty].into();
     }
@@ -438,12 +449,14 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     let dim = e.hidden;
     let strong = selected || cursor;
     let tint = crate::colors::of(&e.name);
-    let name =
-        text(shown_name(app, e)).size(theme::TEXT_BODY).wrapping(Wrapping::None).width(Fill).font(if strong { theme::UI_BOLD } else { theme::UI }).style(
-            move |t: &Theme| text::Style {
-                color: Some(theme::alpha(tint.unwrap_or(theme::tokens(t).ink), if dim { theme::HIDDEN_ALPHA } else { 1.0 })),
-            },
-        );
+    let name = text(shown_name(app, e))
+        .size(theme::TEXT_BODY)
+        .wrapping(Wrapping::None)
+        .width(Fill)
+        .font(if strong { theme::UI_BOLD } else { theme::UI })
+        .style(move |t: &Theme| text::Style {
+            color: Some(theme::alpha(tint.unwrap_or(theme::tokens(t).ink), if dim { theme::HIDDEN_ALPHA } else { 1.0 })),
+        });
     // Na busca, a pasta de cada resultado (relativa à pasta buscada) vai embaixo do nome.
     // Na busca no computador e na Cesta o item pode estar em qualquer lugar: vai a pasta inteira.
     let global = tab.search.as_ref().is_some_and(|(q, _)| crate::global_search::query_of(q).is_some() || q == crate::shelf::QUERY);
@@ -465,11 +478,14 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         line = line.push(text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3));
     }
     if cols.shown(Col::Size) {
-        line = line.push(text(size).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Size)).align_x(Alignment::End).style(theme::ink3));
+        line = line.push(
+            text(size).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Size)).align_x(Alignment::End).style(theme::ink3),
+        );
     }
     if cols.shown(Col::Modified) {
-        line =
-            line.push(text(when).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Modified)).wrapping(Wrapping::None).style(theme::ink3));
+        line = line.push(
+            text(when).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Modified)).wrapping(Wrapping::None).style(theme::ink3),
+        );
     }
     let cell = container(line)
         .height(ROW_H)
@@ -776,13 +792,17 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
     }
     if let Some(t) = &app.toast {
         let err = t.error;
-        col = col.push(text(t.text.as_str()).size(theme::TEXT_SM).style(move |th: &Theme| if err { theme::danger(th) } else { theme::ink2(th) }));
+        col = col.push(
+            text(t.text.as_str()).size(theme::TEXT_SM).style(move |th: &Theme| if err { theme::danger(th) } else { theme::ink2(th) }),
+        );
     }
     if let Some(fps) = &app.fps {
         let (frames, worst) = fps.stats();
         let slow = worst > 16.7;
         let label = format!("{frames} fps · pior {worst:.1} ms");
-        col = col.push(container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 8]).style(move |t: &Theme| theme::latency(t, slow)));
+        col = col.push(
+            container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 8]).style(move |t: &Theme| theme::latency(t, slow)),
+        );
     }
     Some(opaque(container(col).padding([10, 12]).width(380).style(|t: &Theme| {
         let mut s = theme::glass(t, false);
@@ -933,7 +953,11 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
         _ => format!("{n} itens já existem no destino"),
     };
     let side = |label: &'static str, info: String| {
-        row![text(label).size(theme::TEXT_SM).style(theme::ink3).width(58), text(info).size(theme::TEXT_SM).font(theme::MONO).style(theme::ink2)].spacing(6)
+        row![
+            text(label).size(theme::TEXT_SM).style(theme::ink3).width(58),
+            text(info).size(theme::TEXT_SM).font(theme::MONO).style(theme::ink2)
+        ]
+        .spacing(6)
     };
     let shown: Vec<Element<_>> = clashes
         .iter()
@@ -1021,9 +1045,11 @@ fn drag_ghost(app: &App) -> Option<Element<'_, Message>> {
         }
         _ => "Solte numa pasta".to_string(),
     };
-    let tag = container(column![text(what).size(theme::TEXT_BODY).font(theme::UI_BOLD), text(action).size(theme::TEXT_SM).style(theme::ink2)].spacing(2))
-        .padding([6, 10])
-        .style(theme::tooltip);
+    let tag = container(
+        column![text(what).size(theme::TEXT_BODY).font(theme::UI_BOLD), text(action).size(theme::TEXT_SM).style(theme::ink2)].spacing(2),
+    )
+    .padding([6, 10])
+    .style(theme::tooltip);
     Some(container(tag).padding(Padding::new(0.0).left(at.x + 14.0).top(at.y + 14.0)).into())
 }
 
@@ -1085,7 +1111,8 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
     let items = app.jump_view();
     let mut list = Column::new().spacing(2);
     if items.is_empty() {
-        list = list.push(container(text("Nenhuma pasta visitada combina ainda").size(theme::TEXT_BODY).style(theme::ink3)).padding([8, 12]));
+        list =
+            list.push(container(text("Nenhuma pasta visitada combina ainda").size(theme::TEXT_BODY).style(theme::ink3)).padding([8, 12]));
     }
     for (i, dir) in items.into_iter().enumerate() {
         let active = i == selected;
@@ -1167,7 +1194,11 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
         let mut c = Column::new().spacing(8);
         for (k, v) in info {
             c = c.push(
-                row![text(k.as_str()).size(theme::TEXT_SM).style(theme::ink3).width(Fill), text(v.as_str()).font(theme::MONO).size(theme::TEXT_SM)].spacing(10),
+                row![
+                    text(k.as_str()).size(theme::TEXT_SM).style(theme::ink3).width(Fill),
+                    text(v.as_str()).font(theme::MONO).size(theme::TEXT_SM)
+                ]
+                .spacing(10),
             );
         }
         scrollable(c).width(270).style(theme::scrollbar).into()

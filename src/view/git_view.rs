@@ -69,7 +69,9 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     let mut r = Row::new().spacing(7).align_y(Alignment::Center);
     r = r.push(icon(Icon::Branch, 13.0, theme::CORAL)).push(text(super::shorten(&g.branch, 28)).font(theme::UI_BOLD).size(theme::TEXT_SM));
     if let Some(w) = &g.worktree {
-        r = r.push(row![icon(Icon::Copy, 11.0, ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)].spacing(3).align_y(Alignment::Center));
+        r = r.push(
+            row![icon(Icon::Copy, 11.0, ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)].spacing(3).align_y(Alignment::Center),
+        );
     }
     if g.ahead > 0 || g.behind > 0 {
         r = r.push(text(format!("↑{} ↓{}", g.ahead, g.behind)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink2));
@@ -94,8 +96,9 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
 pub fn remote<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     let url = tab.git.as_ref()?.remote.as_deref()?;
     let label = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let content =
-        row![icon(Icon::Link, 12.0, theme::now().ink2), text(super::shorten(label, 34)).size(theme::TEXT_SM)].spacing(5).align_y(Alignment::Center);
+    let content = row![icon(Icon::Link, 12.0, theme::now().ink2), text(super::shorten(label, 34)).size(theme::TEXT_SM)]
+        .spacing(5)
+        .align_y(Alignment::Center);
     let b = button(content).padding([3, 9]).on_press(Message::Run(Cmd::OpenRemote)).style(theme::pill(theme::now().accent, false));
     Some(tip(b, vec![format!("Abrir no navegador: {url}")]))
 }

@@ -152,20 +152,32 @@ const JUMP_ROWS: usize = 14;
 /// Subpastas do "›" ou histórico de Voltar/Avançar.
 pub fn jump<'a>(app: &'a App, j: &'a Jump) -> Element<'a, Message> {
     let Some(items) = &j.items else {
-        return floating(app, container(text("Lendo…").size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(), j.at, ITEM_H + 12.0);
+        return floating(
+            app,
+            container(text("Lendo…").size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(),
+            j.at,
+            ITEM_H + 12.0,
+        );
     };
     if items.is_empty() {
-        return floating(app, container(text("Sem subpastas").size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(), j.at, ITEM_H + 12.0);
+        return floating(
+            app,
+            container(text("Sem subpastas").size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(),
+            j.at,
+            ITEM_H + 12.0,
+        );
     }
     let current = &app.tab().path;
     let mut col = Column::new().spacing(0);
     for (i, (label, path)) in items.iter().enumerate() {
         let hot = j.selected == Some(i);
         let here = path == current;
-        let content =
-            row![icon(Icon::Folder, 14.0, theme::now().hues.ice), text(label.as_str()).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None)]
-                .spacing(10)
-                .align_y(Alignment::Center);
+        let content = row![
+            icon(Icon::Folder, 14.0, theme::now().hues.ice),
+            text(label.as_str()).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None)
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center);
         let b = button(content)
             .height(ITEM_H)
             .width(Fill)
@@ -182,7 +194,8 @@ pub fn jump<'a>(app: &'a App, j: &'a Jump) -> Element<'a, Message> {
 /// Na Lixeira a barra troca para o que faz sentido ali, como no Explorer.
 fn trash_bar(app: &App) -> Element<'_, Message> {
     let b = |ic: Icon, cmd: Cmd| -> Element<'_, Message> {
-        let content = row![icon(ic, 14.0, theme::now().ink2), text(cmd.label()).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
+        let content =
+            row![icon(ic, 14.0, theme::now().ink2), text(cmd.label()).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
         button(content).padding([5, 9]).on_press_maybe(app.enabled(cmd).then_some(Message::Run(cmd))).style(theme::ghost).into()
     };
     row![b(Icon::Up, Cmd::Restore), b(Icon::Trash, Cmd::Purge), separator_v(), b(Icon::Trash, Cmd::EmptyTrash)]

@@ -13,9 +13,12 @@ use std::path::Path;
 const LABEL_W: f32 = 132.0;
 
 fn line<'a>(k: String, v: String) -> Element<'a, Message> {
-    row![text(k).size(theme::TEXT_SM).style(theme::ink3).width(LABEL_W), text(v).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::WordOrGlyph)]
-        .spacing(12)
-        .into()
+    row![
+        text(k).size(theme::TEXT_SM).style(theme::ink3).width(LABEL_W),
+        text(v).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::WordOrGlyph)
+    ]
+    .spacing(12)
+    .into()
 }
 
 pub(super) fn count(n: usize, plus: &str, one: &str, many: &str) -> String {
@@ -36,9 +39,12 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
     };
     let head = row![
         hero,
-        column![text(name).font(theme::DISPLAY).size(theme::TEXT_HEAD).wrapping(Wrapping::WordOrGlyph), text(kind).size(theme::TEXT_SM).style(theme::ink3)]
-            .spacing(3)
-            .width(Fill)
+        column![
+            text(name).font(theme::DISPLAY).size(theme::TEXT_HEAD).wrapping(Wrapping::WordOrGlyph),
+            text(kind).size(theme::TEXT_SM).style(theme::ink3)
+        ]
+        .spacing(3)
+        .width(Fill)
     ]
     .spacing(14)
     .align_y(Alignment::Center);

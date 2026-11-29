@@ -59,14 +59,20 @@ pub fn panel(app: &App) -> Element<'_, Message> {
             }
             let mut table = Column::new().spacing(10);
             if let Some(c) = tab.git.as_ref().and_then(|g| g.children.get(&e.path)) {
-                table = table.push(column![text("Git").size(theme::TEXT_XS).style(theme::ink3), text(c.label()).size(theme::TEXT_BODY)].spacing(2));
+                table = table
+                    .push(column![text("Git").size(theme::TEXT_XS).style(theme::ink3), text(c.label()).size(theme::TEXT_BODY)].spacing(2));
             }
             for (k, v) in &d.props {
-                table = table.push(column![text(k.as_str()).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)].spacing(2));
+                table = table.push(
+                    column![text(k.as_str()).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)].spacing(2),
+                );
             }
             if let Some(Preview::Image { info, .. } | Preview::Other { info }) = &d.preview {
                 for (k, v) in info.iter().filter(|(k, _)| !d.props.iter().any(|(p, _)| p == k)) {
-                    table = table.push(column![text(k.as_str()).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)].spacing(2));
+                    table = table.push(
+                        column![text(k.as_str()).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)]
+                            .spacing(2),
+                    );
                 }
             }
             if !e.is_dir {
@@ -89,10 +95,12 @@ pub fn panel(app: &App) -> Element<'_, Message> {
         }
         (Some(_), _) => col = col.push(center(text("Carregando…").style(theme::ink3)).height(120)),
         (None, _) => {
-            col = col.push(text(format!("{} ({} itens)", tab.title(), human_count(tab.view.len()))).font(theme::DISPLAY).size(theme::TEXT_TITLE)).push(
-                row![text("Selecione um item para ver o preview e as propriedades.").size(theme::TEXT_BODY).style(theme::ink2)]
-                    .align_y(Alignment::Center),
-            );
+            col = col
+                .push(text(format!("{} ({} itens)", tab.title(), human_count(tab.view.len()))).font(theme::DISPLAY).size(theme::TEXT_TITLE))
+                .push(
+                    row![text("Selecione um item para ver o preview e as propriedades.").size(theme::TEXT_BODY).style(theme::ink2)]
+                        .align_y(Alignment::Center),
+                );
         }
     }
     let body = scrollable(col.padding(16)).height(Fill).style(theme::scrollbar);
