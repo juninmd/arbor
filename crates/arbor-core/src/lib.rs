@@ -18,6 +18,7 @@ pub mod rename;
 pub mod scan;
 pub mod search;
 pub mod transfer;
+pub mod treemap;
 
 pub use entry::{compare, human_count, human_size, human_time, sort_entries, Entry, Ext, Sort, SortKey};
 pub use scan::{scan, scan_all, Snapshot};

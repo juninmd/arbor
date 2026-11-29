@@ -6,6 +6,7 @@ mod cards;
 mod compare_dirs;
 mod content;
 mod details;
+mod disk_usage;
 mod drag;
 mod export;
 mod flat;
@@ -76,6 +77,7 @@ pub struct App {
     sysclip: crate::sysclip::SysClip,
     pub toast: Option<Toast>,
     pub cards: cards::Cards,
+    disk_stop: Arc<AtomicBool>,
     next_toast: u64,
     pub palette: crate::palettes::Palette,
     /// Abas numa coluna à esquerda em vez de na barra de título.
@@ -480,6 +482,11 @@ pub enum Overlay {
         content: Option<Preview>,
     },
     /// "Propriedades" do item: `None` enquanto lê o disco.
+    /// Treemap da pasta: `None` enquanto mede.
+    DiskUsage {
+        dir: PathBuf,
+        nodes: Option<Vec<arbor_core::treemap::Node>>,
+    },
     Properties {
         path: PathBuf,
         props: Option<Vec<(String, String)>>,
@@ -698,6 +705,12 @@ pub enum Message {
     /// Dispensa (ou expira) um cartão de operação concluída.
     CardDismiss(u64),
     CardUndo(u64),
+    DiskScanned {
+        dir: PathBuf,
+        nodes: Option<Vec<arbor_core::treemap::Node>>,
+    },
+    DiskOpen(PathBuf),
+    DiskGo(PathBuf),
     /// Texto para o aviso do rodapé, vindo de uma tarefa em segundo plano.
     Info(String),
     /// Resultado de abrir um arquivo de dentro de um compactado.
@@ -795,6 +808,7 @@ impl App {
             sysclip: Default::default(),
             toast: None,
             cards: Default::default(),
+            disk_stop: Arc::new(AtomicBool::new(false)),
             next_toast: 0,
             palette,
             vertical_tabs: crate::session::setting("vertical_tabs").as_deref() == Some("true"),
@@ -1687,6 +1701,7 @@ impl App {
                 Task::none()
             }
             Cmd::Properties => self.open_properties(),
+            Cmd::DiskUsage => self.open_disk_usage(),
             Cmd::ZoomIn => self.zoom(true),
             Cmd::ZoomOut => self.zoom(false),
             Cmd::Restore | Cmd::Purge | Cmd::EmptyTrash | Cmd::DeleteNow => self.trash_cmd(cmd),
@@ -2508,6 +2523,13 @@ impl App {
                     _ => Task::none(),
                 };
             }
+            Overlay::DiskUsage { .. } => {
+                if matches!(named, Some(Named::Escape | Named::Enter)) {
+                    self.disk_stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                    self.overlay = Overlay::None;
+                }
+                return Task::none();
+            }
             Overlay::Properties { .. } => {
                 if matches!(named, Some(Named::Escape | Named::Enter)) {
                     self.overlay = Overlay::None;
@@ -3048,6 +3070,9 @@ impl App {
                 }
                 Task::none()
             }
+            Message::DiskScanned { dir, nodes } => self.on_disk_scanned(dir, nodes),
+            Message::DiskOpen(dir) => self.scan_disk(dir),
+            Message::DiskGo(dir) => self.disk_go(dir),
             Message::CardDismiss(id) => {
                 self.cards.dismiss(id);
                 Task::none()
