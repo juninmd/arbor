@@ -131,7 +131,15 @@ fn floating<'a>(app: &App, content: Element<'a, Message>, at: iced::Point, h: f3
         card = card.height(h * (0.82 + 0.18 * t)).clip(true);
     }
     let x = at.x.min(app.window.width - MENU_W - 8.0).max(0.0);
-    let y = if at.y + h > app.window.height - 8.0 { (at.y - h).max(0.0) } else { at.y };
+    let room = app.window.height - 8.0;
+    // sem espaço abaixo nem acima do clique, encosta no rodapé em vez de colar no topo
+    let y = if at.y + h <= room {
+        at.y
+    } else if at.y >= h {
+        at.y - h
+    } else {
+        (room - h).max(0.0)
+    };
     let y = y + 6.0 * (1.0 - t);
     let catcher =
         mouse_area(container(space()).width(Fill).height(Fill)).on_press(Message::CloseOverlay).on_right_press(Message::CloseOverlay);
