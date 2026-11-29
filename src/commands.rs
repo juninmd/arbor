@@ -114,6 +114,7 @@ pub enum Cmd {
     Details,
     Properties,
     ToggleFps,
+    SpeedTest,
     CheckUpdates,
     ToggleAutoUpdate,
     EditKeys,
@@ -241,6 +242,7 @@ pub const ALL: &[Cmd] = &[
     Cmd::Details,
     Cmd::Properties,
     Cmd::ToggleFps,
+    Cmd::SpeedTest,
     Cmd::CheckUpdates,
     Cmd::ToggleAutoUpdate,
     Cmd::EditKeys,
@@ -371,6 +373,7 @@ impl Cmd {
             Cmd::MapDrive => "Mapear unidade de rede…",
             Cmd::Properties => "Propriedades",
             Cmd::ToggleFps => "Mostrar/ocultar medidor de fps",
+            Cmd::SpeedTest => "Teste de velocidade desta pasta",
             Cmd::CheckUpdates => "Procurar atualizações",
             Cmd::ToggleAutoUpdate => "Ligar/desligar atualização automática",
             Cmd::EditKeys => "Editar atalhos",
@@ -493,7 +496,8 @@ impl Cmd {
             Cmd::Details => "Alt+P".into(),
             Cmd::Properties => "Alt+Enter".into(),
             Cmd::ToggleFps => "F12".into(),
-            Cmd::CheckUpdates
+            Cmd::SpeedTest
+            | Cmd::CheckUpdates
             | Cmd::ToggleAutoUpdate
             | Cmd::SetDefault
             | Cmd::UnsetDefault

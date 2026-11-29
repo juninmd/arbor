@@ -33,6 +33,7 @@ mod props;
 mod session;
 mod shelf;
 mod shortcut;
+mod stall;
 mod sysclip;
 mod theme;
 mod thumbs;
