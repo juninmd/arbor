@@ -115,6 +115,7 @@ pub enum Cmd {
     MapDrive,
     Details,
     Properties,
+    DiskUsage,
     ToggleFps,
     SpeedTest,
     ToggleCopyVerify,
@@ -249,6 +250,7 @@ pub const ALL: &[Cmd] = &[
     Cmd::MapDrive,
     Cmd::Details,
     Cmd::Properties,
+    Cmd::DiskUsage,
     Cmd::ToggleFps,
     Cmd::SpeedTest,
     Cmd::ToggleCopyVerify,
@@ -386,6 +388,7 @@ impl Cmd {
             Cmd::Eject => "Ejetar",
             Cmd::MapDrive => "Mapear unidade de rede…",
             Cmd::Properties => "Propriedades",
+            Cmd::DiskUsage => "Mapa de uso de disco desta pasta",
             Cmd::ToggleFps => "Mostrar/ocultar medidor de fps",
             Cmd::SpeedTest => "Teste de velocidade desta pasta",
             Cmd::ToggleCopyVerify => "Conferir cópias byte a byte (liga/desliga)",
@@ -511,6 +514,7 @@ impl Cmd {
             | Cmd::GroupSize
             | Cmd::WhoUses
             | Cmd::CreateChecksums
+            | Cmd::DiskUsage
             | Cmd::CompareFiles
             | Cmd::VerifyChecksums => String::new(),
             Cmd::Details => "Alt+P".into(),

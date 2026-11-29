@@ -76,6 +76,7 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 * **Colunas**: botão direito no cabeçalho mostra/oculta Tipo, Tamanho, Modificado, Criado e Dimensões (PNG/JPEG); Criado e Dimensões ficam desligadas por padrão e são lidas só para as linhas visíveis; arraste a divisória para mudar a largura (`~/.config/arbor/columns`).
 * **Tamanho das pastas** na coluna Tamanho (paleta: "Ligar/desligar tamanho das pastas"): somado em segundo plano
   depois da listagem, em paralelo, e cancelado ao trocar de pasta; ordenar por tamanho passa a considerar as pastas.
+* **Mapa de uso de disco** (paleta: "Mapa de uso de disco desta pasta"): um retângulo por item, com área proporcional ao tamanho (treemap squarified); clique numa pasta para entrar, "Subir" para voltar, "Ir para a pasta" para abri-la na lista. Mede em segundo plano e junta os itens pequenos em "outros".
 * **Abrir com…** (diálogo nativo no Windows, programa digitado no Linux/macOS) e **Ejetar** mídia removível.
 * **Filtro fuzzy** em paralelo (`nucleo`, a engine do Helix): é só digitar. Cada letra a mais filtra só o resultado
   anterior.

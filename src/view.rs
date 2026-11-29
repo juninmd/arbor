@@ -27,6 +27,7 @@ mod commands_view;
 mod computer_view;
 mod crumbs;
 mod details_view;
+mod disk_view;
 mod git_view;
 mod home_view;
 mod sidebar_view;
@@ -934,6 +935,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
             let card = jump(app, query, *selected);
             return Some(stack![scrim(t), container(opaque(card)).center_x(Fill).padding(Padding::new(0.0).top(90.0 + lift))].into());
         }
+        Overlay::DiskUsage { dir, nodes } => disk_view::sheet(dir, nodes.as_deref()),
         Overlay::Properties { path, props, preview } => props_view::sheet(path, props.as_deref(), preview.as_ref()),
         Overlay::Prompt { kind, value } => {
             let input = text_input("", value)
