@@ -69,6 +69,7 @@ pub enum Cmd {
     ToggleExtensions,
     FolderSizes,
     NameIndex,
+    Language,
     ToggleGrid,
     ColKind,
     ColSize,
@@ -205,6 +206,7 @@ pub const ALL: &[Cmd] = &[
     Cmd::ToggleExtensions,
     Cmd::FolderSizes,
     Cmd::NameIndex,
+    Cmd::Language,
     Cmd::ToggleGrid,
     Cmd::ColKind,
     Cmd::ColSize,
@@ -275,7 +277,13 @@ pub const ALL: &[Cmd] = &[
 const MOD: &str = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" };
 
 impl Cmd {
+    /// Rótulo no idioma atual (ver `i18n`).
     pub fn label(self) -> &'static str {
+        crate::i18n::tr(self.pt_label())
+    }
+
+    /// Rótulo em português, que é também a chave das traduções.
+    pub fn pt_label(self) -> &'static str {
         match self {
             Cmd::Open => "Abrir",
             Cmd::OpenInNewTab => "Abrir em nova aba",
@@ -344,6 +352,7 @@ impl Cmd {
             Cmd::ToggleExtensions => "Mostrar/ocultar extensões",
             Cmd::FolderSizes => "Ligar/desligar tamanho das pastas",
             Cmd::NameIndex => "Ligar/desligar índice de nomes (busca no computador)",
+            Cmd::Language => "Idioma: alternar (português, English, español)",
             Cmd::ToggleGrid => "Alternar lista/miniaturas",
             Cmd::ColKind => "Coluna Tipo",
             Cmd::ColSize => "Coluna Tamanho",
@@ -471,7 +480,7 @@ impl Cmd {
             Cmd::GoTo => format!("{m}+L"),
             Cmd::Jump => format!("{m}+K"),
             Cmd::ToggleHidden => format!("{m}+H"),
-            Cmd::ToggleExtensions | Cmd::FolderSizes | Cmd::NameIndex => String::new(),
+            Cmd::ToggleExtensions | Cmd::FolderSizes | Cmd::NameIndex | Cmd::Language => String::new(),
             Cmd::ToggleGrid => format!("{m}+G"),
             Cmd::ZoomIn => format!("{m}+= / {m}+roda"),
             Cmd::ZoomOut => format!("{m}+- / {m}+roda"),

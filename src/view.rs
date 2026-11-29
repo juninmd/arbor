@@ -8,6 +8,7 @@ use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateS
 use crate::columns::Col;
 use crate::commands::Cmd;
 use crate::computer::{self, Drive, Media};
+use crate::i18n::tr;
 use crate::media::Preview;
 use crate::theme::{self, icon, Icon};
 use crate::update::{self, Progress};
@@ -374,16 +375,16 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     } else if crate::trashbin::is(&tab.path) {
         "Excluído em"
     } else {
-        "Modificado"
+        tr("Modificado")
     };
     let specs = [
-        (Col::Kind, "Tipo", Some(SortKey::Kind), false),
-        (Col::Size, if disks { "Total" } else { "Tamanho" }, Some(SortKey::Size), true),
+        (Col::Kind, tr("Tipo"), Some(SortKey::Kind), false),
+        (Col::Size, if disks { "Total" } else { tr("Tamanho") }, Some(SortKey::Size), true),
         (Col::Modified, modified, Some(SortKey::Modified), false),
-        (Col::Created, "Criado", None, false),
-        (Col::Dims, "Dimensões", None, false),
+        (Col::Created, tr("Criado"), None, false),
+        (Col::Dims, tr("Dimensões"), None, false),
     ];
-    let mut r = row![space().width(34), col("Nome", Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
+    let mut r = row![space().width(34), col(tr("Nome"), Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
     for (c, label, key, right) in specs.into_iter().filter(|s| cols.shown(s.0)) {
         // Alça de 10 px entre as colunas (o espaçamento): arrastar muda a largura da coluna à direita.
         let grip = mouse_area(container(text("│").size(theme::TEXT_XS).style(theme::ink3)).width(10).center_x(10))
@@ -792,12 +793,12 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
             speed_graph(&job.rate.history),
             text(detail).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3).width(Fill).wrapping(Wrapping::None),
             (!job.queued).then(|| {
-                button(text(if job.paused { "Continuar" } else { "Pausar" }).size(theme::TEXT_XS))
+                button(text(if job.paused { tr("Continuar") } else { tr("Pausar") }).size(theme::TEXT_XS))
                     .padding([3, 9])
                     .on_press(Message::PauseJob(job.id))
                     .style(theme::ghost)
             }),
-            button(text(if job.queued { "Tirar da fila" } else { "Cancelar" }).size(theme::TEXT_XS))
+            button(text(if job.queued { tr("Tirar da fila") } else { tr("Cancelar") }).size(theme::TEXT_XS))
                 .padding([3, 9])
                 .on_press(Message::CancelJob(job.id))
                 .style(theme::ghost),
@@ -821,8 +822,9 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
             .style(move |th: &Theme| if err { theme::danger(th) } else { theme::ink2(th) });
         let mut line = row![head].spacing(6).align_y(Alignment::Center);
         if c.undo {
-            line = line
-                .push(button(text("Desfazer").size(theme::TEXT_XS)).padding([3, 9]).on_press(Message::CardUndo(c.id)).style(theme::ghost));
+            line = line.push(
+                button(text(tr("Desfazer")).size(theme::TEXT_XS)).padding([3, 9]).on_press(Message::CardUndo(c.id)).style(theme::ghost),
+            );
         }
         line = line.push(button(text("✕").size(theme::TEXT_XS)).padding([3, 7]).on_press(Message::CardDismiss(c.id)).style(theme::ghost));
         let mut card = Column::new().spacing(2).push(line);
