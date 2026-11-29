@@ -854,6 +854,7 @@ impl App {
             Some(session) => app.restore(session),
             None => Task::batch([app.load(0, start, false), app.load(1, second, false)]),
         };
+        crate::i18n::init();
         if crate::name_index::enabled() {
             crate::name_index::start();
         }
@@ -1768,6 +1769,10 @@ impl App {
             Cmd::VerifyChecksums => self.verify_checksums(),
             Cmd::FolderSizes => self.toggle_folder_sizes(),
             Cmd::NameIndex => self.toggle_name_index(),
+            Cmd::Language => match crate::i18n::cycle() {
+                Ok(l) => self.notify(l.name(), false),
+                Err(e) => self.notify(format!("Idioma: {e}"), true),
+            },
             Cmd::CompareDirs => self.compare_dirs(),
             Cmd::SyncDirs => self.sync_dirs(),
             Cmd::DuplicateTab => self.duplicate_tab(),

@@ -22,6 +22,7 @@ mod git_branch;
 mod glass;
 mod global_search;
 mod home;
+mod i18n;
 mod instance;
 mod keymap;
 mod launch;
