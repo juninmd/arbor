@@ -107,9 +107,8 @@ pub use sys::{empty, list, purge, restore};
 /// Shift+Delete fora da Lixeira: apaga de vez, sem passar por ela (o diálogo de confirmação vem antes).
 pub fn delete_now(paths: &[PathBuf]) -> Result<usize, String> {
     for p in paths {
-        let meta = std::fs::symlink_metadata(p).map_err(|e| format!("{}: {e}", p.display()))?;
-        let r = if meta.is_dir() { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) };
-        r.map_err(|e| format!("{}: {e}", p.display()))?;
+        std::fs::symlink_metadata(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        arbor_core::transfer::remove_tree(p).map_err(|e| format!("{}: {e}", p.display()))?;
     }
     Ok(paths.len())
 }

@@ -6,9 +6,9 @@
 use futures_channel::mpsc;
 use futures_core::Stream;
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -153,13 +153,14 @@ impl<'a> Ctx<'a> {
     }
 
     fn cancelled(&self) -> bool {
-        while self.pause.load(Ordering::Relaxed) && !self.cancel.load(Ordering::Relaxed) {
-            std::thread::sleep(std::time::Duration::from_millis(80));
-        }
-        self.cancel.load(Ordering::Relaxed)
+        crate::transfer::cancelled(&self.cancel, &self.pause)
     }
 
-    fn advance(&mut self, bytes: u64, current: &Path) {
+    pub(crate) fn flags(&self) -> (Arc<AtomicBool>, Arc<AtomicBool>) {
+        (self.cancel.clone(), self.pause.clone())
+    }
+
+    pub(crate) fn advance(&mut self, bytes: u64, current: &Path) {
         self.done += bytes;
         if self.last.elapsed().as_millis() >= 60 {
             self.last = Instant::now();
@@ -168,7 +169,7 @@ impl<'a> Ctx<'a> {
     }
 }
 
-fn cancelled_err() -> io::Error {
+pub(crate) fn cancelled_err() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "cancelado")
 }
 
@@ -185,7 +186,7 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
                         skipped += 1;
                         continue;
                     };
-                    copy_tree(src, &target, ctx)?;
+                    crate::transfer::copy_tree(src, &target, ctx)?;
                     created.push(target);
                 }
                 Ok(())
@@ -502,12 +503,8 @@ fn move_item(src: &Path, dst: &Path, ctx: &mut Ctx) -> io::Result<()> {
         }
         Err(e) if e.kind() == io::ErrorKind::CrossesDevices || is_cross_device(&e) => {
             // Outro disco: copia com conferência e só então apaga a origem.
-            copy_tree(src, dst, ctx)?;
-            if fs::symlink_metadata(src)?.is_dir() {
-                fs::remove_dir_all(src)
-            } else {
-                fs::remove_file(src)
-            }
+            crate::transfer::copy_tree(src, dst, ctx)?;
+            crate::transfer::remove_tree(src)
         }
         Err(e) => Err(crate::lockers::explain(e, src)),
     }
@@ -521,86 +518,6 @@ fn is_cross_device(e: &io::Error) -> bool {
     #[cfg(not(any(unix, windows)))]
     const CODE: i32 = -1;
     e.raw_os_error() == Some(CODE)
-}
-
-fn copy_tree(src: &Path, dst: &Path, ctx: &mut Ctx) -> io::Result<()> {
-    if ctx.cancelled() {
-        return Err(cancelled_err());
-    }
-    let meta = fs::symlink_metadata(src)?;
-    if meta.file_type().is_symlink() && copy_symlink(src, dst).is_ok() {
-        return Ok(());
-    }
-    if meta.is_dir() || (meta.file_type().is_symlink() && src.is_dir()) {
-        fs::create_dir(dst)?;
-        for entry in fs::read_dir(src)? {
-            let entry = entry?;
-            copy_tree(&entry.path(), &dst.join(entry.file_name()), ctx)?;
-        }
-        Ok(())
-    } else {
-        copy_file(src, dst, ctx)
-    }
-}
-
-#[cfg(unix)]
-fn copy_symlink(src: &Path, dst: &Path) -> io::Result<()> {
-    std::os::unix::fs::symlink(fs::read_link(src)?, dst)
-}
-
-#[cfg(windows)]
-fn copy_symlink(src: &Path, dst: &Path) -> io::Result<()> {
-    let target = fs::read_link(src)?;
-    if src.is_dir() {
-        std::os::windows::fs::symlink_dir(target, dst)
-    } else {
-        std::os::windows::fs::symlink_file(target, dst)
-    }
-}
-
-#[cfg(not(any(unix, windows)))]
-fn copy_symlink(_src: &Path, _dst: &Path) -> io::Result<()> {
-    Err(io::Error::other("sem suporte a links"))
-}
-
-fn copy_file(src: &Path, dst: &Path, ctx: &mut Ctx) -> io::Result<()> {
-    let part = dst.with_file_name(format!(".{}.arbor-part", name(dst)));
-    let result = (|| {
-        let mut input = fs::File::open(src).map_err(|e| crate::lockers::explain(e, src))?;
-        let meta = input.metadata()?;
-        let mut output = fs::File::create(&part)?;
-        let mut buf = vec![0u8; 1 << 20];
-        let mut written = 0u64;
-        loop {
-            if ctx.cancelled() {
-                return Err(cancelled_err());
-            }
-            let n = input.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
-            output.write_all(&buf[..n])?;
-            written += n as u64;
-            ctx.advance(n as u64, src);
-        }
-        output.sync_all()?;
-        if written != meta.len() {
-            return Err(io::Error::other(format!("{}: copiados {written} de {} bytes", name(src), meta.len())));
-        }
-        if let Ok(modified) = meta.modified() {
-            let _ = output.set_modified(modified);
-        }
-        drop(output);
-        fs::set_permissions(&part, meta.permissions())?;
-        if fs::symlink_metadata(dst).is_ok() {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} já existe", name(dst))));
-        }
-        fs::rename(&part, dst)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&part);
-    }
-    result
 }
 
 #[cfg(test)]
