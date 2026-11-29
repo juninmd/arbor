@@ -116,6 +116,8 @@ pub struct App {
     next_tab: u64,
     pub update: UpdateState,
     pub fps: Option<Fps>,
+    /// Detector de travadas da interface (`ARBOR_TRACE_STALL`).
+    stall: Option<crate::stall::Stall>,
     /// Pastas visitadas, para o Ctrl+K.
     frecency: Frecency,
     /// Abas fechadas (painel, pasta, grade), da mais antiga para a mais recente: Ctrl+Shift+T reabre.
@@ -162,6 +164,24 @@ impl Fps {
             .fold(0.0, f32::max);
         (self.frames.len(), worst)
     }
+}
+
+/// "Teste de velocidade": o mesmo que o `arbor-bench`, na pasta aberta, para o usuário conferir os números na máquina dele.
+fn speed_test(dir: &std::path::Path) -> String {
+    let snap = arbor_core::scan_all(dir, arbor_core::Sort::default());
+    if let Some(e) = snap.error {
+        return format!("Teste de velocidade: {e}");
+    }
+    let n = snap.entries.len();
+    let listed = snap.elapsed;
+    let t = Instant::now();
+    let hits = arbor_core::fuzzy::rank_slice("a", &snap.entries, |e| e.name.as_str()).len();
+    let filtered = t.elapsed();
+    format!(
+        "{n} itens: listar, ler metadados e ordenar em {} ms · filtro \"a\" ({hits} achados) em {:.1} ms",
+        listed.as_millis(),
+        filtered.as_secs_f64() * 1e3
+    )
 }
 
 pub struct Pane {
@@ -691,6 +711,7 @@ pub enum Message {
     Frame(Instant),
     /// Quadro de animação: só redesenha (a posição sai do relógio na `view`).
     MotionTick,
+    StallTick(Instant),
     /// Janela maximizada some com o contorno de 1 px (encostaria na borda da tela).
     Maximized(bool),
     PropsLoaded {
@@ -798,6 +819,7 @@ impl App {
             next_tab: 2,
             update: UpdateState::Idle,
             fps: None,
+            stall: crate::stall::threshold_from_env().map(|t| crate::stall::Stall::new(t, Instant::now())),
             frecency: load_frecency(),
             glass: false,
             aurora: crate::aurora::render(palette, 1.0),
@@ -1005,9 +1027,11 @@ impl App {
         } else {
             Subscription::none()
         };
+        let stall =
+            if self.stall.is_some() { iced::time::every(crate::stall::PERIOD).map(Message::StallTick) } else { Subscription::none() };
         let remote = Subscription::run(instance::requests).map(Message::Remote);
         let drives = iced::time::every(DRIVES_EVERY).map(|_| Message::DrivesTick);
-        Subscription::batch(std::iter::once(keys).chain(watchers).chain([fps, motion, updates, drives, remote]))
+        Subscription::batch(std::iter::once(keys).chain(watchers).chain([fps, stall, motion, updates, drives, remote]))
     }
 
     // ---------- navegação e listagem ----------
@@ -1975,6 +1999,17 @@ impl App {
                 self.fps = if self.fps.is_some() { None } else { Some(Fps::default()) };
                 Task::none()
             }
+            Cmd::SpeedTest => {
+                let dir = self.tab().path.clone();
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || speed_test(&dir))
+                            .await
+                            .unwrap_or_else(|_| "O teste de velocidade falhou".into())
+                    },
+                    Message::Info,
+                )
+            }
             Cmd::CheckUpdates => self.update(Message::UpdateCheck { manual: true }),
             Cmd::ToggleAutoUpdate => {
                 let on = !update::auto_enabled();
@@ -2596,6 +2631,12 @@ impl App {
                 Task::batch(ids.into_iter().map(|id| self.request_thumbs(id)).chain([maximized]).collect::<Vec<_>>())
             }
             Message::MotionTick => Task::none(),
+            Message::StallTick(at) => {
+                if let Some(blocked) = self.stall.as_mut().and_then(|s| s.tick(at)) {
+                    eprintln!("[arbor] interface presa por {} ms", blocked.as_millis());
+                }
+                Task::none()
+            }
             Message::Maximized(on) => {
                 self.maximized = on;
                 Task::none()
