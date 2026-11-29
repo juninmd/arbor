@@ -22,7 +22,7 @@ pub(super) const EXPLORER_CLARO: Tokens = Tokens {
         ice: rgb(0x0067c0),
         iris: rgb(0x5b5fc7),
         rose: rgb(0xc42b1c),
-        amber: rgb(0xd69a00),
+        amber: rgb(0xa86f00),
         mint: rgb(0x0f7b0f),
         coral: rgb(0xc4501c),
         steel: rgb(0x5d5d5d),

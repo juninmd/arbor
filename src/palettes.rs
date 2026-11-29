@@ -277,4 +277,52 @@ mod tests {
             assert!((lum(k.ink) - lum(k.void)).abs() > 0.6, "{} sem contraste", p.name());
         }
     }
+
+    /// Contraste WCAG entre o texto (composto sobre o fundo) e o fundo do tema, sem contar a aurora.
+    fn contrast(fg: Color, bg: Color) -> f32 {
+        let over = |a: Color, b: Color| Color::from_rgb(b.r + (a.r - b.r) * a.a, b.g + (a.g - b.g) * a.a, b.b + (a.b - b.b) * a.a);
+        let lin = |v: f32| if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+        let lum = |c: Color| 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+        let (a, b) = (lum(over(fg, bg)), lum(bg));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn texto_secundario_atinge_aa_em_todos_os_temas() {
+        for p in ALL {
+            let k = p.tokens();
+            for (nome, cor) in [("ink", k.ink), ("ink2", k.ink2), ("ink3", k.ink3)] {
+                let c = contrast(cor, k.void);
+                assert!(c >= 4.5, "{}: {nome} com contraste {c:.2} sobre o fundo", p.name());
+            }
+        }
+    }
+
+    #[test]
+    fn destaques_e_icones_atingem_o_minimo_em_todos_os_temas() {
+        let mut falhas = Vec::new();
+        for p in ALL {
+            let k = p.tokens();
+            let h = k.hues;
+            let c = contrast(k.accent, k.void);
+            if c < 4.5 {
+                falhas.push(format!("{}: accent {c:.2}", p.name()));
+            }
+            for (nome, cor) in [
+                ("ice", h.ice),
+                ("iris", h.iris),
+                ("rose", h.rose),
+                ("amber", h.amber),
+                ("mint", h.mint),
+                ("coral", h.coral),
+                ("steel", h.steel),
+            ] {
+                let c = contrast(cor, k.void);
+                if c < 3.0 {
+                    falhas.push(format!("{}: ícone {nome} {c:.2}", p.name()));
+                }
+            }
+        }
+        assert!(falhas.is_empty(), "{falhas:#?}");
+    }
 }
