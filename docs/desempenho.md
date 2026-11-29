@@ -38,3 +38,15 @@ Testado e descartado: paralelizar entre grupos de tamanho (125 → 120 ms, dentr
 |---|---:|---|
 | Busca recursiva (`search`), 20 mil achados | 91–135 ms | ~1 µs por arquivo, variância (±25%) maior que qualquer ganho de alocação |
 | Tamanho de pasta (`du::dir_size`) | 107–118 ms | `du -sb` leva 176 ms na mesma pasta |
+
+## Cópia e exclusão paralelas (`arbor-bench copy`)
+
+10 mil arquivos de 4 KB em 100 pastas, 4 núcleos, Linux (overlayfs), mediana de 5. A árvore é planejada uma vez e os
+arquivos são copiados em paralelo, alternando entre pastas; arquivos até 8 MiB vão numa chamada só ao kernel (sem `fsync`).
+
+| | `cp -r` / `rm -rf` | arbor |
+|---|---:|---:|
+| Copiar | 1866 ms | 668 ms |
+| Apagar | 99 ms | 54 ms |
+
+Medido numa máquina só, sem disco NVMe; o ganho depende da latência por arquivo do sistema de arquivos.

@@ -5,6 +5,7 @@
 //! arbor-bench suite  <pasta> [--check]   mede primeiro quadro, listagem, ordenação e filtro; --check falha se passar das metas
 //! arbor-bench list   <pasta>             lista + metadados + ordem natural (para comparar com ls, eza, find no hyperfine)
 //! arbor-bench dupes  <pasta>             cria (se faltar) 800 conteúdos × 2 cópias de ~400 KB e mede a busca de duplicados
+//! arbor-bench copy   <pasta> [n]         copia e apaga n arquivos pequenos (padrão 10 mil, em 100 pastas); compara com `cp -r` e `rm -rf`
 //! arbor-bench churn  <pasta> [segundos]  pasta que muda sem parar: leituras e CPU gastos pela política antiga (250 ms) e pela atual
 //! arbor-bench filter <consulta>          filtro fuzzy nos nomes lidos da entrada padrão (para comparar com fzf --filter)
 //! ```
@@ -65,6 +66,10 @@ fn main() -> ExitCode {
             let check = args.iter().any(|a| a == "--check");
             suite(&dir, check)
         }
+        Some("copy") => {
+            let dir = PathBuf::from(arg(1).unwrap_or("bench-copy"));
+            copy(&dir, arg(2).and_then(|s| s.parse().ok()).unwrap_or(10_000))
+        }
         Some("dupes") => {
             let dir = PathBuf::from(arg(1).unwrap_or("bench-dupes"));
             dupes(&dir)
@@ -74,6 +79,53 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// Cópia e exclusão de muitos arquivos pequenos: o caso em que o custo é a latência por arquivo, não a banda.
+fn copy(dir: &Path, n: usize) -> ExitCode {
+    use arbor_core::ops::{run, Conflict, Ctx, Op};
+    use std::sync::{atomic::AtomicBool, Arc};
+    let src = dir.join("src");
+    if !src.is_dir() {
+        for i in 0..n {
+            let sub = src.join(format!("d{}", i % 100));
+            std::fs::create_dir_all(&sub).expect("criar pasta");
+            std::fs::write(sub.join(format!("f{i}.dat")), vec![(i % 251) as u8; 4096]).expect("gravar");
+        }
+    }
+    let out = dir.join("out");
+    let time = |f: &mut dyn FnMut()| {
+        let t = Instant::now();
+        f();
+        t.elapsed().as_secs_f64() * 1e3
+    };
+    let mut rows: Vec<(&str, Vec<f64>, Vec<f64>)> = vec![("arbor", vec![], vec![]), ("cp -r / rm -rf", vec![], vec![])];
+    for _ in 0..5 {
+        let _ = std::fs::remove_dir_all(&out);
+        std::fs::create_dir_all(&out).expect("criar destino");
+        let c = time(&mut || {
+            let mut ctx = Ctx::new(Arc::new(AtomicBool::new(false)), |_, _, _| {});
+            run(Op::Copy { sources: vec![src.clone()], dest: out.clone(), conflict: Conflict::KeepBoth }, &mut ctx).expect("copiar");
+        });
+        let d = time(&mut || arbor_core::transfer::remove_tree(&out.join("src")).expect("apagar"));
+        rows[0].1.push(c);
+        rows[0].2.push(d);
+        let c = time(&mut || {
+            let _ = std::process::Command::new("cp").arg("-r").arg(&src).arg(&out).status();
+        });
+        let d = time(&mut || {
+            let _ = std::process::Command::new("rm").arg("-rf").arg(out.join("src")).status();
+        });
+        rows[1].1.push(c);
+        rows[1].2.push(d);
+    }
+    for (name, c, d) in &mut rows {
+        c.sort_by(f64::total_cmp);
+        d.sort_by(f64::total_cmp);
+        println!("{name:>16}: copiar {n} arquivos {:.0} ms, apagar {:.0} ms (mediana de 5)", c[2], d[2]);
+    }
+    let _ = std::fs::remove_dir_all(&out);
+    ExitCode::SUCCESS
 }
 
 /// Duplicados: muitos grupos pequenos de mesmo tamanho, o caso que a busca por grupo em série atende mal.
