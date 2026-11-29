@@ -97,3 +97,7 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 2. **P1 de visual**: painel de detalhes/preview à direita, árvore lateral, tamanhos de ícone com Ctrl+roda, colunas configuráveis, ícones reais, nome de volume.
 3. **P1 de poder**: Propriedades, Abrir com, ZIP, Lixeira navegável, refazer, Shift+Del, restaurar sessão, instância única.
 4. P2/P3 conforme pedido.
+
+* Comandos na barra de endereço (`Ctrl+L`, `code .`, `wt`, `cmd` + Enter): o texto é lido primeiro como lugar; só sem lugar a
+  primeira palavra vira programa do PATH (nome simples, sem shell), iniciado na pasta aberta. `address_commands=false` em
+  `settings` desliga.

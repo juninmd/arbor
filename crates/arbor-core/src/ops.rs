@@ -61,13 +61,17 @@ pub enum Op {
         sources: Vec<PathBuf>,
         dest: PathBuf,
     },
+    /// Retoma uma cópia interrompida por uma queda, a partir do diário (`crate::journal`).
+    Resume {
+        journal: PathBuf,
+    },
     Undo(Undo),
 }
 
 impl Op {
     /// Copiar e mover vão para a fila (um por vez); o resto roda na hora.
     pub fn is_transfer(&self) -> bool {
-        matches!(self, Op::Copy { .. } | Op::Move { .. })
+        matches!(self, Op::Copy { .. } | Op::Move { .. } | Op::Resume { .. })
     }
 
     pub fn label(&self) -> String {
@@ -81,6 +85,7 @@ impl Op {
             Op::Mkdir { path } => format!("Criando {}", name(path)),
             Op::Extract { archive, .. } => format!("Extraindo {}", name(archive)),
             Op::Compress { dest, .. } => format!("Compactando {}", name(dest)),
+            Op::Resume { .. } => "Retomando a cópia interrompida".into(),
             Op::Undo(_) => "Desfazendo".into(),
         }
     }
@@ -118,7 +123,7 @@ pub fn name(p: &Path) -> String {
 }
 
 /// Roda `op` numa thread e transmite o progresso.
-pub fn spawn(op: Op, cancel: Arc<AtomicBool>, pause: Arc<AtomicBool>) -> impl Stream<Item = JobEvent> {
+pub fn spawn(op: Op, cancel: Arc<AtomicBool>, pause: Arc<AtomicBool>, opts: crate::transfer::Options) -> impl Stream<Item = JobEvent> {
     let (tx, rx) = mpsc::unbounded();
     std::thread::Builder::new()
         .name("arbor-job".into())
@@ -128,6 +133,7 @@ pub fn spawn(op: Op, cancel: Arc<AtomicBool>, pause: Arc<AtomicBool>) -> impl St
                 let _ = progress_tx.unbounded_send(JobEvent::Progress { done, total, current: current.to_string() });
             });
             ctx.pause = pause;
+            ctx.opts = opts;
             let result = run(op, &mut ctx).map_err(|e| e.to_string());
             let _ = tx.unbounded_send(JobEvent::Finished(result));
         })
@@ -141,15 +147,17 @@ pub struct Ctx<'a> {
     cancel: Arc<AtomicBool>,
     /// Enquanto `true`, a cópia espera entre um bloco e outro (o cancelar continua valendo).
     pub pause: Arc<AtomicBool>,
+    /// Verificar, limitar velocidade e registrar diário (veja [`crate::transfer::Options`]).
+    pub opts: crate::transfer::Options,
     done: u64,
-    total: u64,
+    pub(crate) total: u64,
     last: Instant,
     report: Report<'a>,
 }
 
 impl<'a> Ctx<'a> {
     pub fn new(cancel: Arc<AtomicBool>, report: impl FnMut(u64, u64, &str) + Send + 'a) -> Self {
-        Ctx { cancel, pause: Arc::default(), done: 0, total: 0, last: Instant::now(), report: Box::new(report) }
+        Ctx { cancel, pause: Arc::default(), opts: Default::default(), done: 0, total: 0, last: Instant::now(), report: Box::new(report) }
     }
 
     fn cancelled(&self) -> bool {
@@ -297,6 +305,10 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
                 !ctx.cancelled()
             })?;
             Ok(Outcome { summary: format!("{} criado", name(&dest)), undo: Some(Undo::Created(vec![dest.clone()])), created: vec![dest] })
+        }
+        Op::Resume { journal } => {
+            let n = crate::transfer::resume(&journal, ctx)?;
+            Ok(Outcome { summary: format!("Cópia retomada: {} copiado(s)", count(n)), undo: None, created: vec![] })
         }
         Op::Undo(undo) => run_undo(undo, ctx),
     }

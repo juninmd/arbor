@@ -2,6 +2,7 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod address_cmd;
 mod app;
 mod aurora;
 mod checksums;
@@ -11,6 +12,7 @@ mod columns;
 mod commands;
 mod complete;
 mod computer;
+mod copy_opts;
 mod diff;
 mod discovery;
 mod folder_views;

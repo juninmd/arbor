@@ -838,7 +838,13 @@ impl App {
                 Task::none()
             },
         ]);
-        (app, tasks)
+        let resume = match crate::copy_opts::interrupted() {
+            Some((_, n)) => {
+                app.notify(format!("Uma cópia foi interrompida ({n} arquivo(s) faltam). Paleta: \"Retomar cópia interrompida\""), false)
+            }
+            None => Task::none(),
+        };
+        (app, Task::batch([tasks, resume]))
     }
 
     /// Recria as abas da sessão salva e já começa a listar todas elas.
@@ -1449,7 +1455,7 @@ impl App {
     fn spawn_job(&mut self, id: u64) -> Task<Message> {
         let Some(job) = self.jobs.iter_mut().find(|j| j.id == id) else { return Task::none() };
         job.queued = false;
-        let stream = ops::spawn(job.op.clone(), job.cancel.clone(), job.pause.clone());
+        let stream = ops::spawn(job.op.clone(), job.cancel.clone(), job.pause.clone(), crate::copy_opts::options());
         Task::run(stream, move |event| Message::Job { id, event })
     }
 
@@ -2011,6 +2017,21 @@ impl App {
                 )
             }
             Cmd::CheckUpdates => self.update(Message::UpdateCheck { manual: true }),
+            Cmd::ToggleCopyVerify => match crate::copy_opts::toggle_verify() {
+                Ok(on) => {
+                    self.notify(if on { "Cópias conferidas byte a byte (mais lento)" } else { "Cópias sem conferência extra" }, false)
+                }
+                Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+            },
+            Cmd::CycleCopyLimit => match crate::copy_opts::cycle_limit() {
+                Ok(0) => self.notify("Cópia sem limite de velocidade", false),
+                Ok(mb) => self.notify(format!("Cópia limitada a {mb} MB/s"), false),
+                Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+            },
+            Cmd::ResumeCopy => match crate::copy_opts::interrupted() {
+                Some((journal, _)) => self.start(Op::Resume { journal }),
+                None => self.notify("Nenhuma cópia interrompida", false),
+            },
             Cmd::ToggleAutoUpdate => {
                 let on = !update::auto_enabled();
                 match update::set_auto_enabled(on) {
@@ -2337,7 +2358,9 @@ impl App {
                 }
             }
             PromptKind::GoTo => {
-                let value = self.chosen_suggestion().unwrap_or(value);
+                let picked = self.chosen_suggestion();
+                let typed = picked.is_none().then(|| value.clone());
+                let value = picked.unwrap_or(value);
                 let expanded = if let Some(rest) = value.strip_prefix('~') {
                     dirs::home_dir().map(|h| h.join(rest.trim_start_matches(['/', '\\']))).unwrap_or_else(|| PathBuf::from(&value))
                 } else {
@@ -2352,6 +2375,13 @@ impl App {
                     let task = self.navigate(pane, parent.to_path_buf());
                     self.tab_mut().focus_on_load = vec![target];
                     task
+                } else if let Some(result) =
+                    typed.filter(|_| crate::address_cmd::enabled()).and_then(|t| crate::address_cmd::start(&t, &dir))
+                {
+                    match result {
+                        Ok(()) => Task::none(),
+                        Err(e) => self.notify(e, true),
+                    }
                 } else {
                     self.notify(format!("Caminho não encontrado: {}", target.display()), true)
                 }
