@@ -4,7 +4,7 @@
 //! compactado (`/Downloads/fotos.zip`) do caminho interno (`2025/jan`). A listagem lê o índice do arquivo e
 //! sintetiza as pastas a partir dos caminhos dos membros (nem todo zip grava entradas de pasta).
 //!
-//! Formatos: zip, 7z, tar, tar.gz/tgz e tar.xz/txz, todos em Rust puro. Caminhos de membros com `..` ou
+//! Formatos: zip, 7z, rar (só leitura), tar, tar.gz/tgz e tar.xz/txz, todos em Rust puro. Caminhos de membros com `..` ou
 //! absolutos são ignorados (proteção contra "zip slip").
 
 use crate::entry::Entry;
@@ -19,6 +19,7 @@ use std::time::SystemTime;
 pub enum Format {
     Zip,
     SevenZ,
+    Rar,
     Tar,
     TarGz,
     TarXz,
@@ -31,6 +32,8 @@ pub fn format_of(path: &Path) -> Option<Format> {
         Format::Zip
     } else if n.ends_with(".7z") {
         Format::SevenZ
+    } else if n.ends_with(".rar") {
+        Format::Rar
     } else if n.ends_with(".tar.gz") || n.ends_with(".tgz") {
         Format::TarGz
     } else if n.ends_with(".tar.xz") || n.ends_with(".txz") {
@@ -128,6 +131,13 @@ pub fn members(archive: &Path) -> io::Result<Vec<Member>> {
                 out.push(Member { path, is_dir: e.is_directory(), size: e.size(), modified });
             }
         }
+        Format::Rar => {
+            let rar = rarchive::Archive::open(archive).map_err(invalid)?;
+            for e in rar.entries() {
+                let Some(path) = clean(&e.name) else { continue };
+                out.push(Member { path, is_dir: e.is_dir, size: e.size, modified: e.mtime });
+            }
+        }
         Format::Tar | Format::TarGz | Format::TarXz => {
             let mut tar = tar_reader(archive, format)?;
             for e in tar.entries()? {
@@ -192,6 +202,10 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
         })
     };
     let total: u64 = all.iter().filter(|m| target_of(&m.path).is_some()).map(|m| m.size).sum();
+    if format_of(archive) == Some(Format::Rar) {
+        extract_rar(archive, &target_of, total, &mut progress)?;
+        return Ok(renames.iter().map(|(_, to)| to.clone()).filter(|p| p.exists()).collect());
+    }
     let mut done = 0u64;
     let mut write = |path: &Path, is_dir: bool, size: u64, reader: &mut dyn Read| -> io::Result<()> {
         let Some(to) = target_of(path) else { return Ok(()) };
@@ -220,6 +234,8 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
                 write(&path, is_dir, size, &mut f)?;
             }
         }
+        // O RAR já foi extraído acima.
+        Format::Rar => {}
         Format::SevenZ => {
             let mut reader = sevenz_rust2::ArchiveReader::open(archive, sevenz_rust2::Password::empty()).map_err(invalid)?;
             let mut err = None;
@@ -254,6 +270,66 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
         }
     }
     Ok(renames.into_iter().map(|(_, to)| to).filter(|p| p.exists()).collect())
+}
+
+/// Grava cada membro do RAR direto no destino, em blocos (nada fica inteiro na memória).
+struct RarSink<'a> {
+    target_of: &'a dyn Fn(&Path) -> Option<PathBuf>,
+    progress: &'a mut dyn FnMut(u64, u64) -> bool,
+    out: Option<File>,
+    done: u64,
+    total: u64,
+}
+
+impl rarchive::Sink for RarSink<'_> {
+    fn begin(&mut self, e: &rarchive::Entry) -> io::Result<bool> {
+        let Some(to) = clean(&e.name).and_then(|p| (self.target_of)(&p)) else { return Ok(false) };
+        if e.is_link {
+            return Ok(false);
+        }
+        if e.is_dir {
+            fs::create_dir_all(&to)?;
+            return Ok(false);
+        }
+        if let Some(parent) = to.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        self.out = Some(File::create(to)?);
+        Ok(true)
+    }
+
+    fn data(&mut self, bytes: &[u8]) -> io::Result<()> {
+        if let Some(f) = &mut self.out {
+            f.write_all(bytes)?;
+        }
+        self.done += bytes.len() as u64;
+        if !(self.progress)(self.done, self.total) {
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelado"));
+        }
+        Ok(())
+    }
+
+    fn end(&mut self, _: &rarchive::Entry) -> io::Result<()> {
+        self.out = None;
+        Ok(())
+    }
+}
+
+fn extract_rar(
+    archive: &Path,
+    target_of: &dyn Fn(&Path) -> Option<PathBuf>,
+    total: u64,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> io::Result<()> {
+    let rar = rarchive::Archive::open(archive).map_err(invalid)?;
+    if let Some((entry, why)) = rar.unsupported() {
+        return Err(invalid(format!("{}: {why}", entry.name)));
+    }
+    let mut sink = RarSink { target_of, progress, out: None, done: 0, total };
+    rar.extract(&mut sink).map_err(|e| match e {
+        rarchive::Error::Io(io) => io,
+        other => invalid(other),
+    })
 }
 
 /// Cria `dest` (zip) com `sources` (arquivos e pastas) na raiz do zip.
@@ -404,5 +480,43 @@ mod tests {
         assert_eq!(clean("../../etc/passwd"), None);
         assert_eq!(clean("/abs"), None);
         assert_eq!(clean("./a\\b"), Some(PathBuf::from("a/b")));
+    }
+}
+
+#[cfg(test)]
+mod rar_tests {
+    use super::*;
+
+    // Gerado pelo projeto rarchive (MIT) e conferido com o UnRAR oficial; sólido, com pastas e nomes Unicode.
+    fn sample() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/amostra.rar")
+    }
+
+    #[test]
+    fn rar_e_reconhecido_e_listado() {
+        assert_eq!(format_of(Path::new("a/B.RAR")), Some(Format::Rar));
+        let m = members(&sample()).unwrap();
+        assert!(m.iter().any(|m| !m.is_dir && m.size > 0), "{m:?}");
+    }
+
+    #[test]
+    fn rar_extrai_com_os_tamanhos_do_indice() {
+        let d = tempfile::tempdir().unwrap();
+        let out = extract(&sample(), &[], d.path(), |_, _| true).unwrap();
+        assert!(!out.is_empty());
+        let expected: u64 = members(&sample()).unwrap().iter().filter(|m| !m.is_dir).map(|m| m.size).sum();
+        fn total(p: &Path) -> u64 {
+            fs::read_dir(p).unwrap().flatten().map(|e| if e.path().is_dir() { total(&e.path()) } else { e.metadata().unwrap().len() }).sum()
+        }
+        assert_eq!(total(d.path()), expected);
+    }
+
+    #[test]
+    fn rar_estragado_da_erro_e_nao_trava() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("ruim.rar");
+        fs::write(&f, b"Rar!\x1a\x07\x00lixo").unwrap();
+        assert!(members(&f).is_err());
+        assert!(extract(&f, &[], d.path(), |_, _| true).is_err());
     }
 }
