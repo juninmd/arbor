@@ -263,7 +263,10 @@ impl App {
         let added = pins::pin_all(&mut self.pins, &dirs);
         match pins::save(pins::file().as_deref(), &self.pins) {
             Ok(()) if added == 0 => self.notify("Já estavam fixadas", false),
-            Ok(()) => self.notify(format!("{added} pasta(s) fixada(s) na barra lateral"), false),
+            Ok(()) => self.notify(
+                if added == 1 { "1 pasta fixada na barra lateral".to_string() } else { format!("{added} pastas fixadas na barra lateral") },
+                false,
+            ),
             Err(e) => self.notify(format!("Não salvou as pastas fixadas: {e}"), true),
         }
     }

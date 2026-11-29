@@ -61,7 +61,7 @@ pub fn verify(sums: &Path) -> Result<String, String> {
     }
     let ok = entries.len() - bad.len();
     if bad.is_empty() {
-        Ok(format!("{ok} arquivo(s) conferem"))
+        Ok(if ok == 1 { "1 arquivo confere".to_string() } else { format!("{ok} arquivos conferem") })
     } else {
         Err(format!("{ok} ok, {} com problema: {}", bad.len(), bad.join(", ")))
     }
@@ -83,7 +83,7 @@ mod tests {
             .unwrap()
             .starts_with("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  a.txt"));
         let many = create(d.path(), &[a.clone(), b.clone()]).unwrap();
-        assert_eq!(verify(&many).unwrap(), "2 arquivo(s) conferem");
+        assert_eq!(verify(&many).unwrap(), "2 arquivos conferem");
         std::fs::write(&b, "mudou").unwrap();
         std::fs::remove_file(&a).unwrap();
         let err = verify(&many).unwrap_err();

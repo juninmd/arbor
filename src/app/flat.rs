@@ -91,7 +91,13 @@ impl App {
         let n = crate::shelf::add(self.tab().targets());
         let total = crate::shelf::len();
         let refresh = self.refresh_shelf();
-        Task::batch([refresh, self.notify(format!("{n} item(ns) na cesta ({total} no total). \"Abrir cesta\" na paleta"), false)])
+        Task::batch([
+            refresh,
+            self.notify(
+                format!("{} na cesta ({total} no total). \"Abrir cesta\" na paleta", arbor_core::count_of(n, "item", "itens")),
+                false,
+            ),
+        ])
     }
 
     pub(super) fn remove_from_shelf(&mut self) -> Task<Message> {
@@ -101,6 +107,6 @@ impl App {
             crate::shelf::clear();
         }
         let refresh = self.refresh_shelf();
-        Task::batch([refresh, self.notify(format!("Cesta: {} item(ns)", crate::shelf::len()), false)])
+        Task::batch([refresh, self.notify(format!("Cesta: {}", arbor_core::count_of(crate::shelf::len(), "item", "itens")), false)])
     }
 }

@@ -240,6 +240,11 @@ pub fn human_time(t: Option<SystemTime>) -> String {
     dt.format("%d/%m/%Y %H:%M").to_string()
 }
 
+/// "1 item" / "1.234 itens": contagem com o substantivo no singular ou no plural.
+pub fn count_of(n: usize, one: &str, many: &str) -> String {
+    format!("{} {}", human_count(n), if n == 1 { one } else { many })
+}
+
 /// "1.234" com separador de milhar, para contagens na tela.
 pub fn human_count(n: usize) -> String {
     let s = n.to_string();
@@ -255,6 +260,13 @@ pub fn human_count(n: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn count_of_usa_singular_so_para_um() {
+        assert_eq!(count_of(0, "item", "itens"), "0 itens");
+        assert_eq!(count_of(1, "item", "itens"), "1 item");
+        assert_eq!(count_of(1234, "item", "itens"), "1.234 itens");
+    }
+
     use super::*;
 
     fn e(name: &str, dir: bool, size: u64) -> Entry {

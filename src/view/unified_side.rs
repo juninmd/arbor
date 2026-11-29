@@ -52,13 +52,13 @@ fn heading<'a>(label: &'a str) -> Element<'a, Message> {
 
 /// Coluna completa: cabeçalho com o botão de ocultar, abas, "Nova aba" e a árvore de locais.
 fn full(app: &App) -> Element<'_, Message> {
-    let head = row![heading("ABAS"), space().width(Fill), toggle(app, true)].align_y(Alignment::Center);
+    let head = row![heading("Abas"), space().width(Fill), toggle(app, true)].align_y(Alignment::Center);
     let content = column![
         head,
         chrome_view::tab_rows(app, true),
         chrome_view::new_tab_button(app, true),
         container(super::separator()).padding([6, 10]),
-        heading("LOCAIS"),
+        heading("Locais"),
         sidebar_view::tree(app),
     ]
     .spacing(4);

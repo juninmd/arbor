@@ -299,7 +299,7 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
 }
 
 fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
-    if let Some(err) = &tab.error {
+    if let Some(err) = tab.error.as_ref().filter(|e| e.as_str() != "Nenhum arquivo duplicado") {
         return center(
             column![
                 text("Não foi possível abrir a pasta").font(theme::DISPLAY).size(theme::TEXT_TITLE),
@@ -319,6 +319,8 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
             ("Nenhum computador encontrado", "Digite \\\\nome na barra de endereço (Ctrl+L) para abrir um servidor")
         } else if tab.hidden > 0 && !app.show_hidden {
             ("Só há itens ocultos aqui", "Ctrl+H ou o botão \"ocultos\" na barra mostra")
+        } else if tab.error.is_some() {
+            ("Nenhum arquivo duplicado", "Comparei tamanho e conteúdo nesta pasta e nas subpastas")
         } else if crate::trashbin::is(&tab.path) {
             ("A lixeira está vazia", "Os itens excluídos aparecem aqui")
         } else {
@@ -472,8 +474,8 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     let global = tab.search.as_ref().is_some_and(|(q, _)| crate::global_search::query_of(q).is_some() || q == crate::shelf::QUERY);
     let place = e.path.parent().and_then(|p| if global { Some(p) } else { p.strip_prefix(&tab.path).ok() });
     let name: Element<_> = match (&tab.search, place) {
-        (Some(_), Some(rel)) => {
-            let rel = if rel.as_os_str().is_empty() { ".".to_string() } else { rel.to_string_lossy().into_owned() };
+        (Some(_), Some(rel)) if !rel.as_os_str().is_empty() => {
+            let rel = rel.to_string_lossy().into_owned();
             column![name, text(rel).size(theme::TEXT_XS).font(theme::MONO).wrapping(Wrapping::None).style(theme::ink3)].width(Fill).into()
         }
         _ => name.into(),
@@ -695,7 +697,7 @@ fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     }
     if !tab.selected.is_empty() {
         let bytes: u64 = tab.entries.iter().filter(|e| tab.selected.contains(&e.path)).map(|e| e.size).sum();
-        parts.push(format!("{} selecionado(s), {}", tab.selected.len(), human_size(bytes)));
+        parts.push(format!("{}, {}", arbor_core::count_of(tab.selected.len(), "selecionado", "selecionados"), human_size(bytes)));
     }
     if tab.loading {
         parts.push(format!("lendo… {}", human_count(tab.entries.len())));
@@ -1117,7 +1119,13 @@ fn batch_hint<'a>(app: &'a App, value: &str) -> Element<'a, Message> {
                 .into()
             });
             let more = (n > 6).then(|| text(format!("… e mais {}", n - 6)).size(theme::TEXT_SM).style(theme::ink3));
-            column![text(format!("{n} item(ns) mudam de nome")).size(theme::TEXT_SM), column(rows).spacing(3), more].spacing(6).into()
+            column![
+                text(if n == 1 { "1 item muda de nome".to_string() } else { format!("{n} itens mudam de nome") }).size(theme::TEXT_SM),
+                column(rows).spacing(3),
+                more
+            ]
+            .spacing(6)
+            .into()
         }
         Err(e) => text(e).size(theme::TEXT_SM).style(theme::danger).into(),
     };

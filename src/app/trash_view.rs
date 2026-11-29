@@ -59,9 +59,9 @@ impl App {
         let in_trash = trashbin::is(&self.tab().path);
         let targets = self.tab().targets();
         match cmd {
-            Cmd::Restore if in_trash && !targets.is_empty() => {
-                blocking(move || trashbin::restore(&targets).map(|n| format!("{} restaurado(s)", count(n))))
-            }
+            Cmd::Restore if in_trash && !targets.is_empty() => blocking(move || {
+                trashbin::restore(&targets).map(|n| format!("{} {}", count(n), if n == 1 { "restaurado" } else { "restaurados" }))
+            }),
             Cmd::Purge if in_trash && !targets.is_empty() => {
                 let text = format!("Excluir {} da Lixeira para sempre?", count(targets.len()));
                 self.overlay = Overlay::Confirm { text, action: Irreversible::Purge(targets) };
@@ -84,11 +84,14 @@ impl App {
     pub(super) fn confirmed(&mut self) -> Task<Message> {
         let Overlay::Confirm { action, .. } = std::mem::replace(&mut self.overlay, Overlay::None) else { return Task::none() };
         match action {
-            Irreversible::Purge(paths) => blocking(move || trashbin::purge(&paths).map(|n| format!("{} excluído(s) da Lixeira", count(n)))),
+            Irreversible::Purge(paths) => blocking(move || {
+                trashbin::purge(&paths).map(|n| format!("{} {} da Lixeira", count(n), if n == 1 { "excluído" } else { "excluídos" }))
+            }),
             Irreversible::Empty => blocking(|| trashbin::empty().map(|n| format!("Lixeira esvaziada ({})", count(n)))),
-            Irreversible::DeleteNow(paths) => {
-                blocking(move || trashbin::delete_now(&paths).map(|n| format!("{} excluído(s) permanentemente", count(n))))
-            }
+            Irreversible::DeleteNow(paths) => blocking(move || {
+                trashbin::delete_now(&paths)
+                    .map(|n| format!("{} {} permanentemente", count(n), if n == 1 { "excluído" } else { "excluídos" }))
+            }),
             Irreversible::Sync { sources, dest } => self.start_sync(sources, dest),
         }
     }
