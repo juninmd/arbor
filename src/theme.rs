@@ -96,18 +96,29 @@ pub const LIGHT: Tokens = Tokens {
     void: rgb(0xf3f5fc),
     surface: rgba(0xffffff, 0.86),
     ink: rgb(0x111528),
-    ink2: rgba(0x1d2340, 0.72),
-    ink3: rgba(0x1d2340, 0.5),
+    ink2: rgb(0x4a4770),
+    ink3: rgb(0x5c5980),
     stroke: rgba(0x1d2340, 0.12),
     stroke_hi: rgba(0x1d2340, 0.24),
     glass: rgba(0xffffff, 0.58),
     glass_hi: rgba(0x1d2340, 0.05),
-    accent: rgb(0x0a8fc2),
-    accent2: rgb(0x6c4fe0),
-    danger: rgb(0xc43d3d),
-    good: rgb(0x1f9d63),
-    warn: rgb(0xb7790e),
-    hues: HUES,
+    accent: rgb(0x0b6f99),
+    accent2: rgb(0x5b3fd9),
+    danger: rgb(0xb91c1c),
+    good: rgb(0x166534),
+    warn: rgb(0x9a4508),
+    hues: LIGHT_HUES,
+};
+
+/// Tons de ícone para fundo claro, com contraste AA; valores do tema `light` do Sonido (juninmd/sonido, `tokens.css`).
+const LIGHT_HUES: Hues = Hues {
+    ice: rgb(0x0b6f99),
+    iris: rgb(0x5b3fd9),
+    rose: rgb(0xc81e45),
+    amber: rgb(0x8f5c12),
+    mint: rgb(0x0b766c),
+    coral: rgb(0x9a4508),
+    steel: rgb(0x4a4770),
 };
 
 /// Tokens do tema ativo (`palettes::current`); o `Theme` do iced só carrega a paleta básica.
