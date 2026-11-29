@@ -50,3 +50,10 @@ arquivos são copiados em paralelo, alternando entre pastas; arquivos até 8 MiB
 | Apagar | 99 ms | 54 ms |
 
 Medido numa máquina só, sem disco NVMe; o ganho depende da latência por arquivo do sistema de arquivos.
+
+## Detector de travada e teste de velocidade
+
+* `ARBOR_TRACE_STALL=1` (ou um número de ms): um relógio de 10 ms entrega uma mensagem à thread da interface; o atraso
+  dela é o tempo que a thread ficou presa. Cada bloqueio acima do limite (padrão 50 ms) vai para o stderr.
+  Desligado, não custa nada. Use com `F12` para provar fluidez em GPU real.
+* Paleta: **Teste de velocidade desta pasta** lista, ordena e filtra a pasta aberta e mostra os tempos na tela.
