@@ -245,7 +245,8 @@ pub fn sheet(t: &Theme) -> container::Style {
         background: Some(Background::Gradient(gradient::Linear::new(Radians(2.2)).add_stop(0.0, a).add_stop(1.0, b).into())),
         text_color: Some(k.ink),
         border: Border { color: k.stroke_hi, width: 1.0, radius: 20.0.into() },
-        shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.55), offset: Vector::new(0.0, 24.0), blur_radius: 60.0 },
+        // sem sombra: em alguns renderizadores ela é pintada por cima do cartão e o escurece por inteiro; o véu já separa o cartão do fundo
+        shadow: Shadow::default(),
         snap: false,
     }
 }

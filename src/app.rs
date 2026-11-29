@@ -2048,8 +2048,17 @@ impl App {
                 Err(e) => self.notify(format!("Filtros de cor: {e}"), true),
             },
             Cmd::ReloadColors => match crate::colors::reload() {
-                (n, bad) if bad.is_empty() => self.notify(format!("{n} filtro(s) de cor ativo(s)"), false),
-                (n, bad) => self.notify(format!("{n} filtro(s) de cor; linhas ignoradas: {}", bad.join(" | ")), true),
+                (n, bad) if bad.is_empty() => self.notify(
+                    if n == 1 {
+                        "1 filtro de cor ativo".to_string()
+                    } else if n == 0 {
+                        "Nenhum filtro de cor ativo".to_string()
+                    } else {
+                        format!("{n} filtros de cor ativos")
+                    },
+                    false,
+                ),
+                (n, bad) => self.notify(format!("{n} filtros de cor; linhas ignoradas: {}", bad.join(" | ")), true),
             },
             Cmd::ReloadKeys => {
                 let (n, bad) = keymap::reload();

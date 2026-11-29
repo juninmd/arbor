@@ -297,7 +297,7 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
 }
 
 fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
-    if let Some(err) = &tab.error {
+    if let Some(err) = tab.error.as_ref().filter(|e| e.as_str() != "Nenhum arquivo duplicado") {
         return center(
             column![
                 text("Não foi possível abrir a pasta").font(theme::DISPLAY).size(theme::TEXT_TITLE),
@@ -317,6 +317,8 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
             ("Nenhum computador encontrado", "Digite \\\\nome na barra de endereço (Ctrl+L) para abrir um servidor")
         } else if tab.hidden > 0 && !app.show_hidden {
             ("Só há itens ocultos aqui", "Ctrl+H ou o botão \"ocultos\" na barra mostra")
+        } else if tab.error.is_some() {
+            ("Nenhum arquivo duplicado", "Comparei tamanho e conteúdo nesta pasta e nas subpastas")
         } else if crate::trashbin::is(&tab.path) {
             ("A lixeira está vazia", "Os itens excluídos aparecem aqui")
         } else {
@@ -464,8 +466,8 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     let global = tab.search.as_ref().is_some_and(|(q, _)| crate::global_search::query_of(q).is_some() || q == crate::shelf::QUERY);
     let place = e.path.parent().and_then(|p| if global { Some(p) } else { p.strip_prefix(&tab.path).ok() });
     let name: Element<_> = match (&tab.search, place) {
-        (Some(_), Some(rel)) => {
-            let rel = if rel.as_os_str().is_empty() { ".".to_string() } else { rel.to_string_lossy().into_owned() };
+        (Some(_), Some(rel)) if !rel.as_os_str().is_empty() => {
+            let rel = rel.to_string_lossy().into_owned();
             column![name, text(rel).size(theme::TEXT_XS).font(theme::MONO).wrapping(Wrapping::None).style(theme::ink3)].width(Fill).into()
         }
         _ => name.into(),
