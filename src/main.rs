@@ -9,6 +9,7 @@ mod checksums;
 mod clash;
 mod colors;
 mod columns;
+mod extra_cols;
 mod commands;
 mod complete;
 mod computer;

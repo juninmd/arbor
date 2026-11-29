@@ -34,7 +34,7 @@ mod unified_side;
 
 mod props_view;
 
-const OVERSCAN: usize = 8;
+pub const OVERSCAN: usize = 8;
 /// Alça entre a área de arquivos e o painel de detalhes: 1 px visível, 7 px para pegar com o mouse.
 pub const SPLIT_W: f32 = 7.0;
 
@@ -347,13 +347,13 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     let id = tab.id;
     let disks = computer::is(&tab.path);
     let cols = &app.columns;
-    let col = |label: &'static str, key: SortKey, width: Length, right: bool| -> Element<'a, Message> {
-        let arrow = match (tab.sort.key == key, tab.sort.desc) {
+    let col = |label: &'static str, key: Option<SortKey>, width: Length, right: bool| -> Element<'a, Message> {
+        let arrow = match (key.is_some_and(|k| tab.sort.key == k), tab.sort.desc) {
             (true, true) => " ↓",
             (true, false) => " ↑",
             _ => "",
         };
-        let on = tab.sort.key == key;
+        let on = key.is_some_and(|k| tab.sort.key == k);
         let t = text(format!("{label}{arrow}")).font(theme::UI_BOLD).size(theme::TEXT_SM).style(move |t: &Theme| {
             if on {
                 theme::accent(t)
@@ -362,7 +362,11 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
             }
         });
         let t = if right { t.width(Fill).align_x(Alignment::End) } else { t };
-        button(t).padding([3, 0]).width(width).on_press(Message::SortBy { tab: id, key }).style(theme::ghost).into()
+        let b = button(t).padding([3, 0]).width(width).style(theme::ghost);
+        match key {
+            Some(key) => b.on_press(Message::SortBy { tab: id, key }).into(),
+            None => b.into(),
+        }
     };
     let modified = if disks {
         "Livre"
@@ -372,11 +376,13 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         "Modificado"
     };
     let specs = [
-        (Col::Kind, "Tipo", SortKey::Kind, false),
-        (Col::Size, if disks { "Total" } else { "Tamanho" }, SortKey::Size, true),
-        (Col::Modified, modified, SortKey::Modified, false),
+        (Col::Kind, "Tipo", Some(SortKey::Kind), false),
+        (Col::Size, if disks { "Total" } else { "Tamanho" }, Some(SortKey::Size), true),
+        (Col::Modified, modified, Some(SortKey::Modified), false),
+        (Col::Created, "Criado", None, false),
+        (Col::Dims, "Dimensões", None, false),
     ];
-    let mut r = row![space().width(34), col("Nome", SortKey::Name, Fill, false)].align_y(Alignment::Center);
+    let mut r = row![space().width(34), col("Nome", Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
     for (c, label, key, right) in specs.into_iter().filter(|s| cols.shown(s.0)) {
         // Alça de 10 px entre as colunas (o espaçamento): arrastar muda a largura da coluna à direita.
         let grip = mouse_area(container(text("│").size(theme::TEXT_XS).style(theme::ink3)).width(10).center_x(10))
@@ -488,6 +494,15 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         line = line.push(
             text(when).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Modified)).wrapping(Wrapping::None).style(theme::ink3),
         );
+    }
+    let lazy = app.extras.get(&e.path).and_then(Option::as_ref);
+    if cols.shown(Col::Created) {
+        let t = lazy.map(|x| human_time(x.created)).unwrap_or_default();
+        line = line.push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Created)).wrapping(Wrapping::None).style(theme::ink3));
+    }
+    if cols.shown(Col::Dims) {
+        let t = lazy.map(|x| crate::extra_cols::dims_text(x.dims)).unwrap_or_default();
+        line = line.push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3));
     }
     let cell = container(line)
         .height(ROW_H)
