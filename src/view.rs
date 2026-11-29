@@ -498,11 +498,14 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     let lazy = app.extras.get(&e.path).and_then(Option::as_ref);
     if cols.shown(Col::Created) {
         let t = lazy.map(|x| human_time(x.created)).unwrap_or_default();
-        line = line.push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Created)).wrapping(Wrapping::None).style(theme::ink3));
+        line = line.push(
+            text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Created)).wrapping(Wrapping::None).style(theme::ink3),
+        );
     }
     if cols.shown(Col::Dims) {
         let t = lazy.map(|x| crate::extra_cols::dims_text(x.dims)).unwrap_or_default();
-        line = line.push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3));
+        line = line
+            .push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3));
     }
     let cell = container(line)
         .height(ROW_H)

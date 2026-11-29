@@ -1382,7 +1382,8 @@ impl App {
         }
         let first = ((tab.scroll_y / ROW_H).floor() as usize).saturating_sub(crate::view::OVERSCAN);
         let end = (first + (tab.viewport_h / ROW_H).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
-        let window: Vec<PathBuf> = (first..end).filter_map(|r| tab.item_at_row(r)).filter_map(|i| tab.entry_at(i)).map(|e| e.path.clone()).collect();
+        let window: Vec<PathBuf> =
+            (first..end).filter_map(|r| tab.item_at_row(r)).filter_map(|i| tab.entry_at(i)).map(|e| e.path.clone()).collect();
         let wanted: Vec<PathBuf> = window.iter().filter(|p| !self.extras.contains_key(*p)).cloned().collect();
         if self.extras.len() + wanted.len() > EXTRAS_KEPT {
             let keep: HashSet<&PathBuf> = window.iter().collect();
