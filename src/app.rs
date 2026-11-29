@@ -50,6 +50,7 @@ use std::time::{Duration, Instant};
 
 /// Miniaturas na memória antes de podar o que está fora da janela.
 const THUMBS_KEPT: usize = 5000;
+const EXTRAS_KEPT: usize = 5000;
 pub const ROW_H: f32 = 34.0;
 pub const SIDEBAR_W: f32 = 236.0;
 /// Coluna das abas verticais.
@@ -86,6 +87,8 @@ pub struct App {
     /// "Extensões de nomes de arquivos" do Explorer; desligado, a lista mostra só o nome.
     pub hide_ext: bool,
     pub thumbs: HashMap<PathBuf, Option<Handle>>,
+    /// Colunas Criado/Dimensões das linhas visíveis; `None` = leitura em andamento.
+    pub extras: HashMap<PathBuf, Option<crate::extra_cols::Extra>>,
     modifiers: Modifiers,
     pub window: Size,
     pub places: Vec<(String, PathBuf)>,
@@ -683,6 +686,7 @@ pub enum Message {
         path: PathBuf,
         thumb: media::Thumb,
     },
+    Extras(Vec<(PathBuf, crate::extra_cols::Extra)>),
     Job {
         id: u64,
         event: JobEvent,
@@ -793,6 +797,7 @@ impl App {
             show_hidden: false,
             hide_ext: false,
             thumbs: HashMap::new(),
+            extras: HashMap::new(),
             modifiers: Modifiers::default(),
             window: Size::new(1280.0, 800.0),
             places: computer::places(),
@@ -1363,6 +1368,37 @@ impl App {
     // ---------- miniaturas e preview ----------
 
     fn request_thumbs(&mut self, id: u64) -> Task<Message> {
+        Task::batch([self.request_grid_thumbs(id), self.request_extras(id)])
+    }
+
+    /// Lê Criado/Dimensões só das linhas da janela (lista), uma tarefa para o lote todo.
+    fn request_extras(&mut self, id: u64) -> Task<Message> {
+        if !self.columns.any_lazy() {
+            return Task::none();
+        }
+        let Some(tab) = self.panes.iter().flat_map(|p| p.tabs.iter()).find(|t| t.id == id) else { return Task::none() };
+        if tab.grid || computer::is(&tab.path) {
+            return Task::none();
+        }
+        let first = ((tab.scroll_y / ROW_H).floor() as usize).saturating_sub(crate::view::OVERSCAN);
+        let end = (first + (tab.viewport_h / ROW_H).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
+        let window: Vec<PathBuf> =
+            (first..end).filter_map(|r| tab.item_at_row(r)).filter_map(|i| tab.entry_at(i)).map(|e| e.path.clone()).collect();
+        let wanted: Vec<PathBuf> = window.iter().filter(|p| !self.extras.contains_key(*p)).cloned().collect();
+        if self.extras.len() + wanted.len() > EXTRAS_KEPT {
+            let keep: HashSet<&PathBuf> = window.iter().collect();
+            self.extras.retain(|p, _| keep.contains(p));
+        }
+        if wanted.is_empty() {
+            return Task::none();
+        }
+        for p in &wanted {
+            self.extras.insert(p.clone(), None);
+        }
+        Task::perform(crate::extra_cols::read_all(wanted, self.columns.shown(crate::columns::Col::Dims)), Message::Extras)
+    }
+
+    fn request_grid_thumbs(&mut self, id: u64) -> Task<Message> {
         let (cols, cell_h) = (self.grid_cols(), self.cell_h());
         let Some(tab) = self.panes.iter().flat_map(|p| p.tabs.iter()).find(|t| t.id == id) else { return Task::none() };
         if !tab.grid || self.mode().shape == crate::view_modes::Shape::Line {
@@ -1886,9 +1922,15 @@ impl App {
                 });
                 self.notify(if show { "Mostrando ocultos" } else { "Ocultos escondidos" }, false)
             }
-            Cmd::ColKind | Cmd::ColSize | Cmd::ColModified => {
-                self.columns.toggle(column_of(cmd).expect("comando de coluna"));
-                self.save_columns()
+            Cmd::ColKind | Cmd::ColSize | Cmd::ColModified | Cmd::ColCreated | Cmd::ColDims => {
+                let col = column_of(cmd).expect("comando de coluna");
+                self.columns.toggle(col);
+                // Dimensões ligada depois de Criado: o que já foi lido sem dimensões precisa ser lido de novo.
+                if col == crate::columns::Col::Dims {
+                    self.extras.clear();
+                }
+                let id = self.tab().id;
+                Task::batch([self.save_columns(), self.request_extras(id)])
             }
             Cmd::ToggleGrid => {
                 let tab = self.tab_mut();
@@ -2920,6 +2962,12 @@ impl App {
                 }
                 Task::none()
             }
+            Message::Extras(list) => {
+                for (path, extra) in list {
+                    self.extras.insert(path, Some(extra));
+                }
+                Task::none()
+            }
             Message::Thumb { path, thumb } => {
                 match thumb {
                     media::Thumb::Ready(handle) => {
@@ -3156,6 +3204,8 @@ pub fn column_of(cmd: Cmd) -> Option<crate::columns::Col> {
         Cmd::ColKind => Some(Col::Kind),
         Cmd::ColSize => Some(Col::Size),
         Cmd::ColModified => Some(Col::Modified),
+        Cmd::ColCreated => Some(Col::Created),
+        Cmd::ColDims => Some(Col::Dims),
         _ => None,
     }
 }

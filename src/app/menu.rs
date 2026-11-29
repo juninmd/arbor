@@ -133,6 +133,8 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             Some(ColKind),
             Some(ColSize),
             Some(ColModified),
+            Some(ColCreated),
+            Some(ColDims),
             None,
             Some(Details),
             Some(ToggleDual),
@@ -145,7 +147,7 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             v.extend([None, Some(VerticalTabs), Some(SidebarAutoHide)]);
             v
         }
-        MenuKind::Columns => vec![Some(ColKind), Some(ColSize), Some(ColModified)],
+        MenuKind::Columns => vec![Some(ColKind), Some(ColSize), Some(ColModified), Some(ColCreated), Some(ColDims)],
     };
     // Em "Este Computador" não há pasta real para fixar, colar ou abrir terminal.
     let hide = |c: &Cmd| {

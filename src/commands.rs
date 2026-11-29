@@ -72,6 +72,8 @@ pub enum Cmd {
     ColKind,
     ColSize,
     ColModified,
+    ColCreated,
+    ColDims,
     ZoomIn,
     ZoomOut,
     SortName,
@@ -204,6 +206,8 @@ pub const ALL: &[Cmd] = &[
     Cmd::ColKind,
     Cmd::ColSize,
     Cmd::ColModified,
+    Cmd::ColCreated,
+    Cmd::ColDims,
     Cmd::ZoomIn,
     Cmd::ZoomOut,
     Cmd::SortName,
@@ -339,6 +343,8 @@ impl Cmd {
             Cmd::ColKind => "Coluna Tipo",
             Cmd::ColSize => "Coluna Tamanho",
             Cmd::ColModified => "Coluna Modificado",
+            Cmd::ColCreated => "Coluna Criado",
+            Cmd::ColDims => "Coluna Dimensões",
             Cmd::ZoomIn => "Visualização maior",
             Cmd::ZoomOut => "Visualização menor",
             Cmd::SortName => "Ordenar por nome",
@@ -497,6 +503,8 @@ impl Cmd {
             | Cmd::ColKind
             | Cmd::ColSize
             | Cmd::ColModified
+            | Cmd::ColCreated
+            | Cmd::ColDims
             | Cmd::GroupNone
             | Cmd::GroupKind
             | Cmd::GroupModified

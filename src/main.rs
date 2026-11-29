@@ -15,6 +15,7 @@ mod computer;
 mod copy_opts;
 mod diff;
 mod discovery;
+mod extra_cols;
 mod folder_views;
 mod git;
 mod git_branch;
