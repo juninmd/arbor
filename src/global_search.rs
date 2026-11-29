@@ -74,10 +74,10 @@ pub fn snapshot(query: &str, sort: Sort) -> Snapshot {
                 note.or_else(|| {
                     (n == 0).then(|| {
                         if own {
-                            format!(
-                                "Nada encontrado no índice de nomes da pasta pessoal ({})",
-                                crate::name_index::summary().unwrap_or_default()
-                            )
+                            match crate::name_index::summary() {
+                                Some(info) => format!("Nada encontrado no índice de nomes da pasta pessoal ({info})"),
+                                None => "Nada encontrado no índice de nomes da pasta pessoal".to_string(),
+                            }
                         } else {
                             "Nada encontrado no índice do sistema".to_string()
                         }

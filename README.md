@@ -77,6 +77,7 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 * **Tamanho das pastas** na coluna Tamanho (paleta: "Ligar/desligar tamanho das pastas"): somado em segundo plano
   depois da listagem, em paralelo, e cancelado ao trocar de pasta; ordenar por tamanho passa a considerar as pastas.
 * **Índice de nomes** opt-in (paleta: "Ligar/desligar índice de nomes"): varre a pasta pessoal numa thread e guarda só os nomes em memória (arrays compactos, ~40 bytes por item); a "Busca no computador" passa a responder dele em qualquer sistema, sem Everything, Spotlight ou plocate. Só em memória: religar reconstrói; itens criados depois da varredura só aparecem ao religar.
+* **Idiomas**: português, English e español (paleta: "Idioma: alternar"); o padrão vem do `LANG` do sistema. Comandos, cabeçalhos e botões comuns já estão traduzidos; o resto da interface migra aos poucos para `i18n::tr`, e os testes barram catálogo incompleto e comando sem tradução.
 * **Mapa de uso de disco** (paleta: "Mapa de uso de disco desta pasta"): um retângulo por item, com área proporcional ao tamanho (treemap squarified); clique numa pasta para entrar, "Subir" para voltar, "Ir para a pasta" para abri-la na lista. Mede em segundo plano e junta os itens pequenos em "outros".
 * **Abrir com…** (diálogo nativo no Windows, programa digitado no Linux/macOS) e **Ejetar** mídia removível.
 * **Filtro fuzzy** em paralelo (`nucleo`, a engine do Helix): é só digitar. Cada letra a mais filtra só o resultado
