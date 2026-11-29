@@ -764,7 +764,12 @@ fn speed_graph(history: &std::collections::VecDeque<f64>) -> Option<Element<'_, 
 // ---------- avisos: operações, atualização, mensagens e fps, num cartão flutuante só quando há algo ----------
 
 fn notices(app: &App) -> Option<Element<'_, Message>> {
-    if app.jobs.is_empty() && app.toast.is_none() && app.fps.is_none() && matches!(app.update, UpdateState::Idle) {
+    if app.jobs.is_empty()
+        && app.cards.items.is_empty()
+        && app.toast.is_none()
+        && app.fps.is_none()
+        && matches!(app.update, UpdateState::Idle)
+    {
         return None;
     }
     let mut col = Column::new().spacing(8);
@@ -806,6 +811,24 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
             ]
             .spacing(5),
         );
+    }
+    for c in &app.cards.items {
+        let err = c.error;
+        let head = text(c.text.as_str())
+            .size(theme::TEXT_SM)
+            .width(Fill)
+            .style(move |th: &Theme| if err { theme::danger(th) } else { theme::ink2(th) });
+        let mut line = row![head].spacing(6).align_y(Alignment::Center);
+        if c.undo {
+            line = line
+                .push(button(text("Desfazer").size(theme::TEXT_XS)).padding([3, 9]).on_press(Message::CardUndo(c.id)).style(theme::ghost));
+        }
+        line = line.push(button(text("✕").size(theme::TEXT_XS)).padding([3, 7]).on_press(Message::CardDismiss(c.id)).style(theme::ghost));
+        let mut card = Column::new().spacing(2).push(line);
+        if !c.detail.is_empty() {
+            card = card.push(text(c.detail.as_str()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3));
+        }
+        col = col.push(card);
     }
     if let Some(u) = update_banner(app) {
         col = col.push(u);
