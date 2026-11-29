@@ -839,9 +839,13 @@ impl App {
             },
         ]);
         let resume = match crate::copy_opts::interrupted() {
-            Some((_, n)) => {
-                app.notify(format!("Uma cópia foi interrompida ({n} arquivo(s) faltam). Paleta: \"Retomar cópia interrompida\""), false)
-            }
+            Some((_, n)) => app.notify(
+                format!(
+                    "Uma cópia foi interrompida (faltam {}). Paleta: \"Retomar cópia interrompida\"",
+                    arbor_core::count_of(n, "arquivo", "arquivos")
+                ),
+                false,
+            ),
             None => Task::none(),
         };
         (app, Task::batch([tasks, resume]))
@@ -1759,9 +1763,17 @@ impl App {
                 // Também vai para o sistema; recortar fica marcado só aqui (vira mover ao colar no arbor).
                 let shared = self.sysclip.set_files(&items).is_ok();
                 self.clip = Some((cmd == Cmd::Cut, items));
-                let verb = if cmd == Cmd::Cut { "recortado(s)" } else { "copiado(s)" };
+                let verb = match (cmd == Cmd::Cut, n == 1) {
+                    (true, true) => "recortado",
+                    (true, false) => "recortados",
+                    (false, true) => "copiado",
+                    (false, false) => "copiados",
+                };
                 let only_here = if shared { "" } else { " (só no arbor: a área do sistema não respondeu)" };
-                self.notify(format!("{n} item(ns) {verb}. {} cola.{only_here}", Cmd::Paste.shortcut()), !shared)
+                self.notify(
+                    format!("{} {verb}. {} cola.{only_here}", arbor_core::count_of(n, "item", "itens"), Cmd::Paste.shortcut()),
+                    !shared,
+                )
             }
             Cmd::Paste => {
                 let system = self.sysclip.files();
@@ -2063,9 +2075,12 @@ impl App {
             Cmd::ReloadKeys => {
                 let (n, bad) = keymap::reload();
                 if bad.is_empty() {
-                    self.notify(format!("{n} atalho(s) personalizado(s) ativo(s)"), false)
+                    self.notify(format!("{} ativos", arbor_core::count_of(n, "atalho personalizado", "atalhos personalizados")), false)
                 } else {
-                    self.notify(format!("{n} atalho(s) ativo(s); linhas ignoradas: {}", bad.join(" | ")), true)
+                    self.notify(
+                        format!("{} ativos; linhas ignoradas: {}", arbor_core::count_of(n, "atalho", "atalhos"), bad.join(" | ")),
+                        true,
+                    )
                 }
             }
             Cmd::Jump => {

@@ -30,7 +30,10 @@ impl App {
         let rows = tab.view.iter().map(|&i| &tab.entries[i]).filter(|e| !picked || tab.selected.contains(&e.path));
         let text = table(rows);
         let n = text.lines().count() - 1;
-        Task::batch([iced::clipboard::write(text), self.notify(format!("Listagem de {n} item(ns) copiada (cola em planilhas)"), false)])
+        Task::batch([
+            iced::clipboard::write(text),
+            self.notify(format!("Listagem de {} copiada (cola em planilhas)", arbor_core::count_of(n, "item", "itens")), false),
+        ])
     }
 }
 

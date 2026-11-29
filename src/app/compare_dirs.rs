@@ -44,10 +44,13 @@ impl App {
         let mut text = if nl + nr + clash == 0 {
             format!("Pastas iguais ({same} itens)")
         } else {
-            format!("Esquerda: {nl} diferente(s) · Direita: {nr} diferente(s) · {same} igual(is). F5 copia a seleção")
+            format!("Esquerda: {nl} com diferença · Direita: {nr} com diferença · {same} iguais. F5 copia a seleção")
         };
         if clash > 0 {
-            text.push_str(&format!(" · {clash} nome(s) são pasta de um lado e arquivo do outro: resolva à mão"));
+            text.push_str(&format!(
+                " · {} pasta de um lado e arquivo do outro: resolva à mão",
+                arbor_core::count_of(clash, "nome é", "nomes são")
+            ));
         }
         self.notify(text, false)
     }
@@ -63,8 +66,12 @@ impl App {
             return self.notify(format!("{} já tem tudo desta pasta", ops::name(&dest)), false);
         }
         let text = format!(
-            "Copiar {} item(ns) novos ou mais recentes para \"{}\"? As versões antigas de lá serão substituídas; nada é apagado.",
-            sources.len(),
+            "Copiar {} para \"{}\"? As versões antigas de lá serão substituídas; nada é apagado.",
+            if sources.len() == 1 {
+                "1 item novo ou mais recente".to_string()
+            } else {
+                format!("{} itens novos ou mais recentes", sources.len())
+            },
             ops::name(&dest)
         );
         self.overlay = Overlay::Confirm { text, action: Irreversible::Sync { sources, dest } };

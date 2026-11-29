@@ -677,7 +677,7 @@ fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     }
     if !tab.selected.is_empty() {
         let bytes: u64 = tab.entries.iter().filter(|e| tab.selected.contains(&e.path)).map(|e| e.size).sum();
-        parts.push(format!("{} selecionado(s), {}", tab.selected.len(), human_size(bytes)));
+        parts.push(format!("{}, {}", arbor_core::count_of(tab.selected.len(), "selecionado", "selecionados"), human_size(bytes)));
     }
     if tab.loading {
         parts.push(format!("lendo… {}", human_count(tab.entries.len())));
@@ -1074,7 +1074,13 @@ fn batch_hint<'a>(app: &'a App, value: &str) -> Element<'a, Message> {
                 .into()
             });
             let more = (n > 6).then(|| text(format!("… e mais {}", n - 6)).size(theme::TEXT_SM).style(theme::ink3));
-            column![text(format!("{n} item(ns) mudam de nome")).size(theme::TEXT_SM), column(rows).spacing(3), more].spacing(6).into()
+            column![
+                text(if n == 1 { "1 item muda de nome".to_string() } else { format!("{n} itens mudam de nome") }).size(theme::TEXT_SM),
+                column(rows).spacing(3),
+                more
+            ]
+            .spacing(6)
+            .into()
         }
         Err(e) => text(e).size(theme::TEXT_SM).style(theme::danger).into(),
     };
