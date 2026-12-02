@@ -96,6 +96,32 @@ fn chrome_button<'a>(ic: Icon, msg: Message, tip: &'a str) -> Element<'a, Messag
     tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
 }
 
+/// Botões da janela no estilo do macOS: três bolinhas à esquerda (fechar, minimizar, zoom).
+fn traffic_lights<'a>() -> Element<'a, Message> {
+    let dot = |color: u32, action: WindowAction| -> Element<'a, Message> {
+        button(space().width(12).height(12))
+            .padding(0)
+            .on_press(Message::Window(action))
+            .style(move |_: &Theme, s| {
+                let hot = matches!(s, button::Status::Hovered | button::Status::Pressed);
+                let c = theme::rgb(color);
+                button::Style {
+                    background: Some(iced::Color { a: if hot { 1.0 } else { 0.9 }, ..c }.into()),
+                    border: iced::Border { color: theme::alpha(iced::Color::BLACK, 0.2), width: 1.0, radius: 6.0.into() },
+                    ..Default::default()
+                }
+            })
+            .into()
+    };
+    container(
+        row![dot(0xff5f57, WindowAction::Close), dot(0xfebc2e, WindowAction::Minimize), dot(0x28c840, WindowAction::ToggleMaximize)]
+            .spacing(8),
+    )
+    .padding(Padding::new(0.0).left(14.0).right(8.0))
+    .center_y(TITLE_H)
+    .into()
+}
+
 fn window_button<'a>(ic: Icon, action: WindowAction, close: bool) -> Element<'a, Message> {
     button(container(icon(ic, 11.0, theme::now().ink2)).center(Fill))
         .width(46)
@@ -115,6 +141,7 @@ pub const MERGED_CHROME_W: f32 = 230.0;
 
 pub fn titlebar(app: &App) -> Element<'_, Message> {
     // o logo abre o menu de tema e abas; arrastar a janela fica com o vão livre
+    let mac = crate::platform::mac();
     let logo = tooltip(
         button(container(icon(Icon::Logo, 20.0, theme::now().hues.ice)).center_x(46).center_y(TITLE_H))
             .padding(0)
@@ -139,11 +166,18 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
         .on_press(Message::Window(WindowAction::Drag))
         .on_double_click(Message::Window(WindowAction::ToggleMaximize));
     let tabs_w = if merged(app) { Length::Fill } else { Length::Shrink };
-    let mut bar = row![logo, container(tabs).width(tabs_w).max_width(app.window.width - 330.0), grip]
+    let mut bar = Row::new();
+    if mac && crate::window_chrome::custom() {
+        bar = bar.push(traffic_lights());
+    }
+    bar = bar.push(logo);
+    let mut bar = bar
+        .push(container(tabs).width(tabs_w).max_width(app.window.width - 330.0))
+        .push(grip)
         .align_y(Alignment::Center)
         .push(chrome_button(Icon::Search, Message::Run(Cmd::Palette), "Comandos  Ctrl+Shift+P"))
         .push(space().width(6));
-    if crate::window_chrome::custom() {
+    if !mac && crate::window_chrome::custom() {
         bar = bar
             .push(window_button(Icon::WinMin, WindowAction::Minimize, false))
             .push(window_button(Icon::WinMax, WindowAction::ToggleMaximize, false))

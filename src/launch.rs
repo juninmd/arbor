@@ -100,6 +100,11 @@ pub fn new_window(dir: Option<&Path>) -> Result<(), String> {
 }
 
 pub fn reveal(path: &Path) -> Result<(), String> {
+    // Finder: `open -R` abre a pasta já com o item selecionado
+    #[cfg(target_os = "macos")]
+    if path.exists() {
+        return Command::new("open").arg("-R").arg(path).spawn().map(|_| ()).map_err(|e| e.to_string());
+    }
     let dir = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
     open::that_detached(dir).map_err(|e| e.to_string())
 }

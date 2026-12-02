@@ -1722,6 +1722,9 @@ impl App {
                 }
                 Task::none()
             }
+            Cmd::NewMenu => self.open_menu(MenuKind::New, None),
+            Cmd::SortMenu => self.open_menu(MenuKind::Sort, None),
+            Cmd::ViewMenu => self.open_menu(MenuKind::View, None),
             Cmd::Properties => self.open_properties(),
             Cmd::DiskUsage => self.open_disk_usage(),
             Cmd::ZoomIn => self.zoom(true),
@@ -2607,6 +2610,7 @@ impl App {
             }
         }
         let cmd_mod = mods.command();
+        let mac = crate::platform::mac();
         let grid = self.tab().grid;
         // Teclas que funcionam mesmo com o filtro focado.
         match named {
@@ -2619,6 +2623,9 @@ impl App {
                 }
                 return iced::advanced::widget::operate(focusable::unfocus());
             }
+            // Finder: ⌘↑ sobe uma pasta, ⌘↓ abre
+            Some(Named::ArrowUp) if mac && cmd_mod && !captured => return self.go_up(),
+            Some(Named::ArrowDown) if mac && cmd_mod && !captured => return self.run(Cmd::Open),
             Some(Named::ArrowDown) => return self.move_cursor(if grid { 100 } else { 1 }, mods.shift()),
             Some(Named::ArrowUp) => return self.move_cursor(if grid { -100 } else { -1 }, mods.shift()),
             Some(Named::PageDown) => return self.move_cursor(1000, mods.shift()),
@@ -2642,6 +2649,10 @@ impl App {
                 let c = c.to_lowercase();
                 let cmd = match (c.as_str(), mods.shift()) {
                     ("p", true) => Some(Cmd::Palette),
+                    ("[", _) if mac => Some(Cmd::Back),
+                    ("]", _) if mac => Some(Cmd::Forward),
+                    ("i", false) if mac && !captured => Some(Cmd::Properties),
+                    (".", true) if mac => Some(Cmd::ToggleHidden),
                     ("k", false) => Some(Cmd::Jump),
                     ("=" | "+", _) => Some(Cmd::ZoomIn),
                     ("-", _) => Some(Cmd::ZoomOut),
@@ -2696,6 +2707,10 @@ impl App {
             Some(Named::Enter) if mods.alt() => return self.run(Cmd::Properties),
             Some(Named::Enter) => return self.run(if mods.shift() { Cmd::OpenDefault } else { Cmd::Open }),
             Some(Named::Space) => return self.run(Cmd::Preview),
+            // Finder: ⌘⌫ move para o Lixo, ⌥⌘⌫ exclui direto
+            Some(Named::Backspace) if mac && cmd_mod && mods.alt() => return self.run(Cmd::DeleteNow),
+            Some(Named::Backspace) if mac && cmd_mod && trashbin::is(&self.tab().path) => return self.run(Cmd::Purge),
+            Some(Named::Backspace) if mac && cmd_mod => return self.run(Cmd::Trash),
             Some(Named::Backspace) => return self.go_up(),
             Some(Named::Delete) if mods.shift() => return self.run(Cmd::DeleteNow),
             Some(Named::Delete) if trashbin::is(&self.tab().path) => return self.run(Cmd::Purge),
