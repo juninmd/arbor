@@ -2,9 +2,11 @@
 
 use crate::commands::{self, Cmd};
 mod address;
+mod cards;
 mod compare_dirs;
 mod content;
 mod details;
+mod disk_usage;
 mod drag;
 mod export;
 mod flat;
@@ -50,6 +52,7 @@ use std::time::{Duration, Instant};
 
 /// Miniaturas na memória antes de podar o que está fora da janela.
 const THUMBS_KEPT: usize = 5000;
+const EXTRAS_KEPT: usize = 5000;
 pub const ROW_H: f32 = 34.0;
 pub const SIDEBAR_W: f32 = 236.0;
 /// Coluna das abas verticais.
@@ -73,6 +76,8 @@ pub struct App {
     clip: Option<(bool, Vec<PathBuf>)>,
     sysclip: crate::sysclip::SysClip,
     pub toast: Option<Toast>,
+    pub cards: cards::Cards,
+    disk_stop: Arc<AtomicBool>,
     next_toast: u64,
     pub palette: crate::palettes::Palette,
     /// Abas numa coluna à esquerda em vez de na barra de título.
@@ -86,6 +91,8 @@ pub struct App {
     /// "Extensões de nomes de arquivos" do Explorer; desligado, a lista mostra só o nome.
     pub hide_ext: bool,
     pub thumbs: HashMap<PathBuf, Option<Handle>>,
+    /// Colunas Criado/Dimensões das linhas visíveis; `None` = leitura em andamento.
+    pub extras: HashMap<PathBuf, Option<crate::extra_cols::Extra>>,
     modifiers: Modifiers,
     pub window: Size,
     pub places: Vec<(String, PathBuf)>,
@@ -429,6 +436,7 @@ pub struct Job {
     pub queued: bool,
     pub paused: bool,
     pub rate: rate::Rate,
+    started: std::time::Instant,
     cancel: Arc<AtomicBool>,
     pause: Arc<AtomicBool>,
     op: Op,
@@ -474,6 +482,11 @@ pub enum Overlay {
         content: Option<Preview>,
     },
     /// "Propriedades" do item: `None` enquanto lê o disco.
+    /// Treemap da pasta: `None` enquanto mede.
+    DiskUsage {
+        dir: PathBuf,
+        nodes: Option<Vec<arbor_core::treemap::Node>>,
+    },
     Properties {
         path: PathBuf,
         props: Option<Vec<(String, String)>>,
@@ -683,11 +696,21 @@ pub enum Message {
         path: PathBuf,
         thumb: media::Thumb,
     },
+    Extras(Vec<(PathBuf, crate::extra_cols::Extra)>),
     Job {
         id: u64,
         event: JobEvent,
     },
     CancelJob(u64),
+    /// Dispensa (ou expira) um cartão de operação concluída.
+    CardDismiss(u64),
+    CardUndo(u64),
+    DiskScanned {
+        dir: PathBuf,
+        nodes: Option<Vec<arbor_core::treemap::Node>>,
+    },
+    DiskOpen(PathBuf),
+    DiskGo(PathBuf),
     /// Texto para o aviso do rodapé, vindo de uma tarefa em segundo plano.
     Info(String),
     /// Resultado de abrir um arquivo de dentro de um compactado.
@@ -784,6 +807,8 @@ impl App {
             clip: None,
             sysclip: Default::default(),
             toast: None,
+            cards: Default::default(),
+            disk_stop: Arc::new(AtomicBool::new(false)),
             next_toast: 0,
             palette,
             vertical_tabs: crate::session::setting("vertical_tabs").as_deref() == Some("true"),
@@ -793,6 +818,7 @@ impl App {
             show_hidden: false,
             hide_ext: false,
             thumbs: HashMap::new(),
+            extras: HashMap::new(),
             modifiers: Modifiers::default(),
             window: Size::new(1280.0, 800.0),
             places: computer::places(),
@@ -828,6 +854,10 @@ impl App {
             Some(session) => app.restore(session),
             None => Task::batch([app.load(0, start, false), app.load(1, second, false)]),
         };
+        crate::i18n::init();
+        if crate::name_index::enabled() {
+            crate::name_index::start();
+        }
         let tasks = Task::batch([
             window::oldest().and_then(|id| window::run(id, crate::glass::apply)).map(Message::Glass),
             lists,
@@ -1367,6 +1397,37 @@ impl App {
     // ---------- miniaturas e preview ----------
 
     fn request_thumbs(&mut self, id: u64) -> Task<Message> {
+        Task::batch([self.request_grid_thumbs(id), self.request_extras(id)])
+    }
+
+    /// Lê Criado/Dimensões só das linhas da janela (lista), uma tarefa para o lote todo.
+    fn request_extras(&mut self, id: u64) -> Task<Message> {
+        if !self.columns.any_lazy() {
+            return Task::none();
+        }
+        let Some(tab) = self.panes.iter().flat_map(|p| p.tabs.iter()).find(|t| t.id == id) else { return Task::none() };
+        if tab.grid || computer::is(&tab.path) {
+            return Task::none();
+        }
+        let first = ((tab.scroll_y / ROW_H).floor() as usize).saturating_sub(crate::view::OVERSCAN);
+        let end = (first + (tab.viewport_h / ROW_H).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
+        let window: Vec<PathBuf> =
+            (first..end).filter_map(|r| tab.item_at_row(r)).filter_map(|i| tab.entry_at(i)).map(|e| e.path.clone()).collect();
+        let wanted: Vec<PathBuf> = window.iter().filter(|p| !self.extras.contains_key(*p)).cloned().collect();
+        if self.extras.len() + wanted.len() > EXTRAS_KEPT {
+            let keep: HashSet<&PathBuf> = window.iter().collect();
+            self.extras.retain(|p, _| keep.contains(p));
+        }
+        if wanted.is_empty() {
+            return Task::none();
+        }
+        for p in &wanted {
+            self.extras.insert(p.clone(), None);
+        }
+        Task::perform(crate::extra_cols::read_all(wanted, self.columns.shown(crate::columns::Col::Dims)), Message::Extras)
+    }
+
+    fn request_grid_thumbs(&mut self, id: u64) -> Task<Message> {
         let (cols, cell_h) = (self.grid_cols(), self.cell_h());
         let Some(tab) = self.panes.iter().flat_map(|p| p.tabs.iter()).find(|t| t.id == id) else { return Task::none() };
         if !tab.grid || self.mode().shape == crate::view_modes::Shape::Line {
@@ -1445,6 +1506,7 @@ impl App {
             queued,
             paused: false,
             rate: Default::default(),
+            started: std::time::Instant::now(),
             cancel,
             pause,
             op,
@@ -1471,6 +1533,20 @@ impl App {
         match self.jobs.iter().find(|j| j.queued).map(|j| j.id) {
             Some(id) => self.spawn_job(id),
             None => Task::none(),
+        }
+    }
+
+    fn toggle_name_index(&mut self) -> Task<Message> {
+        let on = !crate::name_index::enabled();
+        if let Err(e) = crate::session::set_setting(crate::name_index::SETTING, if on { "true" } else { "false" }) {
+            return self.notify(format!("Índice de nomes: {e}"), true);
+        }
+        if on {
+            crate::name_index::start();
+            self.notify("Índice de nomes ligado: varrendo a pasta pessoal em segundo plano", false)
+        } else {
+            crate::name_index::stop();
+            self.notify("Índice de nomes desligado", false)
         }
     }
 
@@ -1560,7 +1636,7 @@ impl App {
             Cmd::Extract => {
                 let archives: Vec<PathBuf> = self.tab().targets().into_iter().filter(|p| archive::is_archive(p) && p.is_file()).collect();
                 if archives.is_empty() {
-                    return self.notify("Selecione um zip, 7z, rar ou tar para extrair", false);
+                    return self.notify("Selecione um zip, 7z, rar, iso ou tar para extrair", false);
                 }
                 let dir = self.tab().path.clone();
                 let tasks: Vec<_> = archives
@@ -1647,6 +1723,7 @@ impl App {
                 Task::none()
             }
             Cmd::Properties => self.open_properties(),
+            Cmd::DiskUsage => self.open_disk_usage(),
             Cmd::ZoomIn => self.zoom(true),
             Cmd::ZoomOut => self.zoom(false),
             Cmd::Restore | Cmd::Purge | Cmd::EmptyTrash | Cmd::DeleteNow => self.trash_cmd(cmd),
@@ -1695,6 +1772,11 @@ impl App {
             Cmd::CreateChecksums => self.create_checksums(),
             Cmd::VerifyChecksums => self.verify_checksums(),
             Cmd::FolderSizes => self.toggle_folder_sizes(),
+            Cmd::NameIndex => self.toggle_name_index(),
+            Cmd::Language => match crate::i18n::cycle() {
+                Ok(l) => self.notify(l.name(), false),
+                Err(e) => self.notify(format!("Idioma: {e}"), true),
+            },
             Cmd::CompareDirs => self.compare_dirs(),
             Cmd::SyncDirs => self.sync_dirs(),
             Cmd::DuplicateTab => self.duplicate_tab(),
@@ -1788,7 +1870,10 @@ impl App {
                 }
             }
             Cmd::Undo => match self.undo.pop() {
-                Some((u, op)) => self.start_job(Op::Undo(u), JobKind::Undo { redo: op }),
+                Some((u, op)) => {
+                    self.cards.forget_undo();
+                    self.start_job(Op::Undo(u), JobKind::Undo { redo: op })
+                }
                 None => self.notify("Nada para desfazer", false),
             },
             Cmd::Redo => match self.redo.pop() {
@@ -1898,9 +1983,15 @@ impl App {
                 });
                 self.notify(if show { "Mostrando ocultos" } else { "Ocultos escondidos" }, false)
             }
-            Cmd::ColKind | Cmd::ColSize | Cmd::ColModified => {
-                self.columns.toggle(column_of(cmd).expect("comando de coluna"));
-                self.save_columns()
+            Cmd::ColKind | Cmd::ColSize | Cmd::ColModified | Cmd::ColCreated | Cmd::ColDims => {
+                let col = column_of(cmd).expect("comando de coluna");
+                self.columns.toggle(col);
+                // Dimensões ligada depois de Criado: o que já foi lido sem dimensões precisa ser lido de novo.
+                if col == crate::columns::Col::Dims {
+                    self.extras.clear();
+                }
+                let id = self.tab().id;
+                Task::batch([self.save_columns(), self.request_extras(id)])
             }
             Cmd::ToggleGrid => {
                 let tab = self.tab_mut();
@@ -2479,6 +2570,13 @@ impl App {
                     _ => Task::none(),
                 };
             }
+            Overlay::DiskUsage { .. } => {
+                if matches!(named, Some(Named::Escape | Named::Enter)) {
+                    self.disk_stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                    self.overlay = Overlay::None;
+                }
+                return Task::none();
+            }
             Overlay::Properties { .. } => {
                 if matches!(named, Some(Named::Escape | Named::Enter)) {
                     self.overlay = Overlay::None;
@@ -2944,6 +3042,12 @@ impl App {
                 }
                 Task::none()
             }
+            Message::Extras(list) => {
+                for (path, extra) in list {
+                    self.extras.insert(path, Some(extra));
+                }
+                Task::none()
+            }
             Message::Thumb { path, thumb } => {
                 match thumb {
                     media::Thumb::Ready(handle) => {
@@ -2972,8 +3076,10 @@ impl App {
                     let job = self.jobs.remove(pos);
                     let refresh = self.refresh_all();
                     let next = self.next_queued();
+                    let detail = cards::detail(job.total, job.started.elapsed());
                     let toast = match result {
                         Ok(outcome) => {
+                            let undoable = outcome.undo.is_some() && matches!(job.kind, JobKind::Normal);
                             match (outcome.undo, job.kind) {
                                 (Some(u), JobKind::Normal) => {
                                     self.undo.push((u, job.op));
@@ -2986,9 +3092,13 @@ impl App {
                             }
                             let tab = self.tab_mut();
                             tab.focus_on_load = outcome.created.into_iter().filter(|p| p.parent() == Some(tab.path.as_path())).collect();
-                            self.notify(outcome.summary, false)
+                            let id = self.cards.push(outcome.summary, detail, false, undoable);
+                            Task::perform(tokio::time::sleep(Duration::from_secs(8)), move |_| Message::CardDismiss(id))
                         }
-                        Err(e) => self.notify(format!("Erro: {e}"), true),
+                        Err(e) => {
+                            self.cards.push(format!("Erro: {e}"), detail, true, false);
+                            Task::none()
+                        }
                     };
                     Task::batch([refresh, next, toast])
                 }
@@ -3006,6 +3116,17 @@ impl App {
                     j.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
                 }
                 Task::none()
+            }
+            Message::DiskScanned { dir, nodes } => self.on_disk_scanned(dir, nodes),
+            Message::DiskOpen(dir) => self.scan_disk(dir),
+            Message::DiskGo(dir) => self.disk_go(dir),
+            Message::CardDismiss(id) => {
+                self.cards.dismiss(id);
+                Task::none()
+            }
+            Message::CardUndo(id) => {
+                self.cards.dismiss(id);
+                self.run(Cmd::Undo)
             }
             Message::PauseJob(id) => {
                 if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id && !j.queued) {
@@ -3138,7 +3259,7 @@ fn start_dir_keep(p: PathBuf) -> Option<(PathBuf, Option<PathBuf>)> {
 fn folder_name(p: &Path) -> String {
     let name = ops::name(p);
     let lower = name.to_lowercase();
-    for ext in [".tar.gz", ".tar.xz", ".tgz", ".txz", ".tar", ".zip", ".7z", ".rar"] {
+    for ext in [".tar.gz", ".tar.xz", ".tgz", ".txz", ".tar", ".zip", ".7z", ".rar", ".iso"] {
         if lower.ends_with(ext) && name.len() > ext.len() {
             return name[..name.len() - ext.len()].to_string();
         }
@@ -3180,6 +3301,8 @@ pub fn column_of(cmd: Cmd) -> Option<crate::columns::Col> {
         Cmd::ColKind => Some(Col::Kind),
         Cmd::ColSize => Some(Col::Size),
         Cmd::ColModified => Some(Col::Modified),
+        Cmd::ColCreated => Some(Col::Created),
+        Cmd::ColDims => Some(Col::Dims),
         _ => None,
     }
 }

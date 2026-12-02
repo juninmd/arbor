@@ -60,7 +60,11 @@ impl Query {
     }
 
     pub fn matches(&self, name: &str) -> bool {
-        let name = name.to_lowercase();
+        self.matches_lowered(&name.to_lowercase())
+    }
+
+    /// Como `matches`, para um nome que já está em minúsculas (o índice guarda assim e evita alocar por item).
+    pub fn matches_lowered(&self, name: &str) -> bool {
         match self {
             Query::Words(words) => words.iter().all(|w| name.contains(w.as_str())),
             Query::Glob(pattern) => glob(pattern, &name.chars().collect::<Vec<_>>()),

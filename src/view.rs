@@ -8,6 +8,7 @@ use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateS
 use crate::columns::Col;
 use crate::commands::Cmd;
 use crate::computer::{self, Drive, Media};
+use crate::i18n::tr;
 use crate::media::Preview;
 use crate::theme::{self, icon, Icon};
 use crate::update::{self, Progress};
@@ -27,6 +28,7 @@ mod commands_view;
 mod computer_view;
 mod crumbs;
 mod details_view;
+mod disk_view;
 mod git_view;
 mod home_view;
 mod sidebar_view;
@@ -34,7 +36,7 @@ mod unified_side;
 
 mod props_view;
 
-const OVERSCAN: usize = 8;
+pub const OVERSCAN: usize = 8;
 /// Alça entre a área de arquivos e o painel de detalhes: 1 px visível, 7 px para pegar com o mouse.
 pub const SPLIT_W: f32 = 7.0;
 
@@ -349,13 +351,13 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     let id = tab.id;
     let disks = computer::is(&tab.path);
     let cols = &app.columns;
-    let col = |label: &'static str, key: SortKey, width: Length, right: bool| -> Element<'a, Message> {
-        let arrow = match (tab.sort.key == key, tab.sort.desc) {
+    let col = |label: &'static str, key: Option<SortKey>, width: Length, right: bool| -> Element<'a, Message> {
+        let arrow = match (key.is_some_and(|k| tab.sort.key == k), tab.sort.desc) {
             (true, true) => " ↓",
             (true, false) => " ↑",
             _ => "",
         };
-        let on = tab.sort.key == key;
+        let on = key.is_some_and(|k| tab.sort.key == k);
         let t = text(format!("{label}{arrow}")).font(theme::UI_BOLD).size(theme::TEXT_SM).style(move |t: &Theme| {
             if on {
                 theme::accent(t)
@@ -364,21 +366,27 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
             }
         });
         let t = if right { t.width(Fill).align_x(Alignment::End) } else { t };
-        button(t).padding([3, 0]).width(width).on_press(Message::SortBy { tab: id, key }).style(theme::ghost).into()
+        let b = button(t).padding([3, 0]).width(width).style(theme::ghost);
+        match key {
+            Some(key) => b.on_press(Message::SortBy { tab: id, key }).into(),
+            None => b.into(),
+        }
     };
     let modified = if disks {
         "Livre"
     } else if crate::trashbin::is(&tab.path) {
         "Excluído em"
     } else {
-        "Modificado"
+        tr("Modificado")
     };
     let specs = [
-        (Col::Kind, "Tipo", SortKey::Kind, false),
-        (Col::Size, if disks { "Total" } else { "Tamanho" }, SortKey::Size, true),
-        (Col::Modified, modified, SortKey::Modified, false),
+        (Col::Kind, tr("Tipo"), Some(SortKey::Kind), false),
+        (Col::Size, if disks { "Total" } else { tr("Tamanho") }, Some(SortKey::Size), true),
+        (Col::Modified, modified, Some(SortKey::Modified), false),
+        (Col::Created, tr("Criado"), None, false),
+        (Col::Dims, tr("Dimensões"), None, false),
     ];
-    let mut r = row![space().width(34), col("Nome", SortKey::Name, Fill, false)].align_y(Alignment::Center);
+    let mut r = row![space().width(34), col(tr("Nome"), Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
     for (c, label, key, right) in specs.into_iter().filter(|s| cols.shown(s.0)) {
         // Alça de 10 px entre as colunas (o espaçamento): arrastar muda a largura da coluna à direita.
         let grip = mouse_area(container(text("│").size(theme::TEXT_XS).style(theme::ink3)).width(10).center_x(10))
@@ -490,6 +498,18 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         line = line.push(
             text(when).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Modified)).wrapping(Wrapping::None).style(theme::ink3),
         );
+    }
+    let lazy = app.extras.get(&e.path).and_then(Option::as_ref);
+    if cols.shown(Col::Created) {
+        let t = lazy.map(|x| human_time(x.created)).unwrap_or_default();
+        line = line.push(
+            text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Created)).wrapping(Wrapping::None).style(theme::ink3),
+        );
+    }
+    if cols.shown(Col::Dims) {
+        let t = lazy.map(|x| crate::extra_cols::dims_text(x.dims)).unwrap_or_default();
+        line = line
+            .push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3));
     }
     let cell = container(line)
         .height(ROW_H)
@@ -748,7 +768,12 @@ fn speed_graph(history: &std::collections::VecDeque<f64>) -> Option<Element<'_, 
 // ---------- avisos: operações, atualização, mensagens e fps, num cartão flutuante só quando há algo ----------
 
 fn notices(app: &App) -> Option<Element<'_, Message>> {
-    if app.jobs.is_empty() && app.toast.is_none() && app.fps.is_none() && matches!(app.update, UpdateState::Idle) {
+    if app.jobs.is_empty()
+        && app.cards.items.is_empty()
+        && app.toast.is_none()
+        && app.fps.is_none()
+        && matches!(app.update, UpdateState::Idle)
+    {
         return None;
     }
     let mut col = Column::new().spacing(8);
@@ -770,12 +795,12 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
             speed_graph(&job.rate.history),
             text(detail).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3).width(Fill).wrapping(Wrapping::None),
             (!job.queued).then(|| {
-                button(text(if job.paused { "Continuar" } else { "Pausar" }).size(theme::TEXT_XS))
+                button(text(if job.paused { tr("Continuar") } else { tr("Pausar") }).size(theme::TEXT_XS))
                     .padding([3, 9])
                     .on_press(Message::PauseJob(job.id))
                     .style(theme::ghost)
             }),
-            button(text(if job.queued { "Tirar da fila" } else { "Cancelar" }).size(theme::TEXT_XS))
+            button(text(if job.queued { tr("Tirar da fila") } else { tr("Cancelar") }).size(theme::TEXT_XS))
                 .padding([3, 9])
                 .on_press(Message::CancelJob(job.id))
                 .style(theme::ghost),
@@ -790,6 +815,25 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
             ]
             .spacing(5),
         );
+    }
+    for c in &app.cards.items {
+        let err = c.error;
+        let head = text(c.text.as_str())
+            .size(theme::TEXT_SM)
+            .width(Fill)
+            .style(move |th: &Theme| if err { theme::danger(th) } else { theme::ink2(th) });
+        let mut line = row![head].spacing(6).align_y(Alignment::Center);
+        if c.undo {
+            line = line.push(
+                button(text(tr("Desfazer")).size(theme::TEXT_XS)).padding([3, 9]).on_press(Message::CardUndo(c.id)).style(theme::ghost),
+            );
+        }
+        line = line.push(button(text("✕").size(theme::TEXT_XS)).padding([3, 7]).on_press(Message::CardDismiss(c.id)).style(theme::ghost));
+        let mut card = Column::new().spacing(2).push(line);
+        if !c.detail.is_empty() {
+            card = card.push(text(c.detail.as_str()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3));
+        }
+        col = col.push(card);
     }
     if let Some(u) = update_banner(app) {
         col = col.push(u);
@@ -895,6 +939,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
             let card = jump(app, query, *selected);
             return Some(stack![scrim(t), container(opaque(card)).center_x(Fill).padding(Padding::new(0.0).top(90.0 + lift))].into());
         }
+        Overlay::DiskUsage { dir, nodes } => disk_view::sheet(dir, nodes.as_deref()),
         Overlay::Properties { path, props, preview } => props_view::sheet(path, props.as_deref(), preview.as_ref()),
         Overlay::Prompt { kind, value } => {
             let input = text_input("", value)

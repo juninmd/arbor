@@ -68,10 +68,14 @@ pub enum Cmd {
     ToggleHidden,
     ToggleExtensions,
     FolderSizes,
+    NameIndex,
+    Language,
     ToggleGrid,
     ColKind,
     ColSize,
     ColModified,
+    ColCreated,
+    ColDims,
     ZoomIn,
     ZoomOut,
     SortName,
@@ -113,6 +117,7 @@ pub enum Cmd {
     MapDrive,
     Details,
     Properties,
+    DiskUsage,
     ToggleFps,
     SpeedTest,
     ToggleCopyVerify,
@@ -200,10 +205,14 @@ pub const ALL: &[Cmd] = &[
     Cmd::ToggleHidden,
     Cmd::ToggleExtensions,
     Cmd::FolderSizes,
+    Cmd::NameIndex,
+    Cmd::Language,
     Cmd::ToggleGrid,
     Cmd::ColKind,
     Cmd::ColSize,
     Cmd::ColModified,
+    Cmd::ColCreated,
+    Cmd::ColDims,
     Cmd::ZoomIn,
     Cmd::ZoomOut,
     Cmd::SortName,
@@ -245,6 +254,7 @@ pub const ALL: &[Cmd] = &[
     Cmd::MapDrive,
     Cmd::Details,
     Cmd::Properties,
+    Cmd::DiskUsage,
     Cmd::ToggleFps,
     Cmd::SpeedTest,
     Cmd::ToggleCopyVerify,
@@ -267,7 +277,13 @@ pub const ALL: &[Cmd] = &[
 const MOD: &str = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" };
 
 impl Cmd {
+    /// Rótulo no idioma atual (ver `i18n`).
     pub fn label(self) -> &'static str {
+        crate::i18n::tr(self.pt_label())
+    }
+
+    /// Rótulo em português, que é também a chave das traduções.
+    pub fn pt_label(self) -> &'static str {
         match self {
             Cmd::Open => "Abrir",
             Cmd::OpenInNewTab => "Abrir em nova aba",
@@ -335,10 +351,14 @@ impl Cmd {
             Cmd::ToggleHidden => "Mostrar/ocultar arquivos ocultos",
             Cmd::ToggleExtensions => "Mostrar/ocultar extensões",
             Cmd::FolderSizes => "Ligar/desligar tamanho das pastas",
+            Cmd::NameIndex => "Ligar/desligar índice de nomes (busca no computador)",
+            Cmd::Language => "Idioma: alternar (português, English, español)",
             Cmd::ToggleGrid => "Alternar lista/miniaturas",
             Cmd::ColKind => "Coluna Tipo",
             Cmd::ColSize => "Coluna Tamanho",
             Cmd::ColModified => "Coluna Modificado",
+            Cmd::ColCreated => "Coluna Criado",
+            Cmd::ColDims => "Coluna Dimensões",
             Cmd::ZoomIn => "Visualização maior",
             Cmd::ZoomOut => "Visualização menor",
             Cmd::SortName => "Ordenar por nome",
@@ -380,6 +400,7 @@ impl Cmd {
             Cmd::Eject => "Ejetar",
             Cmd::MapDrive => "Mapear unidade de rede…",
             Cmd::Properties => "Propriedades",
+            Cmd::DiskUsage => "Mapa de uso de disco desta pasta",
             Cmd::ToggleFps => "Mostrar/ocultar medidor de fps",
             Cmd::SpeedTest => "Teste de velocidade desta pasta",
             Cmd::ToggleCopyVerify => "Conferir cópias byte a byte (liga/desliga)",
@@ -459,7 +480,7 @@ impl Cmd {
             Cmd::GoTo => format!("{m}+L"),
             Cmd::Jump => format!("{m}+K"),
             Cmd::ToggleHidden => format!("{m}+H"),
-            Cmd::ToggleExtensions | Cmd::FolderSizes => String::new(),
+            Cmd::ToggleExtensions | Cmd::FolderSizes | Cmd::NameIndex | Cmd::Language => String::new(),
             Cmd::ToggleGrid => format!("{m}+G"),
             Cmd::ZoomIn => format!("{m}+= / {m}+roda"),
             Cmd::ZoomOut => format!("{m}+- / {m}+roda"),
@@ -497,12 +518,15 @@ impl Cmd {
             | Cmd::ColKind
             | Cmd::ColSize
             | Cmd::ColModified
+            | Cmd::ColCreated
+            | Cmd::ColDims
             | Cmd::GroupNone
             | Cmd::GroupKind
             | Cmd::GroupModified
             | Cmd::GroupSize
             | Cmd::WhoUses
             | Cmd::CreateChecksums
+            | Cmd::DiskUsage
             | Cmd::CompareFiles
             | Cmd::VerifyChecksums => String::new(),
             Cmd::Details => "Alt+P".into(),

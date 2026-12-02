@@ -9,6 +9,8 @@ pub mod entry;
 pub mod frecency;
 pub mod fuzzy;
 pub mod group;
+pub mod index;
+pub mod iso;
 pub mod journal;
 pub mod limiter;
 pub mod lockers;
@@ -17,6 +19,7 @@ pub mod rename;
 pub mod scan;
 pub mod search;
 pub mod transfer;
+pub mod treemap;
 
 pub use entry::{compare, count_of, human_count, human_size, human_time, sort_entries, Entry, Ext, Sort, SortKey};
 pub use scan::{scan, scan_all, Snapshot};

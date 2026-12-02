@@ -73,9 +73,12 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 * **Mouse como no Explorer:** retângulo de seleção a partir da área vazia; arrastar itens para uma pasta, a barra
   lateral ou o outro painel (mesmo disco move, outro disco copia; `Ctrl` copia, `Shift` move).
 * **Painel duplo e abas** (`F3`, `Ctrl+T`, `Ctrl+W`, `Ctrl+Tab`), com histórico por aba (`Alt+←` / `Alt+→`; botão direito em Voltar/Avançar lista o histórico). O `›` da barra de endereço lista as subpastas daquele nível e cada pasta lembra ordenação e lista/grade.
-* **Colunas**: botão direito no cabeçalho mostra/oculta Tipo, Tamanho e Modificado; arraste a divisória para mudar a largura (`~/.config/arbor/columns`).
+* **Colunas**: botão direito no cabeçalho mostra/oculta Tipo, Tamanho, Modificado, Criado e Dimensões (PNG/JPEG); Criado e Dimensões ficam desligadas por padrão e são lidas só para as linhas visíveis; arraste a divisória para mudar a largura (`~/.config/arbor/columns`).
 * **Tamanho das pastas** na coluna Tamanho (paleta: "Ligar/desligar tamanho das pastas"): somado em segundo plano
   depois da listagem, em paralelo, e cancelado ao trocar de pasta; ordenar por tamanho passa a considerar as pastas.
+* **Índice de nomes** opt-in (paleta: "Ligar/desligar índice de nomes"): varre a pasta pessoal numa thread e guarda só os nomes em memória (arrays compactos, ~40 bytes por item); a "Busca no computador" passa a responder dele em qualquer sistema, sem Everything, Spotlight ou plocate. Só em memória: religar reconstrói; itens criados depois da varredura só aparecem ao religar.
+* **Idiomas**: português, English e español (paleta: "Idioma: alternar"); o padrão vem do `LANG` do sistema. Comandos, cabeçalhos e botões comuns já estão traduzidos; o resto da interface migra aos poucos para `i18n::tr`, e os testes barram catálogo incompleto e comando sem tradução.
+* **Mapa de uso de disco** (paleta: "Mapa de uso de disco desta pasta"): um retângulo por item, com área proporcional ao tamanho (treemap squarified); clique numa pasta para entrar, "Subir" para voltar, "Ir para a pasta" para abri-la na lista. Mede em segundo plano e junta os itens pequenos em "outros".
 * **Abrir com…** (diálogo nativo no Windows, programa digitado no Linux/macOS) e **Ejetar** mídia removível.
 * **Filtro fuzzy** em paralelo (`nucleo`, a engine do Helix): é só digitar. Cada letra a mais filtra só o resultado
   anterior.
@@ -253,7 +256,7 @@ abriu + 4 s / a cada 6 h ──► GET releases/latest ──► tag mais nova? 
 | `F2` / `F7` / `Delete` | Renomear / nova pasta / lixeira |
 | `Shift+Delete` | Excluir permanentemente (pede confirmação) |
 | `Ctrl+Z` | Desfazer |
-| `Ctrl+E` / `Ctrl+Shift+E` | Extrair compactado / compactar em zip (zip, 7z, rar (só leitura) e tar abrem como pasta com `Enter`) |
+| `Ctrl+E` / `Ctrl+Shift+E` | Extrair compactado / compactar em zip (zip, 7z, rar, iso (só leitura) e tar abrem como pasta com `Enter`) |
 | `Ctrl+G` / `Ctrl+H` | Miniaturas / ocultos |
 | `Ctrl+roda`, `Ctrl+=` / `Ctrl+-` | Troca a visualização: Conteúdo ← Detalhes → Lista → Blocos → ícones pequenos, médios, grandes, extra grandes |
 | `Ctrl+1` … `Ctrl+4` | Ordenar por nome, tamanho, data, tipo |

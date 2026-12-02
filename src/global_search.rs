@@ -34,18 +34,25 @@ fn parse(out: &str) -> Vec<PathBuf> {
     out.lines().map(str::trim).filter(|l| !l.is_empty()).map(PathBuf::from).filter(|p| p.is_absolute()).take(MAX).collect()
 }
 
-fn run(query: &str) -> Result<Vec<PathBuf>, String> {
+/// Caminhos achados e se vieram do índice próprio (muda a mensagem de "nada encontrado").
+fn run(query: &str) -> Result<(Vec<PathBuf>, bool), String> {
+    match crate::name_index::lookup(query, MAX) {
+        crate::name_index::Lookup::Found(paths) => return Ok((paths, true)),
+        crate::name_index::Lookup::Building | crate::name_index::Lookup::Off => {}
+    }
     for (program, args) in commands(query) {
         match Command::new(program).args(&args).output() {
-            Ok(out) if out.status.success() || !out.stdout.is_empty() => return Ok(parse(&String::from_utf8_lossy(&out.stdout))),
-            Ok(_) => return Ok(vec![]),
+            Ok(out) if out.status.success() || !out.stdout.is_empty() => return Ok((parse(&String::from_utf8_lossy(&out.stdout)), false)),
+            Ok(_) => return Ok((vec![], false)),
             Err(_) => continue,
         }
     }
-    Err(if cfg!(windows) {
-        "Busca no computador usa o Everything: instale-o com o es.exe no PATH".into()
+    Err(if crate::name_index::enabled() {
+        "O índice de nomes ainda está sendo construído; tente de novo em instantes".into()
+    } else if cfg!(windows) {
+        "Busca no computador usa o Everything (es.exe no PATH) ou o índice de nomes (paleta: \"Ligar/desligar índice de nomes\")".into()
     } else {
-        "Busca no computador usa o plocate/locate: instale-o e rode updatedb".into()
+        "Busca no computador usa o plocate/locate (rode updatedb) ou o índice de nomes (paleta: \"Ligar/desligar índice de nomes\")".into()
     })
 }
 
@@ -58,11 +65,25 @@ fn entry(path: &Path) -> Option<Entry> {
 pub fn snapshot(query: &str, sort: Sort) -> Snapshot {
     let start = Instant::now();
     let (mut entries, error) = match run(query) {
-        Ok(paths) => {
+        Ok((paths, own)) => {
             let n = paths.len();
             let e: Vec<Entry> = paths.iter().filter_map(|p| entry(p)).collect();
             let note = (n >= MAX).then(|| format!("Mostrando os primeiros {MAX} resultados; refine a busca"));
-            (e, note.or_else(|| (n == 0).then(|| "Nada encontrado no índice do sistema".to_string())))
+            (
+                e,
+                note.or_else(|| {
+                    (n == 0).then(|| {
+                        if own {
+                            match crate::name_index::summary() {
+                                Some(info) => format!("Nada encontrado no índice de nomes da pasta pessoal ({info})"),
+                                None => "Nada encontrado no índice de nomes da pasta pessoal".to_string(),
+                            }
+                        } else {
+                            "Nada encontrado no índice do sistema".to_string()
+                        }
+                    })
+                }),
+            )
         }
         Err(e) => (vec![], Some(e)),
     };

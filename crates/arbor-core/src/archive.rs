@@ -4,7 +4,7 @@
 //! compactado (`/Downloads/fotos.zip`) do caminho interno (`2025/jan`). A listagem lê o índice do arquivo e
 //! sintetiza as pastas a partir dos caminhos dos membros (nem todo zip grava entradas de pasta).
 //!
-//! Formatos: zip, 7z, rar (só leitura), tar, tar.gz/tgz e tar.xz/txz, todos em Rust puro. Caminhos de membros com `..` ou
+//! Formatos: zip, 7z, rar e iso (só leitura), tar, tar.gz/tgz e tar.xz/txz, todos em Rust puro. Caminhos de membros com `..` ou
 //! absolutos são ignorados (proteção contra "zip slip").
 
 use crate::entry::Entry;
@@ -20,6 +20,7 @@ pub enum Format {
     Zip,
     SevenZ,
     Rar,
+    Iso,
     Tar,
     TarGz,
     TarXz,
@@ -34,6 +35,8 @@ pub fn format_of(path: &Path) -> Option<Format> {
         Format::SevenZ
     } else if n.ends_with(".rar") {
         Format::Rar
+    } else if n.ends_with(".iso") {
+        Format::Iso
     } else if n.ends_with(".tar.gz") || n.ends_with(".tgz") {
         Format::TarGz
     } else if n.ends_with(".tar.xz") || n.ends_with(".txz") {
@@ -138,6 +141,12 @@ pub fn members(archive: &Path) -> io::Result<Vec<Member>> {
                 out.push(Member { path, is_dir: e.is_dir, size: e.size, modified: e.mtime });
             }
         }
+        Format::Iso => {
+            for i in crate::iso::read_index(&mut File::open(archive)?)? {
+                let Some(path) = clean(&i.path) else { continue };
+                out.push(Member { path, is_dir: i.is_dir, size: i.size, modified: i.modified });
+            }
+        }
         Format::Tar | Format::TarGz | Format::TarXz => {
             let mut tar = tar_reader(archive, format)?;
             for e in tar.entries()? {
@@ -236,6 +245,18 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
         }
         // O RAR já foi extraído acima.
         Format::Rar => {}
+        Format::Iso => {
+            let mut file = File::open(archive)?;
+            for item in crate::iso::read_index(&mut file)? {
+                let Some(path) = clean(&item.path) else { continue };
+                if item.is_dir {
+                    write(&path, true, 0, &mut io::empty())?;
+                } else {
+                    let size = item.size;
+                    write(&path, false, size, &mut crate::iso::open_item(&mut file, &item)?)?;
+                }
+            }
+        }
         Format::SevenZ => {
             let mut reader = sevenz_rust2::ArchiveReader::open(archive, sevenz_rust2::Password::empty()).map_err(invalid)?;
             let mut err = None;
@@ -485,6 +506,19 @@ mod tests {
 
 #[cfg(test)]
 mod rar_tests {
+    #[test]
+    fn iso_e_reconhecida_listada_e_extraida() {
+        assert_eq!(format_of(Path::new("disco.ISO")), Some(Format::Iso));
+        let d = tempfile::tempdir().unwrap();
+        let iso = crate::iso::tests::build(d.path());
+        assert_eq!(members(&iso).unwrap().len(), 3);
+        let out = d.path().join("fora");
+        fs::create_dir(&out).unwrap();
+        extract(&iso, &[], &out, |_, _| true).unwrap();
+        assert_eq!(fs::read(out.join("A.TXT")).unwrap(), b"ola\n!");
+        assert_eq!(fs::read(out.join("SUB/B.BIN")).unwrap(), [1, 2, 3]);
+    }
+
     use super::*;
 
     // Gerado pelo projeto rarchive (MIT) e conferido com o UnRAR oficial; sólido, com pastas e nomes Unicode.

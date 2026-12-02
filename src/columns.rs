@@ -1,4 +1,4 @@
-//! Colunas da lista (Tipo, Tamanho, Modificado): mostrar/ocultar e largura por arraste, como no
+//! Colunas da lista (Tipo, Tamanho, Modificado, Criado, Dimensões): mostrar/ocultar e largura por arraste, como no
 //! Explorer. Guardadas em `~/.config/arbor/columns`, uma por linha: `chave largura visível`.
 
 use std::path::{Path, PathBuf};
@@ -8,9 +8,13 @@ pub enum Col {
     Kind,
     Size,
     Modified,
+    Created,
+    Dims,
 }
 
-pub const ALL: [Col; 3] = [Col::Kind, Col::Size, Col::Modified];
+pub const ALL: [Col; 5] = [Col::Kind, Col::Size, Col::Modified, Col::Created, Col::Dims];
+/// Colunas que não vêm na listagem e são lidas só para as linhas visíveis.
+pub const LAZY: [Col; 2] = [Col::Created, Col::Dims];
 pub const MIN_W: f32 = 40.0;
 pub const MAX_W: f32 = 400.0;
 
@@ -24,6 +28,8 @@ impl Col {
             Col::Kind => "kind",
             Col::Size => "size",
             Col::Modified => "modified",
+            Col::Created => "created",
+            Col::Dims => "dims",
         }
     }
 
@@ -32,19 +38,21 @@ impl Col {
             Col::Kind => 64.0,
             Col::Size => 80.0,
             Col::Modified => 118.0,
+            Col::Created => 118.0,
+            Col::Dims => 96.0,
         }
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Columns {
-    show: [bool; 3],
-    width: [f32; 3],
+    show: [bool; 5],
+    width: [f32; 5],
 }
 
 impl Default for Columns {
     fn default() -> Self {
-        Columns { show: [true; 3], width: ALL.map(Col::default_width) }
+        Columns { show: [true, true, true, false, false], width: ALL.map(Col::default_width) }
     }
 }
 
@@ -55,6 +63,10 @@ impl Columns {
 
     pub fn width(&self, c: Col) -> f32 {
         self.width[c.index()]
+    }
+
+    pub fn any_lazy(&self) -> bool {
+        LAZY.into_iter().any(|c| self.shown(c))
     }
 
     pub fn toggle(&mut self, c: Col) {
@@ -122,6 +134,7 @@ mod tests {
         assert_eq!(c.width(Col::Modified), MAX_W);
         assert!(!c.shown(Col::Kind));
         assert_eq!(c.width(Col::Kind), 64.0);
+        assert!(!c.any_lazy(), "Criado e Dimensões começam desligadas");
         let mut c = c;
         c.set_width(Col::Size, f32::NAN);
         assert_eq!(c.width(Col::Size), 80.0);
