@@ -17,7 +17,6 @@ yanked = "deny"
 unmaintained = "workspace"
 ignore = [
     { id = "RUSTSEC-2026-0543", reason = "chrono in arbor-core: no known vulnerability; replacing it is a separate change" },
-    { id = "RUSTSEC-2026-0624", reason = "sevenz-rust2 0.20.2; fix in 0.21.1 requires aes/cbc/cipher lockfile regeneration tracked separately" },
 ]
 
 [licenses]
