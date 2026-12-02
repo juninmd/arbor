@@ -34,6 +34,7 @@ mod network;
 mod open_rules;
 mod palettes;
 mod pins;
+mod platform;
 mod pointer;
 mod props;
 mod session;

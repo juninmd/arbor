@@ -39,65 +39,41 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
     use Cmd::*;
     let v: Vec<Option<Cmd>> = match kind {
         MenuKind::Item { dir } => {
+            // abrir | área de transferência e nome | compactar | caminho e atalhos | outro painel | sistema
             let mut v = vec![Some(Open)];
             if dir {
                 v.push(Some(OpenInNewTab));
             }
-            v.extend([
-                Some(OpenDefault),
-                Some(OpenWith),
-                Some(RunAsAdmin),
-                Some(Preview),
-                None,
-                Some(Cut),
-                Some(Copy),
-                Some(Rename),
-                Some(Trash),
-                Some(DeleteNow),
-                None,
-                Some(CopyPath),
-                Some(CreateShortcut),
-                Some(AddToShelf),
-            ]);
+            v.extend([Some(OpenDefault), Some(OpenWith), Some(RunAsAdmin), Some(Preview), None]);
+            v.extend([Some(Cut), Some(Copy), Some(Rename), None, Some(Trash), Some(DeleteNow), None]);
+            v.extend([Some(Compress), Some(Extract), None]);
+            v.extend([Some(CopyPath), Some(CreateShortcut), Some(AddToShelf)]);
             if dir {
-                v.push(Some(Pin));
-            }
-            if dir {
-                v.push(Some(Terminal));
+                v.extend([Some(Pin), Some(Terminal)]);
             }
             v.extend([Some(Reveal), None, Some(CopyToOther), Some(MoveToOther), None, Some(Eject), Some(Properties)]);
             v
         }
+        // Classificar e visualizar viram submenus: a lista fica curta e cada coisa tem um lugar só.
         MenuKind::Background => vec![
-            Some(ToggleGrid),
-            Some(ToggleHidden),
+            Some(NewMenu),
             None,
-            Some(SortName),
-            Some(SortSize),
-            Some(SortModified),
-            Some(SortKind),
-            Some(GroupKind),
-            Some(GroupModified),
-            Some(GroupNone),
-            None,
-            Some(Refresh),
             Some(Paste),
             Some(Undo),
+            None,
             Some(SelectAll),
             Some(InvertSelection),
             Some(SelectMask),
             None,
-            Some(NewFolder),
-            Some(NewTextFile),
-            Some(NewZip),
+            Some(SortMenu),
+            Some(ViewMenu),
+            Some(Refresh),
             None,
             Some(Terminal),
             Some(CopyPath),
             Some(CopyListing),
             Some(Pin),
             Some(MapDrive),
-            None,
-            Some(Details),
         ],
         MenuKind::Sidebar => vec![Some(OpenInNewTab), Some(Pin)],
         MenuKind::Tab => vec![
@@ -127,6 +103,7 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             Some(ToggleGrid),
             Some(ZoomIn),
             Some(ZoomOut),
+            None,
             Some(ToggleHidden),
             Some(ToggleExtensions),
             None,
@@ -140,6 +117,7 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             Some(ToggleDual),
             Some(VerticalTabs),
             Some(SidebarAutoHide),
+            None,
             Some(ToggleTheme),
         ],
         MenuKind::Themes => {
@@ -153,6 +131,7 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
     let hide = |c: &Cmd| {
         // Mapear unidade é do Windows e, como no Explorer, aparece em "Este Computador".
         (*c == Cmd::MapDrive && (!cfg!(windows) || !here_virtual))
+            || (*c == Cmd::RunAsAdmin && !cfg!(windows))
             || here_virtual && matches!(kind, MenuKind::Background) && matches!(c, Cmd::Pin | Cmd::Terminal | Cmd::CopyPath)
     };
     let mut out: Vec<Option<Cmd>> = Vec::new();
@@ -205,6 +184,8 @@ impl App {
             Cmd::Cut | Cmd::Rename | Cmd::Trash | Cmd::MoveToOther => has_target && !here,
             Cmd::NewFolder | Cmd::NewTextFile | Cmd::NewZip => !here,
             Cmd::CreateShortcut => has_target && !here,
+            Cmd::Compress => has_target && !here && !in_trash,
+            Cmd::Extract => !in_trash && self.tab().targets().iter().any(|p| arbor_core::archive::is_archive(p) && p.is_file()),
             Cmd::RunAsAdmin => cfg!(windows) && self.tab().current().is_some_and(|e| launch::elevatable(&e.path)),
             Cmd::Copy | Cmd::CopyToOther | Cmd::Open | Cmd::OpenDefault | Cmd::Preview => has_target,
             Cmd::OpenWith => self.tab().current().is_some_and(|e| !e.is_dir && !computer::is_virtual(&e.path)),
@@ -223,7 +204,8 @@ impl App {
         } else {
             items(kind, here)
         };
-        let items = items.into_iter().filter(|c| *c != Some(Cmd::Eject) || self.enabled(Cmd::Eject)).collect();
+        let items =
+            items.into_iter().filter(|c| !matches!(c, Some(Cmd::Eject | Cmd::Extract)) || c.is_some_and(|c| self.enabled(c))).collect();
         self.overlay = Overlay::Menu(Menu { at: pointer::get(), items, target, selected: None });
         Task::none()
     }
@@ -304,5 +286,28 @@ mod tests {
         assert!(!bg.contains(&Some(Cmd::Pin)) && !bg.contains(&Some(Cmd::Terminal)));
         assert!(items(MenuKind::Background, false).contains(&Some(Cmd::Pin)));
         assert_ne!(bg.last(), Some(&None), "sem separador sobrando no fim");
+    }
+
+    #[test]
+    fn menu_da_area_vazia_agrupa_em_submenus_sem_repetir_comandos() {
+        let bg = items(MenuKind::Background, false);
+        assert!(bg.contains(&Some(Cmd::SortMenu)) && bg.contains(&Some(Cmd::ViewMenu)) && bg.contains(&Some(Cmd::NewMenu)));
+        assert!(!bg.contains(&Some(Cmd::SortName)) && !bg.contains(&Some(Cmd::ToggleGrid)), "ficam nos submenus");
+        assert!(bg.len() <= 20, "menu curto: {}", bg.len());
+        for kind in [MenuKind::Background, MenuKind::View, MenuKind::Sort, MenuKind::Item { dir: true }, MenuKind::Item { dir: false }] {
+            let v = items(kind, false);
+            let cmds: Vec<_> = v.iter().flatten().collect();
+            let repeated = cmds.iter().enumerate().any(|(i, c)| cmds[..i].contains(c));
+            assert!(!repeated, "comando repetido em {kind:?}");
+            assert!(v.first() != Some(&None) && v.last() != Some(&None), "separador na ponta de {kind:?}");
+            assert!(!v.windows(2).any(|w| w == [None, None]), "separador duplo em {kind:?}");
+        }
+    }
+
+    #[test]
+    fn menu_de_item_leva_compactar_e_abrir_fora_do_windows_nao_oferece_admin() {
+        let file = items(MenuKind::Item { dir: false }, false);
+        assert!(file.contains(&Some(Cmd::Compress)) && file.contains(&Some(Cmd::Extract)));
+        assert_eq!(file.contains(&Some(Cmd::RunAsAdmin)), cfg!(windows));
     }
 }

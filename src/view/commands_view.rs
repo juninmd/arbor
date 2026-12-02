@@ -38,6 +38,9 @@ pub fn icon_of(cmd: Cmd) -> Option<Icon> {
         Cmd::Up => Icon::Up,
         Cmd::Refresh => Icon::Bolt,
         Cmd::Palette => Icon::Search,
+        Cmd::NewMenu => Icon::Plus,
+        Cmd::SortMenu => Icon::Sort,
+        Cmd::ViewMenu => Icon::Eye,
         _ => return None,
     })
 }
@@ -107,7 +110,12 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
                 theme::ink3(t)
             }
         });
-        let sc = text(cmd.shortcut()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
+        let submenu = matches!(cmd, Cmd::NewMenu | Cmd::SortMenu | Cmd::ViewMenu);
+        let sc = if submenu {
+            text("›").size(theme::TEXT_TITLE).style(theme::ink3)
+        } else {
+            text(cmd.shortcut()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3)
+        };
         let content = row![ic, label, sc].spacing(10).align_y(Alignment::Center);
         let b = button(content)
             .height(ITEM_H)

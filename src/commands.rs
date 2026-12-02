@@ -136,6 +136,10 @@ pub enum Cmd {
     SaveLayout,
     OpenLayout,
     Palette,
+    /// Abrem o menu respectivo no mesmo lugar (usados como submenu dentro de outros menus).
+    NewMenu,
+    SortMenu,
+    ViewMenu,
 }
 
 pub const ALL: &[Cmd] = &[
@@ -274,12 +278,23 @@ pub const ALL: &[Cmd] = &[
     Cmd::OpenLayout,
 ];
 
-const MOD: &str = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" };
-
 impl Cmd {
     /// Rótulo no idioma atual (ver `i18n`).
     pub fn label(self) -> &'static str {
-        crate::i18n::tr(self.pt_label())
+        crate::i18n::tr(self.mac_label().unwrap_or_else(|| self.pt_label()))
+    }
+
+    /// Nomes que o macOS usa para a mesma coisa (Finder, Lixo, Obter informações).
+    fn mac_label(self) -> Option<&'static str> {
+        if !crate::platform::mac() {
+            return None;
+        }
+        Some(match self {
+            Cmd::Reveal => "Mostrar no Finder",
+            Cmd::Trash => "Mover para o Lixo",
+            Cmd::Properties => "Obter informações",
+            _ => return None,
+        })
     }
 
     /// Rótulo em português, que é também a chave das traduções.
@@ -343,7 +358,7 @@ impl Cmd {
             Cmd::FlatView => "Visão plana (todos os arquivos das subpastas)",
             Cmd::FindDuplicates => "Procurar arquivos duplicados nesta pasta e subpastas",
             Cmd::GlobalSearch => "Buscar no computador (Everything, Spotlight, locate)",
-            Cmd::AddToShelf => "Pôr na cesta (juntar arquivos de várias pastas)",
+            Cmd::AddToShelf => "Pôr na cesta",
             Cmd::ShowShelf => "Abrir cesta",
             Cmd::RemoveFromShelf => "Tirar da cesta (fora dela: esvaziar)",
             Cmd::GoTo => "Ir para caminho",
@@ -419,16 +434,48 @@ impl Cmd {
             Cmd::SaveLayout => "Salvar layout (abas e painéis com um nome)",
             Cmd::OpenLayout => "Abrir layout salvo",
             Cmd::Palette => "Paleta de comandos",
+            Cmd::NewMenu => "Novo",
+            Cmd::SortMenu => "Classificar por",
+            Cmd::ViewMenu => "Visualizar",
         }
     }
 
     /// Atalho mostrado na interface: o personalizado (arquivo `keys`), se houver, senão o de fábrica.
     pub fn shortcut(self) -> String {
-        crate::keymap::custom(self).unwrap_or_else(|| self.default_shortcut())
+        let sc = crate::keymap::custom(self).unwrap_or_else(|| self.default_shortcut());
+        if crate::platform::mac() {
+            crate::platform::glyphs(&sc)
+        } else {
+            sc
+        }
+    }
+
+    /// Atalhos do macOS que diferem dos do Windows/Linux (o Finder usa ⌘⌫, ⌘↑, ⌘[ e ⌘⇧.).
+    fn mac_shortcut(self) -> Option<String> {
+        if !crate::platform::mac() {
+            return None;
+        }
+        Some(
+            match self {
+                Cmd::Trash => "⌘+Backspace",
+                Cmd::Purge => "⌘+Backspace",
+                Cmd::DeleteNow => "⌘+Alt+Backspace",
+                Cmd::Up => "⌘+↑",
+                Cmd::Back => "⌘+[",
+                Cmd::Forward => "⌘+]",
+                Cmd::ToggleHidden => "⌘+Shift+.",
+                Cmd::Properties => "⌘+I",
+                _ => return None,
+            }
+            .to_string(),
+        )
     }
 
     pub fn default_shortcut(self) -> String {
-        let m = MOD;
+        let m = if crate::platform::mac() { "⌘" } else { "Ctrl" };
+        if let Some(sc) = self.mac_shortcut() {
+            return sc;
+        }
         match self {
             Cmd::Open => "Enter".into(),
             Cmd::OpenDefault => "Shift+Enter".into(),
@@ -549,6 +596,7 @@ impl Cmd {
             | Cmd::EditOpenRules
             | Cmd::ReloadColors => String::new(),
             Cmd::Palette => format!("{m}+Shift+P"),
+            Cmd::NewMenu | Cmd::SortMenu | Cmd::ViewMenu => String::new(),
         }
     }
 }
