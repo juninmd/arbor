@@ -632,6 +632,7 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
     let label = text(shorten(shown_name(app, e), 30))
         .size(theme::TEXT_SM)
         .width(Fill)
+        .align_x(if mode.shape == Shape::Icon { iced::alignment::Horizontal::Center } else { iced::alignment::Horizontal::Left })
         .wrapping(Wrapping::None)
         .font(if selected { theme::UI_BOLD } else { theme::UI })
         .style(move |t: &Theme| text::Style {
@@ -654,7 +655,7 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
             }
             row![thumb, info.extend(meta)].spacing(10).align_y(Alignment::Center).into()
         }
-        Shape::Icon => column![thumb, label].extend(meta).spacing(4).into(),
+        Shape::Icon => column![thumb, label].extend(meta).spacing(4).align_x(Alignment::Center).into(),
         Shape::Content => {
             let kind = text(if drive.is_some() { "Disco".into() } else { kind_label(e) }).size(theme::TEXT_XS).style(theme::ink3);
             let when = text(human_time(e.modified)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
