@@ -632,33 +632,34 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
     let label = text(shorten(shown_name(app, e), 30))
         .size(theme::TEXT_SM)
         .width(Fill)
+        .align_x(if mode.shape == Shape::Icon { iced::alignment::Horizontal::Center } else { iced::alignment::Horizontal::Left })
         .wrapping(Wrapping::None)
         .font(if selected { theme::UI_BOLD } else { theme::UI })
         .style(move |t: &Theme| text::Style {
             color: Some(theme::alpha(tint.unwrap_or(theme::tokens(t).ink), if dim { theme::HIDDEN_ALPHA } else { 1.0 })),
         });
     let label = row![label, git_view::marker(tab, &e.path, e.is_dir)].spacing(6).align_y(Alignment::Center);
+    // Pasta já é dita pelo ícone: repetir "Pasta" abaixo do nome só polui a grade.
     let meta = match drive.and_then(|d| d.space) {
-        Some((free, total)) => format!("{} livres de {}", human_size(free), human_size(total)),
-        None if e.is_dir => "Pasta".to_string(),
-        None => human_size(e.size),
+        Some((free, total)) => Some(format!("{} livres de {}", human_size(free), human_size(total))),
+        None if e.is_dir => None,
+        None => Some(human_size(e.size)),
     };
-    let meta = text(meta).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
+    let meta = meta.map(|m| Element::from(text(m).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3)));
     let body: Element<_> = match mode.shape {
         Shape::Line => row![thumb, label].spacing(8).align_y(Alignment::Center).into(),
         Shape::Tile => {
-            // Pasta já diz o tipo no lugar do tamanho; repetir "Pasta" duas vezes só ocupa a linha.
             let mut info = column![label].spacing(3);
             if !e.is_dir || drive.is_some() {
                 info = info.push(text(kind_label(e)).size(theme::TEXT_XS).style(theme::ink3));
             }
-            row![thumb, info.push(meta)].spacing(10).align_y(Alignment::Center).into()
+            row![thumb, info.extend(meta)].spacing(10).align_y(Alignment::Center).into()
         }
-        Shape::Icon => column![thumb, label, meta].spacing(4).into(),
+        Shape::Icon => column![thumb, label].extend(meta).spacing(4).align_x(Alignment::Center).into(),
         Shape::Content => {
             let kind = text(if drive.is_some() { "Disco".into() } else { kind_label(e) }).size(theme::TEXT_XS).style(theme::ink3);
             let when = text(human_time(e.modified)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
-            row![thumb, column![label, kind].spacing(3).width(Fill), column![when, meta].spacing(3).align_x(Alignment::End)]
+            row![thumb, column![label, kind].spacing(3).width(Fill), column![when].extend(meta).spacing(3).align_x(Alignment::End)]
                 .spacing(12)
                 .align_y(Alignment::Center)
                 .into()
