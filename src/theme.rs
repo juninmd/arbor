@@ -289,6 +289,23 @@ pub fn row(t: &Theme, selected: bool, cursor: bool, pane_active: bool) -> contai
     }
 }
 
+/// Cartão da grade em repouso: gradiente mais claro em cima, filete e sombra curta para descolar da aurora.
+pub fn card_rest(t: &Theme) -> container::Style {
+    let k = tokens(t);
+    // No claro o véu é escuro: mais alfa escureceria o cartão, então só a sombra dá o relevo.
+    let dark = t.extended_palette().is_dark;
+    let (top, bottom, shade, edge) = if dark { (1.7, 0.7, 0.16, 1.0) } else { (1.0, 0.8, 0.06, 0.4) };
+    let g = gradient::Linear::new(Radians(std::f32::consts::PI))
+        .add_stop(0.0, alpha(k.glass_hi, (k.glass_hi.a * top).min(1.0)))
+        .add_stop(1.0, alpha(k.glass_hi, k.glass_hi.a * bottom));
+    container::Style {
+        background: Some(Background::Gradient(g.into())),
+        border: Border { color: alpha(k.stroke, k.stroke.a * edge), width: 1.0, radius: R_ROW.into() },
+        shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, shade), offset: Vector::new(0.0, 3.0), blur_radius: 10.0 },
+        ..Default::default()
+    }
+}
+
 /// Item da barra lateral e da paleta.
 pub fn place(t: &Theme, status: button::Status, active: bool) -> button::Style {
     let k = tokens(t);
