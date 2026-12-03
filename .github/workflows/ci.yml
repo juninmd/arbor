@@ -53,9 +53,10 @@ jobs:
           persist-credentials: false
       - name: Toolchain fixada em rust-toolchain.toml
         run: rustup toolchain install
-      # guarda ~/.cargo/bin: o cargo-deny compila uma vez e volta do cache nas próximas
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo install --locked cargo-deny
+      # binário pronto em vez de compilar cargo-deny (1 min por run)
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
       - run: cargo deny check
 
   test:
