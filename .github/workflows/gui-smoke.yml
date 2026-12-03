@@ -17,6 +17,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CARGO_INCREMENTAL: 0
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -25,8 +28,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Toolchain fixada em rust-toolchain.toml
+        run: rustup toolchain install
+      # mesma chave do build release do ci.yml: reaproveita as dependências já compiladas
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
       - run: cargo build --release --locked
       - name: Abrir o arbor (padrão, sem Mica)
         shell: pwsh

@@ -6,6 +6,7 @@ name: bench
 
 on:
   pull_request:
+    paths: ["src/**", "crates/**", "scripts/bench*", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/bench.yml"]
   push:
     branches: [main]
   workflow_dispatch:
@@ -21,6 +22,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
   # runners compartilhados variam; a folga evita falso alarme sem esconder uma regressão de verdade
   ARBOR_BENCH_SLACK: "5"
 
@@ -32,10 +34,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Linux, os: ubuntu-latest }
-          - { name: macOS, os: macos-latest }
-          - { name: Windows, os: windows-latest }
+        # PR mede só no Linux (runner barato, sem fila); as três plataformas rodam em main e no dispatch
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"Linux","os":"ubuntu-latest"}]' || '[{"name":"Linux","os":"ubuntu-latest"},{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
     defaults:
       run:
         shell: bash
