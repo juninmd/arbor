@@ -246,7 +246,14 @@ mod tests {
 
     #[test]
     fn ids_salvos_antes_da_renomeacao_continuam_validos() {
-        for (id, p) in [("claro", Palette::Light), ("canto", Palette::Canto), ("hueco-mundo", Palette::HuecoMundo), ("vidro", Palette::Vidro), ("aurora-canto", Palette::AuroraCanto), ("claro-canto", Palette::ClaroCanto)] {
+        for (id, p) in [
+            ("claro", Palette::Light),
+            ("canto", Palette::Canto),
+            ("hueco-mundo", Palette::HuecoMundo),
+            ("vidro", Palette::Vidro),
+            ("aurora-canto", Palette::AuroraCanto),
+            ("claro-canto", Palette::ClaroCanto),
+        ] {
             assert_eq!(Palette::from_id(id), Some(p));
         }
     }
