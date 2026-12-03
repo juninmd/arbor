@@ -674,7 +674,11 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
         .style(move |t: &Theme| {
             let mut s = theme::row(t, selected, cursor, pane_active);
             if !selected && !cursor {
-                s.background = Some(theme::tokens(t).glass_hi.into());
+                if mode.shape == Shape::Line {
+                    s.background = Some(theme::tokens(t).glass_hi.into());
+                } else {
+                    s = theme::card_rest(t);
+                }
             }
             s.border.radius = radius.into();
             s
