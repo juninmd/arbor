@@ -102,17 +102,17 @@ impl Palette {
     pub fn name(self) -> &'static str {
         match self {
             Palette::Aurora => "Aurora",
-            Palette::Light => "Claro",
+            Palette::Light => "Aurora Clara",
             Palette::Midnight => "Meia-noite",
             Palette::Graphite => "Grafite",
             Palette::Ocean => "Oceano",
             Palette::Sunset => "Pôr do sol",
-            Palette::Canto => "Canto",
-            Palette::HuecoMundo => "Hueco Mundo",
+            Palette::Canto => "Canto Verde",
+            Palette::HuecoMundo => "Obsidiana",
             Palette::Dracula => "Drácula",
-            Palette::Vidro => "Vidro",
-            Palette::AuroraCanto => "Aurora Canto",
-            Palette::ClaroCanto => "Claro Canto",
+            Palette::Vidro => "Cristal",
+            Palette::AuroraCanto => "Aurora Violeta",
+            Palette::ClaroCanto => "Menta",
             Palette::ExplorerClaro => "Explorer Claro",
             Palette::ExplorerEscuro => "Explorer Escuro",
         }
@@ -243,6 +243,13 @@ pub fn save(p: Palette) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ids_salvos_antes_da_renomeacao_continuam_validos() {
+        for (id, p) in [("claro", Palette::Light), ("canto", Palette::Canto), ("hueco-mundo", Palette::HuecoMundo), ("vidro", Palette::Vidro), ("aurora-canto", Palette::AuroraCanto), ("claro-canto", Palette::ClaroCanto)] {
+            assert_eq!(Palette::from_id(id), Some(p));
+        }
+    }
 
     #[test]
     fn ids_sao_unicos_e_voltam() {
