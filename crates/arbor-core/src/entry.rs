@@ -116,7 +116,15 @@ fn is_hidden(name: &str, meta: &std::fs::Metadata) -> bool {
     name.starts_with('.') || meta.file_attributes() & HIDDEN != 0
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn is_hidden(name: &str, meta: &std::fs::Metadata) -> bool {
+    use std::os::macos::fs::MetadataExt;
+    // chflags hidden: o Finder esconde ~/Library assim, sem ponto no nome
+    const UF_HIDDEN: u32 = 0x8000;
+    name.starts_with('.') || meta.st_flags() & UF_HIDDEN != 0
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn is_hidden(name: &str, _meta: &std::fs::Metadata) -> bool {
     name.starts_with('.')
 }

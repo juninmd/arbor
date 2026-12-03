@@ -142,6 +142,10 @@ impl App {
 
     pub(super) fn press_item(&mut self, id: u64, index: usize) -> Task<Message> {
         let mods = self.modifiers;
+        // macOS: Ctrl+clique é o botão direito.
+        if secondary_click(mods) {
+            return self.update(Message::ContextMenu { tab: id, index: Some(index) });
+        }
         let already = self.find_tab(id).and_then(|t| t.entry_at(index).map(|e| t.selected.contains(&e.path)));
         let collapse = !mods.command() && !mods.shift() && already == Some(true);
         let task = if collapse {
@@ -157,6 +161,9 @@ impl App {
     }
 
     pub(super) fn press_empty(&mut self, id: u64) -> Task<Message> {
+        if secondary_click(self.modifiers) {
+            return self.update(Message::ContextMenu { tab: id, index: None });
+        }
         if let Some(pane) = self.pane_of(id) {
             self.active = pane;
         }
@@ -285,6 +292,15 @@ impl App {
     }
 }
 
+/// No macOS, Ctrl+clique faz o papel do botão direito (o ⌘ é o modificador de seleção).
+fn secondary_click(mods: iced::keyboard::Modifiers) -> bool {
+    is_secondary(crate::platform::mac(), mods)
+}
+
+fn is_secondary(mac: bool, mods: iced::keyboard::Modifiers) -> bool {
+    mac && mods.control()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,5 +337,13 @@ mod tests {
     fn mesmo_volume_para_pasta_temporaria() {
         let t = std::env::temp_dir();
         assert!(same_volume(&t, &t));
+    }
+
+    #[test]
+    fn ctrl_clique_so_vira_botao_direito_no_mac() {
+        use iced::keyboard::Modifiers;
+        assert!(is_secondary(true, Modifiers::CTRL));
+        assert!(!is_secondary(true, Modifiers::LOGO), "⌘ continua sendo seleção");
+        assert!(!is_secondary(false, Modifiers::CTRL), "fora do mac Ctrl+clique soma à seleção");
     }
 }
