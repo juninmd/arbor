@@ -371,7 +371,8 @@ fn finish(result: io::Result<()>, n: usize, verb: &str, undo: Undo, created: Vec
 fn run_undo(undo: Undo, ctx: &mut Ctx) -> io::Result<Outcome> {
     match undo {
         Undo::Created(paths) => {
-            let existing: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
+            // symlink_metadata: link quebrado também existe (exists() seguiria o link e o deixaria de fora).
+            let existing: Vec<_> = paths.into_iter().filter(|p| fs::symlink_metadata(p).is_ok()).collect();
             if !existing.is_empty() {
                 trash::delete_all(&existing).map_err(io::Error::other)?;
             }
@@ -566,6 +567,22 @@ mod tests {
         // Copiar de novo gera "src (2)".
         run(Op::Copy { sources: vec![src.clone()], dest: dest.clone(), conflict: Conflict::KeepBoth }, &mut ctx()).unwrap();
         assert!(dest.join("src (2)/sub/x.bin").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn desfazer_copia_de_link_quebrado_remove_o_link() {
+        // p.exists() segue o link e achava que ele não existia: a cópia ficava para trás.
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("solto");
+        std::os::unix::fs::symlink(d.path().join("nao-existe"), &src).unwrap();
+        let dest = d.path().join("dest");
+        fs::create_dir(&dest).unwrap();
+        let out = run(Op::Copy { sources: vec![src], dest: dest.clone(), conflict: Conflict::KeepBoth }, &mut ctx()).unwrap();
+        assert!(fs::symlink_metadata(dest.join("solto")).is_ok());
+        let undo = out.undo.expect("a cópia é desfazível");
+        run_undo(undo, &mut ctx()).unwrap();
+        assert!(fs::symlink_metadata(dest.join("solto")).is_err(), "o link copiado precisa sumir ao desfazer");
     }
 
     #[test]
