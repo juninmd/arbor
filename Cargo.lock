@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "arbor"
-version = "0.39.0"
+version = "0.39.1"
 dependencies = [
  "arboard",
  "arbor-core",
@@ -203,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "arbor-bench"
-version = "0.39.0"
+version = "0.39.1"
 dependencies = [
  "arbor-core",
  "mimalloc",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "arbor-core"
-version = "0.39.0"
+version = "0.39.1"
 dependencies = [
  "chrono",
  "flate2",
