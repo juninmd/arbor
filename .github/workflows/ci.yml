@@ -77,10 +77,6 @@ jobs:
       - name: Toolchain fixada em rust-toolchain.toml
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - name: Node.js 22 (compatível com runners atuais)
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: ffmpeg e poppler, para os testes de miniatura de vídeo e PDF rodarem de verdade
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg poppler-utils
