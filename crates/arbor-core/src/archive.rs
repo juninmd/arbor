@@ -8,7 +8,7 @@
 //! absolutos são ignorados (proteção contra "zip slip").
 
 use crate::entry::Entry;
-use crate::ops::{name, unique_dest};
+use crate::ops::{name, unique_dest_where};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, BufReader, Read, Seek, Write};
@@ -191,17 +191,21 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
     let all = members(archive)?;
     // O que extrair e onde: o membro `a/b/c.txt`, pedido como `a/b`, vai para `dest/b/c.txt`.
     let mut renames: Vec<(PathBuf, PathBuf)> = Vec::new(); // (prefixo interno pedido, destino no disco)
+                                                           // Destinos já escolhidos: dois itens com o mesmo nome não podem cair no mesmo arquivo.
+    let mut taken: Vec<PathBuf> = Vec::new();
     if wanted.is_empty() {
         let mut tops: Vec<PathBuf> = all.iter().filter_map(|m| m.path.components().next().map(|c| PathBuf::from(c.as_os_str()))).collect();
         tops.sort();
         tops.dedup();
         for t in tops {
-            let target = unique_dest(dest, &name(&t));
+            let target = unique_dest_where(dest, &name(&t), &taken);
+            taken.push(target.clone());
             renames.push((t, target));
         }
     } else {
         for w in wanted {
-            let target = unique_dest(dest, &name(w));
+            let target = unique_dest_where(dest, &name(w), &taken);
+            taken.push(target.clone());
             renames.push((w.clone(), target));
         }
     }
@@ -494,6 +498,28 @@ mod tests {
         fs::create_dir(&out).unwrap();
         extract(&file, &[PathBuf::from("pasta/f.txt")], &out, |_, _| true).unwrap();
         assert_eq!(fs::read_to_string(out.join("f.txt")).unwrap(), "sete");
+    }
+
+    #[test]
+    fn extrair_dois_itens_com_o_mesmo_nome_nao_sobrescreve() {
+        let d = tempfile::tempdir().unwrap();
+        let zip_path = d.path().join("dup.zip");
+        {
+            let mut zip = zip::ZipWriter::new(File::create(&zip_path).unwrap());
+            let opts = zip::write::SimpleFileOptions::default();
+            zip.start_file("a/x.txt", opts).unwrap();
+            std::io::Write::write_all(&mut zip, b"AAA").unwrap();
+            zip.start_file("b/x.txt", opts).unwrap();
+            std::io::Write::write_all(&mut zip, b"BBB").unwrap();
+            zip.finish().unwrap();
+        }
+        let out = d.path().join("out");
+        fs::create_dir(&out).unwrap();
+        let inner: Vec<PathBuf> = vec![PathBuf::from("a/x.txt"), PathBuf::from("b/x.txt")];
+        extract(&zip_path, &inner, &out, |_, _| true).unwrap();
+        let mut conteudos: Vec<String> = fs::read_dir(&out).unwrap().map(|e| fs::read_to_string(e.unwrap().path()).unwrap()).collect();
+        conteudos.sort();
+        assert_eq!(conteudos, vec!["AAA".to_string(), "BBB".to_string()], "cada item precisa de destino próprio");
     }
 
     #[test]
