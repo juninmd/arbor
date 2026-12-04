@@ -481,8 +481,14 @@ fn check_not_inside(src: &Path, dest: &Path) -> io::Result<()> {
 
 /// `pasta/nome` se estiver livre; senão `nome (2).ext`, `nome (3).ext`...
 pub fn unique_dest(dir: &Path, file_name: &str) -> PathBuf {
+    unique_dest_where(dir, file_name, &[])
+}
+
+/// Como [`unique_dest`], mas também evita `taken`: destinos já escolhidos e ainda não criados no disco.
+pub fn unique_dest_where(dir: &Path, file_name: &str, taken: &[PathBuf]) -> PathBuf {
+    let free = |c: &Path| fs::symlink_metadata(c).is_err() && !taken.iter().any(|t| t == c);
     let first = dir.join(file_name);
-    if fs::symlink_metadata(&first).is_err() {
+    if free(&first) {
         return first;
     }
     let p = Path::new(file_name);
@@ -492,7 +498,7 @@ pub fn unique_dest(dir: &Path, file_name: &str) -> PathBuf {
         }
         _ => (file_name.to_string(), String::new()),
     };
-    (2..).map(|i| dir.join(format!("{stem} ({i}){ext}"))).find(|c| fs::symlink_metadata(c).is_err()).expect("sempre há um nome livre")
+    (2..).map(|i| dir.join(format!("{stem} ({i}){ext}"))).find(|c| free(c)).expect("sempre há um nome livre")
 }
 
 fn tree_size(p: &Path) -> u64 {
