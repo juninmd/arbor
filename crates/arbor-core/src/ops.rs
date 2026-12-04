@@ -368,10 +368,15 @@ fn finish(result: io::Result<()>, n: usize, verb: &str, undo: Undo, created: Vec
     }
 }
 
+/// Caminhos que ainda estão no disco. symlink_metadata: link quebrado também existe (exists() seguiria o link).
+fn still_there(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    paths.into_iter().filter(|p| fs::symlink_metadata(p).is_ok()).collect()
+}
+
 fn run_undo(undo: Undo, ctx: &mut Ctx) -> io::Result<Outcome> {
     match undo {
         Undo::Created(paths) => {
-            let existing: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
+            let existing = still_there(paths);
             if !existing.is_empty() {
                 trash::delete_all(&existing).map_err(io::Error::other)?;
             }
@@ -572,6 +577,18 @@ mod tests {
         // Copiar de novo gera "src (2)".
         run(Op::Copy { sources: vec![src.clone()], dest: dest.clone(), conflict: Conflict::KeepBoth }, &mut ctx()).unwrap();
         assert!(dest.join("src (2)/sub/x.bin").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn link_quebrado_continua_contando_para_desfazer() {
+        // exists() seguia o link e tirava o link quebrado da lista da lixeira. Sem tocar a lixeira aqui:
+        // no macOS o trash passa pelo Finder e o teste estoura no CI.
+        let d = tempfile::tempdir().unwrap();
+        let solto = d.path().join("solto");
+        std::os::unix::fs::symlink(d.path().join("nao-existe"), &solto).unwrap();
+        let sumiu = d.path().join("sumiu");
+        assert_eq!(still_there(vec![solto.clone(), sumiu]), vec![solto]);
     }
 
     #[test]
