@@ -242,7 +242,7 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
             })
         }
         Op::Rename { from, to } => {
-            if to.exists() && !same_file_ignoring_case(&to, &from) {
+            if fs::symlink_metadata(&to).is_ok() && !same_file_ignoring_case(&to, &from) {
                 return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} já existe", name(&to))));
             }
             fs::rename(&from, &to).map_err(|e| crate::lockers::explain(e, &from))?;
@@ -560,6 +560,21 @@ mod tests {
         assert_eq!(unique_dest(d.path(), "b.txt"), d.path().join("b.txt"));
         fs::create_dir(d.path().join(".config")).unwrap();
         assert_eq!(unique_dest(d.path(), ".config"), d.path().join(".config (2)"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn renomear_nao_sobrescreve_link_quebrado() {
+        // exists() dá false para link quebrado: o rename trocava o link sem avisar.
+        let d = tempfile::tempdir().unwrap();
+        let a = d.path().join("a.txt");
+        fs::write(&a, "x").unwrap();
+        let b = d.path().join("b");
+        std::os::unix::fs::symlink(d.path().join("nao-existe"), &b).unwrap();
+        let err = run(Op::Rename { from: a.clone(), to: b.clone() }, &mut ctx()).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert!(a.exists());
+        assert!(fs::symlink_metadata(&b).unwrap().file_type().is_symlink());
     }
 
     #[test]
