@@ -2653,6 +2653,7 @@ impl App {
                     ("]", _) if mac => Some(Cmd::Forward),
                     ("i", false) if mac && !captured => Some(Cmd::Properties),
                     (".", true) if mac => Some(Cmd::ToggleHidden),
+                    ("o", false) if mac && !captured => Some(Cmd::Open),
                     ("k", false) => Some(Cmd::Jump),
                     ("=" | "+", _) => Some(Cmd::ZoomIn),
                     ("-", _) => Some(Cmd::ZoomOut),
@@ -2705,6 +2706,8 @@ impl App {
         }
         match named {
             Some(Named::Enter) if mods.alt() => return self.run(Cmd::Properties),
+            // Finder: Return renomeia; abrir é ⌘O ou ⌘↓
+            Some(Named::Enter) if mac && !cmd_mod && !mods.shift() => return self.run(Cmd::Rename),
             Some(Named::Enter) => return self.run(if mods.shift() { Cmd::OpenDefault } else { Cmd::Open }),
             Some(Named::Space) => return self.run(Cmd::Preview),
             // Finder: ⌘⌫ move para o Lixo, ⌥⌘⌫ exclui direto

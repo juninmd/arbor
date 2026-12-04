@@ -465,6 +465,8 @@ impl Cmd {
                 Cmd::Forward => "⌘+]",
                 Cmd::ToggleHidden => "⌘+Shift+.",
                 Cmd::Properties => "⌘+I",
+                Cmd::Open => "⌘+O",
+                Cmd::Rename => "Enter",
                 _ => return None,
             }
             .to_string(),
