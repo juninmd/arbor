@@ -368,11 +368,15 @@ fn finish(result: io::Result<()>, n: usize, verb: &str, undo: Undo, created: Vec
     }
 }
 
+/// Caminhos que ainda estão no disco. symlink_metadata: link quebrado também existe (exists() seguiria o link).
+fn still_there(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    paths.into_iter().filter(|p| fs::symlink_metadata(p).is_ok()).collect()
+}
+
 fn run_undo(undo: Undo, ctx: &mut Ctx) -> io::Result<Outcome> {
     match undo {
         Undo::Created(paths) => {
-            // symlink_metadata: link quebrado também existe (exists() seguiria o link e o deixaria de fora).
-            let existing: Vec<_> = paths.into_iter().filter(|p| fs::symlink_metadata(p).is_ok()).collect();
+            let existing = still_there(paths);
             if !existing.is_empty() {
                 trash::delete_all(&existing).map_err(io::Error::other)?;
             }
@@ -571,18 +575,14 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn desfazer_copia_de_link_quebrado_remove_o_link() {
-        // p.exists() segue o link e achava que ele não existia: a cópia ficava para trás.
+    fn link_quebrado_continua_contando_para_desfazer() {
+        // exists() seguia o link e tirava o link quebrado da lista da lixeira. Sem tocar a lixeira aqui:
+        // no macOS o trash passa pelo Finder e o teste estoura no CI.
         let d = tempfile::tempdir().unwrap();
-        let src = d.path().join("solto");
-        std::os::unix::fs::symlink(d.path().join("nao-existe"), &src).unwrap();
-        let dest = d.path().join("dest");
-        fs::create_dir(&dest).unwrap();
-        let out = run(Op::Copy { sources: vec![src], dest: dest.clone(), conflict: Conflict::KeepBoth }, &mut ctx()).unwrap();
-        assert!(fs::symlink_metadata(dest.join("solto")).is_ok());
-        let undo = out.undo.expect("a cópia é desfazível");
-        run_undo(undo, &mut ctx()).unwrap();
-        assert!(fs::symlink_metadata(dest.join("solto")).is_err(), "o link copiado precisa sumir ao desfazer");
+        let solto = d.path().join("solto");
+        std::os::unix::fs::symlink(d.path().join("nao-existe"), &solto).unwrap();
+        let sumiu = d.path().join("sumiu");
+        assert_eq!(still_there(vec![solto.clone(), sumiu]), vec![solto]);
     }
 
     #[test]
