@@ -1,5 +1,5 @@
 //! "Lixeira" como local navegável, como no Explorer: lista o que foi apagado, restaura, exclui de vez
-//! e esvazia. Usa a lixeira do sistema (Windows e freedesktop); no macOS o crate `trash` não lista.
+//! e esvazia. Usa a lixeira do sistema (Windows e freedesktop); no macOS (onde o crate `trash` não lista) lê `~/.Trash` direto.
 
 use arbor_core::entry::natural_key;
 use arbor_core::{Entry, Ext};
@@ -17,7 +17,7 @@ pub fn is(p: &Path) -> bool {
     p.as_os_str() == SENTINEL
 }
 
-pub const SUPPORTED: bool = cfg!(any(windows, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))));
+pub const SUPPORTED: bool = cfg!(any(windows, unix));
 
 fn entry(name: &str, original: PathBuf, is_dir: bool, size: u64, deleted: i64) -> Entry {
     Entry {
@@ -83,22 +83,69 @@ mod sys {
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
+mod folder {
+    //! Lixeira do macOS como pasta (`~/.Trash`). O caminho original fica só no `.DS_Store` do Finder, então
+    //! aqui `path` é o do próprio item e restaurar é com o "Colocar de volta" do Finder.
+    use super::*;
+
+    fn items(dir: &Path) -> Result<Vec<PathBuf>, String> {
+        let rd = std::fs::read_dir(dir).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                "sem acesso à Lixeira: libere o Acesso Total ao Disco para o arbor em Ajustes do Sistema".to_string()
+            } else {
+                e.to_string()
+            }
+        })?;
+        Ok(rd.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n != ".DS_Store")).collect())
+    }
+
+    pub fn list(dir: &Path) -> Result<Vec<Entry>, String> {
+        Ok(items(dir)?
+            .into_iter()
+            .filter_map(|p| {
+                let meta = std::fs::symlink_metadata(&p).ok()?;
+                let deleted = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
+                let name = p.file_name()?.to_string_lossy().into_owned();
+                Some(entry(&name, p, meta.is_dir(), if meta.is_dir() { 0 } else { meta.len() }, i64::try_from(deleted).ok()?))
+            })
+            .collect())
+    }
+
+    /// Só apaga o que está dentro da Lixeira, nunca um caminho de fora.
+    pub fn purge(dir: &Path, paths: &[PathBuf]) -> Result<usize, String> {
+        for p in paths {
+            if p.parent() != Some(dir) {
+                return Err(format!("{}: fora da Lixeira", p.display()));
+            }
+            arbor_core::transfer::remove_tree(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+        Ok(paths.len())
+    }
+
+    pub fn empty(dir: &Path) -> Result<usize, String> {
+        purge(dir, &items(dir)?)
+    }
+}
+
 #[cfg(not(any(windows, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))))]
 mod sys {
     use super::*;
-    const NO: &str = "a Lixeira ainda não é listada no macOS; use o Finder";
+
+    fn dir() -> Result<PathBuf, String> {
+        dirs::home_dir().map(|h| h.join(".Trash")).ok_or_else(|| "pasta pessoal não encontrada".to_string())
+    }
     pub fn list() -> Result<Vec<Entry>, String> {
-        let _ = entry;
-        Err(NO.into())
+        folder::list(&dir()?)
     }
     pub fn restore(_: &[PathBuf]) -> Result<usize, String> {
-        Err(NO.into())
+        Err("restaurar só pelo Finder (Colocar de volta); aqui dá para excluir e esvaziar".into())
     }
-    pub fn purge(_: &[PathBuf]) -> Result<usize, String> {
-        Err(NO.into())
+    pub fn purge(paths: &[PathBuf]) -> Result<usize, String> {
+        folder::purge(&dir()?, paths)
     }
     pub fn empty() -> Result<usize, String> {
-        Err(NO.into())
+        folder::empty(&dir()?)
     }
 }
 
@@ -129,6 +176,24 @@ mod tests {
         assert_eq!(e.ext.as_str(), "png");
         assert_eq!(e.modified, Some(UNIX_EPOCH + Duration::from_secs(60)));
         assert_eq!(entry("x", PathBuf::new(), true, 0, -5).modified, None, "data negativa não vira data falsa");
+    }
+
+    #[test]
+    fn lixeira_em_pasta_lista_exclui_so_de_dentro_e_esvazia() {
+        let t = tempfile::tempdir().unwrap();
+        let dir = t.path().join(".Trash");
+        std::fs::create_dir_all(dir.join("pasta")).unwrap();
+        std::fs::write(dir.join("a.txt"), "xx").unwrap();
+        std::fs::write(dir.join(".DS_Store"), "x").unwrap();
+        let mut names: Vec<_> = folder::list(&dir).unwrap().into_iter().map(|e| e.name).collect();
+        names.sort();
+        assert_eq!(names, ["a.txt", "pasta"], ".DS_Store não aparece");
+        let fora = t.path().join("fora.txt");
+        std::fs::write(&fora, "x").unwrap();
+        assert!(folder::purge(&dir, std::slice::from_ref(&fora)).is_err() && fora.exists(), "caminho fora da Lixeira é recusado");
+        assert_eq!(folder::purge(&dir, &[dir.join("a.txt")]), Ok(1));
+        assert_eq!(folder::empty(&dir), Ok(1));
+        assert!(!dir.join("pasta").exists());
     }
 
     #[test]
