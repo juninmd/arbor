@@ -3005,7 +3005,10 @@ impl App {
                         self.load(pane, dir, false)
                     }
                     Ok(_) => Task::none(),
-                    Err(e) => self.notify(e, true),
+                    Err(e) => {
+                        fail_load(self.panes[pane].tab_mut(), &e);
+                        self.notify(e, true)
+                    }
                 }
             }
             Message::TreeLoaded { path, dirs } => {
@@ -3329,9 +3332,27 @@ fn scan_drives() -> Task<Message> {
     Task::perform(async { tokio::task::spawn_blocking(computer::drives).await.unwrap_or_default() }, Message::Places)
 }
 
+/// Uma leitura que falhou (ex.: montagem de compartilhamento): a aba deixa de "carregar" e mostra o erro.
+#[cfg(target_os = "linux")]
+fn fail_load(tab: &mut Tab, msg: &str) {
+    tab.loading = false;
+    tab.error = Some(msg.to_string());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn falha_ao_montar_destrava_a_aba() {
+        // Antes, a aba ficava em "lendo…" para sempre: o refresh pulava abas em carregamento.
+        let mut tab = Tab::new(0, PathBuf::from(r"\\srv\share"));
+        tab.loading = true;
+        fail_load(&mut tab, "credenciais recusadas");
+        assert!(!tab.loading);
+        assert_eq!(tab.error.as_deref(), Some("credenciais recusadas"));
+    }
 
     fn entry(name: &str) -> Entry {
         Entry::synthetic(name, false, 0)
