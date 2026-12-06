@@ -16,12 +16,12 @@
 
 <br/>
 
-<img src="docs/arbor.png" alt="arbor com painel duplo: uma pasta de 100 mil arquivos filtrada à esquerda e miniaturas de fotos à direita" width="920" />
+<img src="docs/arbor.png" alt="arbor com painel duplo: documentos à esquerda e fotos à direita, abas na barra de título" width="920" />
 
 </div>
 
 > **Abra uma pasta com 100 mil arquivos e ela já está na tela.** O primeiro quadro sai em menos de 1 ms, a pasta inteira
-> chega ordenada em ~90 ms e o filtro fuzzy responde em ~1 ms por tecla. O número fica na tela, em cada pasta.
+> chega ordenada em ~100 ms e o filtro fuzzy responde em ~1 ms por tecla. O número fica na tela, em cada pasta.
 
 ---
 
@@ -56,7 +56,9 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 * **Janela própria**, no jeito do Explorer do Windows 11: abas na barra de título, faixa com endereço e barra de
   comandos, minimizar/maximizar/fechar, arrastar e redimensionar pelas bordas (`ARBOR_NATIVE_FRAME=1` volta para
   a moldura do sistema). **Abas verticais** opcionais (menu do tema ou "Abas verticais" na paleta).
-* **Branch do git** da pasta aberta na barra de status (`⎇ main`), lida do `.git/HEAD` sem rodar o `git`.
+* **Git na pasta:** em pastas de um repositório, a barra mostra a branch (`main +1 −0`), quantos itens estão modificados ou ocultos, e cada arquivo ganha a marca do seu estado. O `git` roda em segundo plano, só dentro de repositórios, e no Windows sem abrir janela de terminal.
+
+  ![Pasta de um repositório git com branch, contagem de mudanças e marcas por arquivo](docs/git.png)
 * **Velocidade visível.** Cada pasta mostra quantos itens tem e quanto custou listar e ordenar; `F12` liga um medidor
   de fps com o pior quadro do último segundo.
 * **Abre em "Este Computador"**, como o Explorer: pastas do usuário e discos/volumes com barra de uso e espaço
@@ -142,38 +144,45 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 
 As metas do [plano](https://claude.ai/artifact/6pz11DwuP4WwtAohDcULDT) são testes: o workflow
 [`bench`](.github/workflows/bench.yml) roda o `arbor-bench suite --check` em Windows, Linux e macOS a cada PR e falha
-se uma meta for estourada. Os números abaixo são de um Linux de 4 núcleos com SSD, numa pasta com 100.064 itens
-gerada pelo próprio `arbor-bench gen` (nomes no estilo de uma pasta `target/` de Rust).
+se uma meta for estourada. Os números abaixo foram medidos em 6/12/2026 (v0.42.0), num Linux de 4 núcleos (Xeon 2,3 GHz,
+VM de nuvem, `/tmp`), numa pasta com 100.064 itens gerada pelo próprio `arbor-bench gen`. Faixa de 4 execuções do `suite`
+e mediana:
 
-| Medida | arbor | Meta |
+| Medida | arbor (mediana, faixa) | Meta |
 |---|---:|---:|
-| Primeiro quadro (256 itens ordenados) | **0,3 ms** | < 50 ms |
-| Pasta completa: listar, ler metadados e ordenar | **91 ms** | < 400 ms |
-| Reordenar 100 mil itens por tamanho | **15 ms** | < 50 ms |
-| Filtro fuzzy por tecla, 100 mil nomes | **1,1 ms** | < 8 ms (um quadro a 120 Hz) |
+| Primeiro quadro (256 itens ordenados) | **0,3 ms** (0,28–0,51) | < 50 ms |
+| Pasta completa: listar, ler metadados e ordenar | **102 ms** (91–118) | < 400 ms |
+| Reordenar 100 mil itens por tamanho | **14 ms** (13–16) | < 50 ms |
+| Filtro fuzzy por tecla, 100 mil nomes | **1,1 ms** (0,99–1,24) | < 8 ms (um quadro a 120 Hz) |
+| Memória da lista (100 mil itens) | **18,9 MB** | < 40 MB (app inteiro) |
+
+O próprio `suite` mede o "jeito comum" (listar com `std::fs` e ordenar por texto) em 331–357 ms: o arbor fica 3× a 3,7× mais rápido.
 
 ### Contra as ferramentas de sempre
 
 Mesma pasta, mesma máquina, [hyperfine](https://github.com/sharkdp/hyperfine) com aquecimento
-([`scripts/bench-compare.sh`](scripts/bench-compare.sh)). Explorers gráficos não têm modo de linha de comando, então a
-comparação justa é com quem faz o mesmo trabalho: listar, ler tamanho e data de cada arquivo e ordenar.
+([`scripts/bench-compare.sh`](scripts/bench-compare.sh)), média de duas execuções do script. Explorers gráficos não têm
+modo de linha de comando, então a comparação justa é com quem faz o mesmo trabalho: listar, ler tamanho e data de cada
+arquivo e ordenar.
 
-| Listar 100 mil arquivos | Tempo | |
+| Listar 100 mil arquivos | Tempo (média) | |
 |:---|---:|---:|
-| **arbor** (listar + stat + ordem natural) | **91 ms** | 1,0× |
-| `fd` (só nomes, sem ler metadados) | 85 ms | 0,9× |
-| `find -printf` tamanho e data (sem ordenar) | 185 ms | 2,0× |
-| `ls -l --sort=version` (GNU) | 467 ms | 5,1× |
-| `eza -l` | 780 ms | 8,6× |
+| **arbor** (listar + stat + ordem natural) | **113–140 ms** | 1,0× |
+| `fd` 9.0 (só nomes, sem ler metadados) | 103–116 ms | 0,7–1,0× |
+| `find -printf` tamanho e data (sem ordenar) | 227–232 ms | ~1,7–2,0× |
+| `ls -l --sort=version` (GNU) | 547–556 ms | ~4–4,8× |
+| `eza -l` 0.18 | 882–928 ms | ~6,6–7,8× |
 
-| Filtrar 100 mil nomes por "vislo" | Tempo | |
+| Filtrar 100 mil nomes por "vislo" (processo inteiro) | Tempo (média) | |
 |:---|---:|---:|
-| **arbor** (`nucleo` em paralelo) | **12 ms** | 1,0× |
-| `fzf --filter` | 24 ms | 2,1× |
+| **arbor** (`nucleo` em paralelo) | **12–16 ms** | 1,0× |
+| `fzf --filter` 0.44 | 29 ms | 1,9–2,5× |
 
-O arbor lê metadados e ordena e mesmo assim empata com o `fd`, que só lê nomes. No Windows o workflow compara também
-com `dir` e `Get-ChildItem`; os números de cada plataforma ficam no resumo do job
-[bench](https://github.com/juninmd/arbor/actions/workflows/bench.yml).
+O arbor lê metadados e ordena e mesmo assim fica na faixa do `fd`, que só lê nomes (numa das duas execuções o `fd`
+ganhou por ~40 ms; na outra empataram). A variação entre execuções numa VM de nuvem chega a 25%: use as razões, não os
+milissegundos. **Não medido aqui:** Windows e macOS (os números de cada plataforma ficam no resumo do job
+[bench](https://github.com/juninmd/arbor/actions/workflows/bench.yml), que compara também com `dir` e `Get-ChildItem`),
+fluidez de quadros em GPU real (a máquina de teste não tem GPU) e disco NVMe.
 
 ### Por que é rápido
 

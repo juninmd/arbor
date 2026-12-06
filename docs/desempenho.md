@@ -72,3 +72,20 @@ Cópias com 50 arquivos ou mais (ou um arquivo de 64 MiB ou mais) gravam antes d
 sincronizado no disco) com o plano e vão marcando os arquivos prontos. O diário é apagado quando a cópia acaba, com
 sucesso, erro ou cancelamento: só uma queda o deixa. Linha com soma errada, e tudo depois dela, é ignorada. Ao abrir, o
 arbor avisa que há uma cópia interrompida. Retomar mantém as decisões de conflito e só copia o que não tem o nome final.
+
+## Reexecução de 6/12/2026 (v0.42.0)
+
+Linux, 4 núcleos (Xeon 2,3 GHz, VM de nuvem), binários `--release`, `/tmp` em ext4, cache quente.
+Sem GPU: nada aqui mede quadros.
+
+| Comando | Resultado |
+|---|---|
+| `arbor-bench suite /tmp/bench-100k` (4 execuções) | 1º quadro 0,28–0,51 ms · pasta completa 91–118 ms · reordenar 13–16 ms · filtro 0,99–1,24 ms · lista 18,9 MB |
+| `arbor-bench dupes` | mediana 122 ms (mín. 111, máx. 131), antes 120 ms: sem mudança |
+| `arbor-bench churn /tmp/bench-100k 4` | 250 ms fixos: 11 leituras, 78 % de 1 núcleo · espera 4× a leitura: 8 leituras, 62 % |
+| `arbor-bench copy` (10 mil × 4 KB) | arbor 138 ms copiar / 39 ms apagar · `cp -r` 109 ms / `rm -rf` 72 ms |
+| `scripts/bench-compare.sh` (2 execuções) | arbor 113–140 ms · fd 103–116 ms · find 227–232 ms · `ls -l --sort=version` 547–556 ms · eza 882–928 ms; filtro: arbor 12–16 ms, fzf 29 ms |
+
+A cópia **não reproduziu** o ganho da tabela acima (668 ms contra 1866 ms do `cp -r`): nesta máquina o `cp -r` copiou mais
+rápido que o arbor, e só a exclusão ficou à frente. O resultado depende do sistema de arquivos, então o ganho de cópia
+paralela não deve ser citado sem medir no disco de destino. O workflow `bench` mede a árvore no CI.
