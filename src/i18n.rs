@@ -88,6 +88,13 @@ pub fn cycle() -> Result<Lang, String> {
     crate::session::set_setting(SETTING, next.code()).map(|()| next)
 }
 
+/// Aplica o idioma de um código (`pt`, `en`, `es`) sem gravar: a janela de Configurações grava por conta própria.
+pub fn apply(code: &str) {
+    if let Some(l) = Lang::from_code(code) {
+        set(l);
+    }
+}
+
 type Catalog = HashMap<&'static str, &'static str>;
 
 static EN: LazyLock<Catalog> = LazyLock::new(|| en::TABLE.iter().copied().collect());
@@ -101,6 +108,11 @@ pub fn tr(pt: &'static str) -> &'static str {
         Lang::Es => &*ES,
     };
     catalog.get(pt).copied().unwrap_or(pt)
+}
+
+#[cfg(test)]
+pub fn translated(pt: &str) -> bool {
+    EN.contains_key(pt) && ES.contains_key(pt)
 }
 
 #[cfg(test)]
