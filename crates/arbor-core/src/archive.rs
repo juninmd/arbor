@@ -534,7 +534,7 @@ mod tests {
         }
         fs::create_dir_all(src.join("vazia")).unwrap();
         let zip = d.path().join("m.zip");
-        compress_zip(&[src.clone()], &zip, |_, _| true).unwrap();
+        compress_zip(std::slice::from_ref(&src), &zip, |_, _| true).unwrap();
         let out = d.path().join("out");
         fs::create_dir(&out).unwrap();
         extract(&zip, &[], &out, |_, _| true).unwrap();
