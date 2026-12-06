@@ -2,7 +2,6 @@
 
 use iced::widget::image::Handle;
 use std::collections::{HashMap, HashSet};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 use tokio::sync::Semaphore;
@@ -10,7 +9,9 @@ use vislo_core::{decode, exif_info, formats, resize};
 
 pub const THUMB_SIZE: u32 = 256;
 const PREVIEW_MAX: u32 = 2048;
-const TEXT_LIMIT: usize = 64 * 1024;
+
+mod rich;
+mod textual;
 
 #[derive(Debug, Clone)]
 pub enum Preview {
@@ -105,7 +106,17 @@ pub fn load_preview(path: &Path) -> Preview {
             Err(e) => Preview::Error(e),
         };
     }
-    if let Some(p) = text(path) {
+    // Capa ou página renderizada, depois texto, depois o conteúdo de compactados, e por último os bytes crus.
+    if let Some(p) = rich::media(path, &meta) {
+        return p;
+    }
+    if let Some(p) = rich::listing(path) {
+        return p;
+    }
+    if let Some(p) = textual::load(path) {
+        return p;
+    }
+    if let Some(p) = rich::hex(path, meta.len()) {
         return p;
     }
     let mut info = vec![("Tamanho".into(), arbor_core::human_size(meta.len()))];
@@ -129,34 +140,6 @@ fn image(path: &Path) -> Result<Preview, String> {
     }
     info.extend(meta.rows.into_iter().take(14).map(|r| (r.key.to_string(), r.value)));
     Ok(Preview::Image { handle: Handle::from_rgba(width, height, rgba.into_raw()), width, height, info })
-}
-
-fn text(path: &Path) -> Option<Preview> {
-    let mut f = std::fs::File::open(path).ok()?;
-    let mut buf = vec![0u8; TEXT_LIMIT + 1];
-    let mut n = 0;
-    while n < buf.len() {
-        match f.read(&mut buf[n..]) {
-            Ok(0) => break,
-            Ok(k) => n += k,
-            Err(_) => return None,
-        }
-    }
-    let truncated = n > TEXT_LIMIT;
-    buf.truncate(n.min(TEXT_LIMIT));
-    if buf.iter().take(8192).any(|&b| b == 0) {
-        return None;
-    }
-    let content = match String::from_utf8(buf) {
-        Ok(s) => s,
-        // Corte no meio de um caractere: aceita perdendo a ponta.
-        Err(e) if truncated && e.utf8_error().error_len().is_none() => {
-            let valid = e.utf8_error().valid_up_to();
-            String::from_utf8_lossy(&e.into_bytes()[..valid]).into_owned()
-        }
-        Err(_) => return None,
-    };
-    Some(Preview::Text { content: content.replace('\t', "    "), truncated })
 }
 
 fn folder(path: &Path) -> Preview {
@@ -193,8 +176,11 @@ mod tests {
         assert!(matches!(load_preview(&t), Preview::Text { .. }));
         let b = d.path().join("b.bin");
         std::fs::write(&b, [0u8, 1, 2, 3]).unwrap();
-        assert!(matches!(load_preview(&b), Preview::Other { .. }));
-        assert!(matches!(load_preview(d.path()), Preview::Folder { files: 2, .. }));
+        assert!(matches!(load_preview(&b), Preview::Text { content, .. } if content.contains("00 01 02 03")), "binário vira hexadecimal");
+        let vazio = d.path().join("vazio.bin");
+        std::fs::write(&vazio, []).unwrap();
+        assert!(matches!(load_preview(&vazio), Preview::Other { .. }), "vazio só tem as informações");
+        assert!(matches!(load_preview(d.path()), Preview::Folder { files: 3, .. }));
     }
 
     #[test]

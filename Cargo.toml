@@ -51,6 +51,8 @@ window-vibrancy = "0.8"
 
 [dev-dependencies]
 tempfile = "3"
+# monta ZIPs de teste (capas de docx, epub, cbz)
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 [target.'cfg(windows)'.build-dependencies]

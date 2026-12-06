@@ -199,6 +199,7 @@ dependencies = [
  "window-vibrancy",
  "windows-sys 0.61.2",
  "winresource",
+ "zip",
 ]
 
 [[package]]
