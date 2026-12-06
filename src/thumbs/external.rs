@@ -67,12 +67,6 @@ fn quicklook(path: &Path) -> Result<Vec<u8>, String> {
 /// Saída padrão do programa, ou erro se ele faltar, falhar, não escrever nada ou estourar o prazo.
 fn run(mut cmd: Command, timeout: Duration) -> Result<Vec<u8>, String> {
     let name = cmd.get_program().to_string_lossy().into_owned();
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
     let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("{name}: {e}"))?;
     let stdout = child.stdout.take().ok_or_else(|| format!("{name}: sem saída"))?;
     // Lido em paralelo: um pipe cheio travaria o processo antes de ele terminar.
