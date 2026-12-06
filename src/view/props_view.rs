@@ -2,6 +2,7 @@
 
 use super::{entry_chip, kbd, kind_for, separator, sheet as card};
 use crate::app::Message;
+use crate::i18n::tr;
 use crate::media::Preview;
 use crate::theme;
 use arbor_core::human_size;
@@ -50,7 +51,7 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
     .align_y(Alignment::Center);
 
     let table: Element<_> = match props {
-        None => center(text("Lendo…").size(theme::TEXT_BODY).style(theme::ink3)).height(120).into(),
+        None => center(text(tr("Lendo…")).size(theme::TEXT_BODY).style(theme::ink3)).height(120).into(),
         Some(list) => {
             let mut rows = Column::new().spacing(9);
             // Pasta: o conteúdo vem da contagem do preview (com teto; "+" quando passou dele).
@@ -69,9 +70,9 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
     };
     let footer = row![
         kbd("Esc".into()),
-        text("fecha").size(theme::TEXT_SM).style(theme::ink3),
+        text(tr("fecha")).size(theme::TEXT_SM).style(theme::ink3),
         space().width(Fill),
-        button(text("Fechar").size(theme::TEXT_BODY)).padding([7, 16]).on_press(Message::CloseOverlay).style(theme::primary),
+        button(text(tr("Fechar")).size(theme::TEXT_BODY)).padding([7, 16]).on_press(Message::CloseOverlay).style(theme::primary),
     ]
     .spacing(6)
     .align_y(Alignment::Center);

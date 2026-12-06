@@ -181,7 +181,7 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     ]
     .spacing(2);
     let id = tab.id;
-    let filter = text_input("Filtrar", &tab.filter)
+    let filter = text_input(tr("Filtrar"), &tab.filter)
         .id(tab.filter_id())
         .on_input(move |value| Message::FilterChanged { tab: id, value })
         .on_submit(Message::FilterSubmit)
@@ -205,7 +205,7 @@ fn latency_badge(tab: &Tab) -> Option<Element<'_, Message>> {
     let badge =
         container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 7]).style(move |t: &Theme| theme::latency(t, slow));
     Some(
-        tooltip(badge, text("Tempo para listar e ordenar esta pasta").size(theme::TEXT_SM), tooltip::Position::Bottom)
+        tooltip(badge, text(tr("Tempo para listar e ordenar esta pasta")).size(theme::TEXT_SM), tooltip::Position::Bottom)
             .padding(8)
             .style(theme::tooltip)
             .into(),
@@ -302,7 +302,7 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
     if let Some(err) = tab.error.as_ref().filter(|e| e.as_str() != "Nenhum arquivo duplicado") {
         return center(
             column![
-                text("Não foi possível abrir a pasta").font(theme::DISPLAY).size(theme::TEXT_TITLE),
+                text(tr("Não foi possível abrir a pasta")).font(theme::DISPLAY).size(theme::TEXT_TITLE),
                 text(err.as_str()).size(theme::TEXT_SM).style(theme::danger)
             ]
             .spacing(6)
@@ -328,8 +328,8 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
         };
         let empty = center(
             column![
-                text(title).font(theme::DISPLAY).size(theme::TEXT_BODY).style(theme::ink2),
-                text(hint).size(theme::TEXT_SM).style(theme::ink3)
+                text(tr(title)).font(theme::DISPLAY).size(theme::TEXT_BODY).style(theme::ink2),
+                text(tr(hint)).size(theme::TEXT_SM).style(theme::ink3)
             ]
             .spacing(6)
             .align_x(Alignment::Center),
@@ -695,24 +695,24 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
 /// Resumo à direita da barra de comandos: itens, seleção e o tempo de listagem (a barra de status de baixo saiu).
 fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     let show_hidden = app.show_hidden;
-    let mut parts = vec![format!("{} itens", human_count(tab.view.len()))];
+    let mut parts = vec![tr("{} itens").replace("{}", &human_count(tab.view.len()))];
     if !tab.filter.is_empty() {
         let total = tab.entries.iter().filter(|e| show_hidden || !e.hidden).count();
-        parts[0] = format!("{} de {} itens", human_count(tab.view.len()), human_count(total));
+        parts[0] = tr("{} de {} itens").replacen("{}", &human_count(tab.view.len()), 1).replacen("{}", &human_count(total), 1);
     }
     if !tab.selected.is_empty() {
         let bytes: u64 = tab.entries.iter().filter(|e| tab.selected.contains(&e.path)).map(|e| e.size).sum();
-        parts.push(format!("{}, {}", arbor_core::count_of(tab.selected.len(), "selecionado", "selecionados"), human_size(bytes)));
+        parts.push(format!("{}, {}", arbor_core::count_of(tab.selected.len(), tr("selecionado"), tr("selecionados")), human_size(bytes)));
     }
     if tab.loading {
-        parts.push(format!("lendo… {}", human_count(tab.entries.len())));
+        parts.push(tr("lendo… {}").replace("{}", &human_count(tab.entries.len())));
     }
     // sem o `git` instalado a pílula não aparece; a branch lida do .git/HEAD fica como reserva
     if let (None, Some(b)) = (&tab.git, &tab.branch) {
         parts.push(format!("⎇ {b}"));
     }
     if app.sync_nav && app.dual {
-        parts.push("⇄ sincronizado".into());
+        parts.push(tr("⇄ sincronizado").into());
     }
     // O modo aparece ao trocar com Ctrl+roda, como o Explorer mostra o botão de visualização ativo.
     if tab.grid {
@@ -874,11 +874,11 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
             icon(Icon::Bolt, 15.0, theme::now().hues.ice),
             text(format!("arbor {} disponível", u.version)).font(theme::UI_BOLD).size(theme::TEXT_BODY),
             text(format!("você usa a {}", update::CURRENT)).size(theme::TEXT_SM).style(theme::ink3).width(Fill),
-            button(text("Atualizar e reiniciar").font(theme::UI_BOLD).size(theme::TEXT_SM))
+            button(text(tr("Atualizar e reiniciar")).font(theme::UI_BOLD).size(theme::TEXT_SM))
                 .padding([5, 12])
                 .on_press(Message::UpdateInstall)
                 .style(theme::primary),
-            button(text("Depois").size(theme::TEXT_SM)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost),
+            button(text(tr("Depois")).size(theme::TEXT_SM)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost),
         ]
         .spacing(10)
         .align_y(Alignment::Center)
@@ -895,12 +895,12 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
             };
             let ready = matches!(p, Progress::Ready);
             let action = if ready {
-                button(text("Reiniciar agora").font(theme::UI_BOLD).size(theme::TEXT_SM))
+                button(text(tr("Reiniciar agora")).font(theme::UI_BOLD).size(theme::TEXT_SM))
                     .padding([5, 12])
                     .on_press(Message::UpdateRestart)
                     .style(theme::primary)
             } else {
-                button(text("Cancelar").size(theme::TEXT_SM)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost)
+                button(text(tr("Cancelar")).size(theme::TEXT_SM)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost)
             };
             row![
                 icon(Icon::Download, 15.0, theme::now().hues.ice),
@@ -962,17 +962,17 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
             };
             sheet(
                 column![
-                    text(kind.title()).font(theme::DISPLAY).size(theme::TEXT_TITLE),
+                    text(tr(kind.title())).font(theme::DISPLAY).size(theme::TEXT_TITLE),
                     input,
                     suggestions,
                     hint,
                     row![
                         kbd("Enter".into()),
-                        text("confirma").size(theme::TEXT_SM).style(theme::ink3),
+                        text(tr("confirma")).size(theme::TEXT_SM).style(theme::ink3),
                         kbd("Tab".into()),
-                        text("completa").size(theme::TEXT_SM).style(theme::ink3),
+                        text(tr("completa")).size(theme::TEXT_SM).style(theme::ink3),
                         kbd("Esc".into()),
-                        text("cancela").size(theme::TEXT_SM).style(theme::ink3)
+                        text(tr("cancela")).size(theme::TEXT_SM).style(theme::ink3)
                     ]
                     .spacing(6)
                     .align_y(Alignment::Center)
@@ -987,11 +987,14 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         Overlay::Jump(j) => return Some(commands_view::jump(app, j)),
         Overlay::Confirm { text: question, action } => sheet(
             column![
-                text("Confirmar").font(theme::DISPLAY).size(theme::TEXT_TITLE),
+                text(tr("Confirmar")).font(theme::DISPLAY).size(theme::TEXT_TITLE),
                 text(question.as_str()).size(theme::TEXT_BODY),
                 row![
                     space().width(Fill),
-                    button(text("Cancelar").size(theme::TEXT_BODY)).padding([7, 14]).on_press(Message::CloseOverlay).style(theme::ghost),
+                    button(text(tr("Cancelar")).size(theme::TEXT_BODY))
+                        .padding([7, 14])
+                        .on_press(Message::CloseOverlay)
+                        .style(theme::ghost),
                     button(text(action.verb()).size(theme::TEXT_BODY)).padding([7, 14]).on_press(Message::Confirmed).style(theme::primary),
                 ]
                 .spacing(8)
@@ -1023,7 +1026,7 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
         .map(|c| {
             let newer = c.source_newer();
             let older = !newer && !c.same() && c.source.modified.is_some() && c.dest.modified.is_some();
-            let same = c.same().then(|| text("mesmo tamanho e data").size(theme::TEXT_XS).style(theme::ink3));
+            let same = c.same().then(|| text(tr("mesmo tamanho e data")).size(theme::TEXT_XS).style(theme::ink3));
             column![
                 row![text(shorten(&c.name, 52)).size(theme::TEXT_BODY), same].spacing(8).align_y(Alignment::Center),
                 side("Origem", crate::clash::describe(&c.source, newer)),
@@ -1046,7 +1049,7 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
             text(title).font(theme::DISPLAY).size(theme::TEXT_TITLE),
             column(shown).spacing(8),
             more,
-            text("Substituir manda o que já existe para a lixeira. Manter os dois cria \"nome (2)\". Só os mais novos substitui onde a origem é mais recente e pula o resto.")
+            text(tr("Substituir manda o que já existe para a lixeira. Manter os dois cria \"nome (2)\". Só os mais novos substitui onde a origem é mais recente e pula o resto."))
                 .size(theme::TEXT_SM)
                 .style(theme::ink3),
             row![
@@ -1068,7 +1071,7 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
 /// Abaixo do "Ir para": o que o Enter fará se o texto começa com um prefixo, ou a lista de prefixos se ainda é um caminho.
 fn verb_hint(value: &str) -> Element<'_, Message> {
     let best = value.trim().strip_prefix('>').and_then(|q| App::palette_items(q.trim()).first().map(|c| c.label()));
-    let line = crate::address_verbs::hint(value, best).unwrap_or_else(|| crate::address_verbs::HELP.to_string());
+    let line = crate::address_verbs::hint(value, best).unwrap_or_else(|| tr(crate::address_verbs::HELP).to_string());
     text(line).size(theme::TEXT_SM).style(theme::ink3).into()
 }
 
@@ -1166,7 +1169,7 @@ fn details_split<'a>() -> Element<'a, Message> {
 
 /// Ctrl+K: pastas frequentes, filtradas pelo que se digita.
 fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Message> {
-    let input = text_input("Parte do nome de uma pasta que você já visitou…", query)
+    let input = text_input(tr("Parte do nome de uma pasta que você já visitou…"), query)
         .id(JUMP_INPUT)
         .on_input(Message::JumpQuery)
         .on_submit(Message::JumpRun(usize::MAX))
@@ -1182,8 +1185,8 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
     let items = app.jump_view();
     let mut list = Column::new().spacing(2);
     if items.is_empty() {
-        list =
-            list.push(container(text("Nenhuma pasta visitada combina ainda").size(theme::TEXT_BODY).style(theme::ink3)).padding([8, 12]));
+        list = list
+            .push(container(text(tr("Nenhuma pasta visitada combina ainda")).size(theme::TEXT_BODY).style(theme::ink3)).padding([8, 12]));
     }
     for (i, dir) in items.into_iter().enumerate() {
         let active = i == selected;
@@ -1202,11 +1205,11 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
     let foot = row![
         kbd("↑".into()),
         kbd("↓".into()),
-        text("navegar").size(theme::TEXT_XS).style(theme::ink3),
+        text(tr("navegar")).size(theme::TEXT_XS).style(theme::ink3),
         kbd("Enter".into()),
-        text("abrir").size(theme::TEXT_XS).style(theme::ink3),
+        text(tr("abrir")).size(theme::TEXT_XS).style(theme::ink3),
         kbd("Esc".into()),
-        text("fechar").size(theme::TEXT_XS).style(theme::ink3)
+        text(tr("fechar")).size(theme::TEXT_XS).style(theme::ink3)
     ]
     .spacing(6)
     .align_y(Alignment::Center);
@@ -1214,7 +1217,7 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
 }
 
 fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Message> {
-    let input = text_input("Comando, ação ou atalho…", query)
+    let input = text_input(tr("Comando, ação ou atalho…"), query)
         .id(PALETTE_INPUT)
         .on_input(Message::PaletteQuery)
         .on_submit(Message::PaletteRun(usize::MAX))
@@ -1246,11 +1249,11 @@ fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Mes
     let foot = row![
         kbd("↑".into()),
         kbd("↓".into()),
-        text("navegar").size(theme::TEXT_XS).style(theme::ink3),
+        text(tr("navegar")).size(theme::TEXT_XS).style(theme::ink3),
         kbd("Enter".into()),
-        text("executar").size(theme::TEXT_XS).style(theme::ink3),
+        text(tr("executar")).size(theme::TEXT_XS).style(theme::ink3),
         kbd("Esc".into()),
-        text("fechar").size(theme::TEXT_XS).style(theme::ink3)
+        text(tr("fechar")).size(theme::TEXT_XS).style(theme::ink3)
     ]
     .spacing(6)
     .align_y(Alignment::Center);
@@ -1266,7 +1269,7 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
         for (k, v) in info {
             c = c.push(
                 row![
-                    text(k.as_str()).size(theme::TEXT_SM).style(theme::ink3).width(Fill),
+                    text(tr(k.as_str())).size(theme::TEXT_SM).style(theme::ink3).width(Fill),
                     text(v.as_str()).font(theme::MONO).size(theme::TEXT_SM)
                 ]
                 .spacing(10),
@@ -1275,7 +1278,7 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
         scrollable(c).width(270).style(theme::scrollbar).into()
     };
     let inner: Element<_> = match content {
-        None => center(text("Carregando…").style(theme::ink3)).height(240).into(),
+        None => center(text(tr("Carregando…")).style(theme::ink3)).height(240).into(),
         Some(Preview::Image { handle, info, .. }) => row![
             image(handle.clone()).content_fit(ContentFit::ScaleDown).width(Fill).height(Length::Fixed(max_h - 70.0)).border_radius(12),
             info_table(info)
@@ -1285,7 +1288,7 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
         Some(Preview::Text { content, truncated }) => {
             let mut c = column![text(content.as_str()).font(theme::MONO).size(theme::TEXT_BODY)];
             if *truncated {
-                c = c.push(text("… (mostrando os primeiros 64 KB)").size(theme::TEXT_XS).style(theme::ink3));
+                c = c.push(text(tr("… (mostrando os primeiros 64 KB)")).size(theme::TEXT_XS).style(theme::ink3));
             }
             container(scrollable(c.padding(14)).height(Length::Fixed(max_h - 70.0)).width(Fill).style(theme::scrollbar))
                 .style(|t: &Theme| iced::widget::container::Style {
@@ -1311,18 +1314,20 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
             .into()
         }
         Some(Preview::Other { info }) => {
-            column![center(text("Sem imagem para este tipo").style(theme::ink3)).height(120), info_table(info)].into()
+            column![center(text(tr("Sem imagem para este tipo")).style(theme::ink3)).height(120), info_table(info)].into()
         }
-        Some(Preview::Error(e)) => center(text(format!("Não foi possível mostrar: {e}")).style(theme::danger)).height(160).into(),
+        Some(Preview::Error(e)) => {
+            center(text(tr("Não foi possível mostrar: {}").replace("{}", tr(e))).style(theme::danger)).height(160).into()
+        }
     };
     let title = row![
         text(name).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill).wrapping(Wrapping::None),
         kbd("↑↓".into()),
-        text("navega").size(theme::TEXT_XS).style(theme::ink3),
+        text(tr("navega")).size(theme::TEXT_XS).style(theme::ink3),
         kbd("Enter".into()),
-        text("abre").size(theme::TEXT_XS).style(theme::ink3),
+        text(tr("abre")).size(theme::TEXT_XS).style(theme::ink3),
         kbd("Espaço".into()),
-        text("fecha").size(theme::TEXT_XS).style(theme::ink3)
+        text(tr("fecha")).size(theme::TEXT_XS).style(theme::ink3)
     ]
     .spacing(6)
     .align_y(Alignment::Center);

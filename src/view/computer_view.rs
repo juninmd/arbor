@@ -3,6 +3,7 @@
 use super::{chip, drive_of, entry_kind, heading, thin_vertical};
 use crate::app::{App, Message, Tab};
 use crate::computer::Drive;
+use crate::i18n::tr;
 use crate::theme;
 use arbor_core::{human_size, Entry};
 use iced::widget::text::Wrapping;
@@ -30,10 +31,10 @@ pub fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Me
     }
     let mut col = Column::new().spacing(6);
     if has_folders {
-        col = col.push(heading("Pastas")).push(folders.wrap().vertical_spacing(6)).push(space().height(10));
+        col = col.push(heading(tr("Pastas"))).push(folders.wrap().vertical_spacing(6)).push(space().height(10));
     }
     if has_drives {
-        col = col.push(heading("Dispositivos e unidades")).push(drives.wrap().vertical_spacing(6));
+        col = col.push(heading(tr("Dispositivos e unidades"))).push(drives.wrap().vertical_spacing(6));
     }
     let id = tab.id;
     scrollable(container(col).padding([8, 18]))

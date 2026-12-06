@@ -148,7 +148,11 @@ pub fn hex(path: &Path, len: u64) -> Option<Preview> {
     if buf.is_empty() {
         return None;
     }
-    let mut out = format!("Hexadecimal · primeiros {} de {}\n\n", human_size(buf.len() as u64), human_size(len));
+    let mut out = crate::i18n::tr("Hexadecimal · primeiros {} de {}\n\n").replacen("{}", &human_size(buf.len() as u64), 1).replacen(
+        "{}",
+        &human_size(len),
+        1,
+    );
     for (i, row) in buf.chunks(16).enumerate() {
         let bytes: String = (0..16).map(|j| row.get(j).map_or("   ".to_string(), |b| format!("{b:02x} "))).collect();
         let ascii: String = row.iter().map(|&b| if (0x20..0x7f).contains(&b) { b as char } else { '.' }).collect();

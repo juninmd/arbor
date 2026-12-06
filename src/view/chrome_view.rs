@@ -4,6 +4,7 @@
 use super::{kbd, shorten};
 use crate::app::{App, MenuKind, Message, Pane, WindowAction};
 use crate::commands::Cmd;
+use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
 use iced::mouse::Interaction;
 use iced::widget::text::Wrapping;
@@ -147,7 +148,7 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
             .padding(0)
             .on_press(Message::OpenMenu(MenuKind::Themes))
             .style(theme::ghost),
-        text("Tema e abas").size(theme::TEXT_SM),
+        text(tr("Tema e abas")).size(theme::TEXT_SM),
         tooltip::Position::Bottom,
     )
     .padding(8)
@@ -173,7 +174,7 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
         .push(container(tabs).width(tabs_w).max_width(app.window.width - 330.0))
         .push(grip)
         .align_y(Alignment::Center)
-        .push(chrome_button(Icon::Search, Message::Run(Cmd::Palette), "Comandos  Ctrl+Shift+P"))
+        .push(chrome_button(Icon::Search, Message::Run(Cmd::Palette), tr("Comandos  Ctrl+Shift+P")))
         .push(space().width(6));
     if !mac && crate::window_chrome::custom() {
         bar = bar
@@ -230,12 +231,12 @@ pub fn new_tab_button(app: &App, full: bool) -> Element<'_, Message> {
             .padding([7, 0])
             .on_press(Message::NewTabIn(pane))
             .style(theme::ghost);
-        return tooltip(b, text("Nova aba").size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into();
+        return tooltip(b, text(tr("Nova aba")).size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into();
     }
     button(
         row![
             icon(Icon::Plus, 14.0, theme::now().ink2),
-            text("Nova aba").size(theme::TEXT_BODY),
+            text(tr("Nova aba")).size(theme::TEXT_BODY),
             space().width(Fill),
             kbd(Cmd::NewTab.shortcut())
         ]

@@ -2311,7 +2311,9 @@ impl App {
         self.suggest.items.clear();
         self.suggest.selected = None;
         self.overlay = Overlay::Prompt { kind, value };
-        Task::batch([op::focus(PROMPT_INPUT), op::move_cursor_to_end(PROMPT_INPUT)])
+        // No "Ir para" o texto inicial é só o caminho atual: selecionado, o que se digita (ou um prefixo >, ?, @, +) o substitui.
+        let select = if kind == PromptKind::GoTo { op::select_all(PROMPT_INPUT) } else { op::move_cursor_to_end(PROMPT_INPUT) };
+        Task::batch([op::focus(PROMPT_INPUT), select])
     }
 
     fn new_tab(&mut self, pane: usize) -> Task<Message> {

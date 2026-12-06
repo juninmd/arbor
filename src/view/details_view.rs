@@ -2,6 +2,7 @@
 
 use super::{drive_of, entry_chip, entry_kind};
 use crate::app::{App, Message};
+use crate::i18n::tr;
 use crate::media::Preview;
 use crate::theme;
 use arbor_core::{human_count, human_size};
@@ -84,7 +85,7 @@ pub fn panel(app: &App) -> Element<'_, Message> {
                     .spacing(2)
                     .into(),
                     None => Element::from(
-                        button(text("Calcular SHA-256").size(theme::TEXT_SM))
+                        button(text(tr("Calcular SHA-256")).size(theme::TEXT_SM))
                             .on_press(Message::HashFile(d.path.clone()))
                             .padding([6, 0])
                             .style(theme::ghost),
@@ -93,12 +94,12 @@ pub fn panel(app: &App) -> Element<'_, Message> {
             }
             col = col.push(table);
         }
-        (Some(_), _) => col = col.push(center(text("Carregando…").style(theme::ink3)).height(120)),
+        (Some(_), _) => col = col.push(center(text(tr("Carregando…")).style(theme::ink3)).height(120)),
         (None, _) => {
             col = col
                 .push(text(format!("{} ({} itens)", tab.title(), human_count(tab.view.len()))).font(theme::DISPLAY).size(theme::TEXT_TITLE))
                 .push(
-                    row![text("Selecione um item para ver o preview e as propriedades.").size(theme::TEXT_BODY).style(theme::ink2)]
+                    row![text(tr("Selecione um item para ver o preview e as propriedades.")).size(theme::TEXT_BODY).style(theme::ink2)]
                         .align_y(Alignment::Center),
                 );
         }

@@ -5,6 +5,7 @@ use super::{chrome_view, place_icon, sidebar_view};
 use crate::app::{App, Message, RAIL_W, SIDEBAR_W};
 use crate::commands::Cmd;
 use crate::computer;
+use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
 use iced::widget::{button, column, container, mouse_area, row, scrollable, space, text, tooltip, Column};
 use iced::{Alignment, Color, Element, Fill, Length, Padding, Shadow, Theme, Vector};
@@ -52,13 +53,13 @@ fn heading<'a>(label: &'a str) -> Element<'a, Message> {
 
 /// Coluna completa: cabeçalho com o botão de ocultar, abas, "Nova aba" e a árvore de locais.
 fn full(app: &App) -> Element<'_, Message> {
-    let head = row![heading("Abas"), space().width(Fill), toggle(app, true)].align_y(Alignment::Center);
+    let head = row![heading(tr("Abas")), space().width(Fill), toggle(app, true)].align_y(Alignment::Center);
     let content = column![
         head,
         chrome_view::tab_rows(app, true),
         chrome_view::new_tab_button(app, true),
         container(super::separator()).padding([6, 10]),
-        heading("Locais"),
+        heading(tr("Locais")),
         sidebar_view::tree(app),
     ]
     .spacing(4);

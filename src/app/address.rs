@@ -22,7 +22,7 @@ impl App {
         match verb {
             Verb::Command(q) => match Self::palette_items(&q).first().copied() {
                 Some(cmd) => self.run(cmd),
-                None => self.notify(format!("Nenhum comando com \"{q}\""), true),
+                None => self.notify(crate::i18n::tr("Nenhum comando com \"{}\"").replace("{}", &q), true),
             },
             Verb::Search(q) => self.start_search(q),
             Verb::Everywhere(q) => self.start_search(format!("{}{q}", crate::global_search::PREFIX)),

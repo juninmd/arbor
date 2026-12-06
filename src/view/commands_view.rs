@@ -4,6 +4,7 @@
 use super::{separator, separator_v};
 use crate::app::{App, Jump, Menu, MenuKind, Message};
 use crate::commands::Cmd;
+use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
 use iced::widget::text::Wrapping;
 use iced::widget::{button, container, mouse_area, opaque, row, scrollable, space, stack, text, tooltip, Column};
@@ -62,7 +63,7 @@ pub fn bar(app: &App) -> Element<'_, Message> {
         let content = row![icon(ic, 14.0, theme::now().ink2), text(label).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
         button(content).padding([5, 9]).on_press_maybe(msg).style(theme::ghost).into()
     };
-    let new = labeled(Icon::Plus, "Novo", app.enabled(Cmd::NewFolder).then_some(Message::OpenMenu(MenuKind::New)));
+    let new = labeled(Icon::Plus, tr("Novo"), app.enabled(Cmd::NewFolder).then_some(Message::OpenMenu(MenuKind::New)));
     row![
         new,
         separator_v(),
@@ -72,8 +73,8 @@ pub fn bar(app: &App) -> Element<'_, Message> {
         action(Cmd::Rename),
         action(Cmd::Trash),
         separator_v(),
-        labeled(Icon::Sort, "Classificar", Some(Message::OpenMenu(MenuKind::Sort))),
-        labeled(Icon::Eye, "Visualizar", Some(Message::OpenMenu(MenuKind::View))),
+        labeled(Icon::Sort, tr("Classificar"), Some(Message::OpenMenu(MenuKind::Sort))),
+        labeled(Icon::Eye, tr("Visualizar"), Some(Message::OpenMenu(MenuKind::View))),
         separator_v(),
         button(icon(Icon::More, 15.0, theme::now().ink2))
             .padding([5, 8])
@@ -81,7 +82,7 @@ pub fn bar(app: &App) -> Element<'_, Message> {
             .style(theme::ghost),
         space().width(Fill),
         super::status(app, app.tab()),
-        labeled(Icon::Doc, "Detalhes", Some(Message::Run(Cmd::Details))),
+        labeled(Icon::Doc, tr("Detalhes"), Some(Message::Run(Cmd::Details))),
     ]
     .spacing(2)
     .align_y(Alignment::Center)
@@ -162,7 +163,7 @@ pub fn jump<'a>(app: &'a App, j: &'a Jump) -> Element<'a, Message> {
     let Some(items) = &j.items else {
         return floating(
             app,
-            container(text("Lendo…").size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(),
+            container(text(tr("Lendo…")).size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(),
             j.at,
             ITEM_H + 12.0,
         );
@@ -170,7 +171,7 @@ pub fn jump<'a>(app: &'a App, j: &'a Jump) -> Element<'a, Message> {
     if items.is_empty() {
         return floating(
             app,
-            container(text("Sem subpastas").size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(),
+            container(text(tr("Sem subpastas")).size(theme::TEXT_BODY).style(theme::ink3)).padding([6, 10]).into(),
             j.at,
             ITEM_H + 12.0,
         );
