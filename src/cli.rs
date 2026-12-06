@@ -3,22 +3,48 @@
 
 use arbor_core::entry::{Entry, Sort};
 use arbor_core::scan::scan_all;
+use std::ffi::OsString;
 use std::io::Write;
-use std::path::Path;
+use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 
-/// `Some(código de saída)` quando os argumentos eram de CLI (o app não abre janela); `None` segue para a interface.
-pub fn run(args: &[String]) -> Option<i32> {
-    if args.first().map(String::as_str) != Some("--json") {
+/// Argumentos já validados de `--json ls`.
+#[derive(Debug, PartialEq)]
+struct Ls {
+    dir: PathBuf,
+    all: bool,
+}
+
+/// `None` se os argumentos não são de CLI (a interface abre); `Some(Err)` se são mas estão errados.
+fn parse(args: &[OsString]) -> Option<Result<Ls, ()>> {
+    if args.first().and_then(|a| a.to_str()) != Some("--json") {
         return None;
     }
-    if args.get(1).map(String::as_str) != Some("ls") {
-        eprintln!("uso: arbor --json ls [pasta] [--all]");
-        return Some(2);
+    if args.get(1).and_then(|a| a.to_str()) != Some("ls") {
+        return Some(Err(()));
     }
-    let all = args.iter().any(|a| a == "--all");
-    let dir = args[2..].iter().find(|a| !a.starts_with("--")).map_or(".", String::as_str);
-    let snap = scan_all(Path::new(dir), Sort::default());
+    let (mut dir, mut all) = (None, false);
+    for a in &args[2..] {
+        match a.to_str() {
+            Some("--all") => all = true,
+            Some(f) if f.starts_with("--") => return Some(Err(())),
+            _ if dir.is_none() => dir = Some(PathBuf::from(a)),
+            _ => return Some(Err(())),
+        }
+    }
+    Some(Ok(Ls { dir: dir.unwrap_or_else(|| PathBuf::from(".")), all }))
+}
+
+/// `Some(código de saída)` quando os argumentos eram de CLI (o app não abre janela); `None` segue para a interface.
+pub fn run(args: &[OsString]) -> Option<i32> {
+    let Ls { dir, all } = match parse(args)? {
+        Ok(ls) => ls,
+        Err(()) => {
+            eprintln!("uso: arbor --json ls [pasta] [--all]");
+            return Some(2);
+        }
+    };
+    let snap = scan_all(&dir, Sort::default());
     if let Some(e) = snap.error {
         eprintln!("{e}");
         return Some(1);
@@ -57,14 +83,37 @@ fn entry_json(e: &Entry) -> serde_json::Value {
 mod tests {
     use super::*;
 
-    fn s(v: &[&str]) -> Vec<String> {
-        v.iter().map(|x| x.to_string()).collect()
+    fn s(v: &[&str]) -> Vec<OsString> {
+        v.iter().map(OsString::from).collect()
     }
 
     #[test]
     fn so_assume_argumentos_de_cli() {
-        assert!(run(&s(&[])).is_none());
-        assert!(run(&s(&["/tmp"])).is_none(), "um caminho abre a janela");
+        assert!(parse(&s(&[])).is_none());
+        assert!(parse(&s(&["/tmp"])).is_none(), "um caminho abre a janela");
+    }
+
+    #[test]
+    fn parser_e_estrito() {
+        assert_eq!(parse(&s(&["--json", "ls"])), Some(Ok(Ls { dir: ".".into(), all: false })));
+        assert_eq!(parse(&s(&["--json", "ls", "/x", "--all"])), Some(Ok(Ls { dir: "/x".into(), all: true })));
+        for bad in [
+            &["--json"][..],
+            &["--json", "foo"],
+            &["--json", "ls", ".", "--bogus"],
+            &["--json", "ls", ".", "extra"],
+            &["--json", "ls", "--al"],
+        ] {
+            assert_eq!(parse(&s(bad)), Some(Err(())), "{bad:?}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn caminho_nao_utf8_nao_vira_erro_de_uso() {
+        use std::os::unix::ffi::OsStringExt;
+        let args = vec![OsString::from("--json"), OsString::from("ls"), OsString::from_vec(vec![b'/', 0xff])];
+        assert_eq!(parse(&args), Some(Ok(Ls { dir: PathBuf::from(OsString::from_vec(vec![b'/', 0xff])), all: false })));
     }
 
     #[test]
