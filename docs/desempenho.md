@@ -42,6 +42,8 @@ Testado e descartado: paralelizar entre grupos de tamanho (125 → 120 ms, dentr
 
 ## Cópia e exclusão paralelas (`arbor-bench copy`)
 
+> **Não reproduzido em 6/12/2026:** em ext4 o `cp -r` copiou mais rápido que o arbor (109 ms contra 138 ms); ver a reexecução no fim deste arquivo. A tabela abaixo vale só para o ambiente em que foi medida.
+
 10 mil arquivos de 4 KB em 100 pastas, 4 núcleos, Linux (overlayfs), mediana de 5. A árvore é planejada uma vez e os
 arquivos são copiados em paralelo, alternando entre pastas; arquivos até 8 MiB vão numa chamada só ao kernel (sem `fsync`).
 

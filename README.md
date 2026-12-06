@@ -165,7 +165,7 @@ Mesma pasta, mesma máquina, [hyperfine](https://github.com/sharkdp/hyperfine) c
 modo de linha de comando, então a comparação justa é com quem faz o mesmo trabalho: listar, ler tamanho e data de cada
 arquivo e ordenar.
 
-| Listar 100 mil arquivos | Tempo (média) | |
+| Listar 100 mil arquivos | Tempo (faixa entre 2 execuções) | |
 |:---|---:|---:|
 | **arbor** (listar + stat + ordem natural) | **113–140 ms** | 1,0× |
 | `fd` 9.0 (só nomes, sem ler metadados) | 103–116 ms | 0,7–1,0× |
@@ -173,7 +173,7 @@ arquivo e ordenar.
 | `ls -l --sort=version` (GNU) | 547–556 ms | ~4–4,8× |
 | `eza -l` 0.18 | 882–928 ms | ~6,6–7,8× |
 
-| Filtrar 100 mil nomes por "vislo" (processo inteiro) | Tempo (média) | |
+| Filtrar 100 mil nomes por "vislo" (processo inteiro) | Tempo (faixa entre 2 execuções) | |
 |:---|---:|---:|
 | **arbor** (`nucleo` em paralelo) | **12–16 ms** | 1,0× |
 | `fzf --filter` 0.44 | 29 ms | 1,9–2,5× |
