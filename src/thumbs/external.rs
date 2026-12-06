@@ -27,7 +27,7 @@ pub fn pdf_page(path: &Path) -> Result<Vec<u8>, String> {
     if let Ok(png) = quicklook(path) {
         return Ok(png);
     }
-    let mut cmd = Command::new("pdftoppm");
+    let mut cmd = crate::proc::background("pdftoppm");
     let size = RENDER.to_string();
     cmd.args(["-png", "-singlefile", "-f", "1", "-l", "1", "-scale-to", &size, "--"]).arg(path);
     run(cmd, TIMEOUT)
@@ -38,7 +38,7 @@ fn ffmpeg(path: &Path, seek: Option<&str>) -> Result<Vec<u8>, String> {
     let mut input = OsString::from("file:");
     input.push(path);
     let scale = format!("scale={RENDER}:{RENDER}:force_original_aspect_ratio=decrease");
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = crate::proc::background("ffmpeg");
     cmd.args(["-nostdin", "-v", "error", "-threads", "1"]);
     if let Some(s) = seek {
         cmd.args(["-ss", s]);

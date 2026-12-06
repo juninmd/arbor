@@ -157,7 +157,7 @@ pub fn set_default(on: bool) -> Result<String, String> {
 fn platform_set_default(exe: &Path, on: bool) -> Result<String, String> {
     use std::process::Command;
     let reg = |args: &[&str]| -> Result<(), String> {
-        let out = Command::new("reg").args(args).output().map_err(|e| e.to_string())?;
+        let out = crate::proc::background("reg").args(args).output().map_err(|e| e.to_string())?;
         if out.status.success() {
             Ok(())
         } else {

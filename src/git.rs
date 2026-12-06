@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Mudança de um item, da menos para a mais importante: a pasta mostra a pior entre as de dentro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -73,7 +72,7 @@ pub fn find_root(dir: &Path) -> Option<&Path> {
 }
 
 fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
+    let out = crate::proc::background("git")
         .arg("-C")
         .arg(dir)
         .args(["--no-optional-locks", "-c", "core.quotepath=off"])
@@ -309,14 +308,14 @@ u UU N... 100644 100644 100644 100644 a b c Cargo.toml\n\
 
     #[test]
     fn reads_a_real_repo_with_worktree() {
-        if Command::new("git").arg("--version").output().is_err() {
+        if crate::proc::background("git").arg("--version").output().is_err() {
             return; // sem git na máquina: o recurso simplesmente não aparece
         }
         let root = std::env::temp_dir().join(format!("arbor-git-{}", std::process::id()));
         let (main, wt) = (root.join("main"), root.join("wt"));
         std::fs::create_dir_all(&main).unwrap();
         let run = |dir: &Path, args: &[&str]| {
-            let ok = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap().status.success();
+            let ok = crate::proc::background("git").arg("-C").arg(dir).args(args).output().unwrap().status.success();
             assert!(ok, "git {args:?}");
         };
         run(&main, &["init", "-q", "-b", "main"]);

@@ -26,14 +26,11 @@ pub fn create(target: &Path, link: &Path) -> Result<(), String> {
 /// Pelo WScript.Shell do PowerShell; os caminhos vão por variável de ambiente, nunca colados no script.
 #[cfg(windows)]
 pub fn create(target: &Path, link: &Path) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let script = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:ARBOR_LNK);$s.TargetPath=$env:ARBOR_TARGET;$s.Save()";
-    let out = std::process::Command::new("powershell")
+    let out = crate::proc::background("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .env("ARBOR_LNK", link)
         .env("ARBOR_TARGET", target)
-        .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| e.to_string())?;
     if out.status.success() && link.exists() {
