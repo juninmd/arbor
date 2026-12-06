@@ -3,6 +3,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod address_cmd;
+mod address_verbs;
 mod app;
 mod aurora;
 mod checksums;

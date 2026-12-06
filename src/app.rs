@@ -2353,7 +2353,7 @@ impl App {
         Task::none()
     }
 
-    fn palette_items(query: &str) -> Vec<Cmd> {
+    pub(super) fn palette_items(query: &str) -> Vec<Cmd> {
         if query.is_empty() {
             return commands::ALL.to_vec();
         }
@@ -2497,6 +2497,8 @@ impl App {
                     let task = self.navigate(pane, parent.to_path_buf());
                     self.tab_mut().focus_on_load = vec![target];
                     task
+                } else if let Some(verb) = typed.as_deref().and_then(crate::address_verbs::parse) {
+                    self.run_verb(verb)
                 } else if let Some(result) =
                     typed.filter(|_| crate::address_cmd::enabled()).and_then(|t| crate::address_cmd::start(&t, &dir))
                 {

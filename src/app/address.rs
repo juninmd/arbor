@@ -2,6 +2,7 @@
 //! Tab completa e Enter abre.
 
 use super::{App, Message, Overlay, PromptKind, PROMPT_INPUT};
+use crate::address_verbs::Verb;
 use crate::complete;
 use iced::keyboard::key::Named;
 use iced::widget::operation as op;
@@ -16,6 +17,27 @@ pub struct Suggest {
 }
 
 impl App {
+    /// Executa um prefixo digitado na barra de endereço (`>`, `?`, `??`, `@`, `+`); ver `address_verbs`.
+    pub(super) fn run_verb(&mut self, verb: Verb) -> Task<Message> {
+        match verb {
+            Verb::Command(q) => match Self::palette_items(&q).first().copied() {
+                Some(cmd) => self.run(cmd),
+                None => self.notify(format!("Nenhum comando com \"{q}\""), true),
+            },
+            Verb::Search(q) => self.start_search(q),
+            Verb::Everywhere(q) => self.start_search(format!("{}{q}", crate::global_search::PREFIX)),
+            Verb::Content(q) => self.start_search(format!("{}{q}", arbor_core::search::CONTENT)),
+            Verb::NewFile(value) => self.submit_as(PromptKind::NewFile, value),
+            Verb::NewFolder(value) => self.submit_as(PromptKind::NewFolder, value),
+        }
+    }
+
+    /// Faz de conta que `value` foi digitado na caixa de `kind` e confirmado, para reaproveitar a mesma validação.
+    fn submit_as(&mut self, kind: PromptKind, value: String) -> Task<Message> {
+        self.overlay = Overlay::Prompt { kind, value };
+        self.submit_prompt()
+    }
+
     pub(super) fn request_suggestions(&mut self, value: String) -> Task<Message> {
         self.suggest.generation += 1;
         self.suggest.selected = None;
