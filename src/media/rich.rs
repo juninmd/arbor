@@ -122,7 +122,7 @@ pub fn probe_rows(json: &[u8]) -> Vec<(String, String)> {
 pub fn listing(path: &Path) -> Option<Preview> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
     let mut items: Vec<(String, u64, bool)> = if archive::is_archive(path) {
-        archive::members(path).ok()?.into_iter().map(|m| (m.path.to_string_lossy().into_owned(), m.size, m.is_dir)).collect()
+        archive::members(path).ok()?.into_iter().map(|m| (m.path.to_string_lossy().replace('\\', "/"), m.size, m.is_dir)).collect()
     } else if ZIPLIKE.contains(&ext.as_str()) || crate::thumbs::supported(path) {
         zip_peek::names(path, 100_000)?.into_iter().map(|n| (n, 0, false)).collect()
     } else {
