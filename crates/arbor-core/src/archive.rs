@@ -238,15 +238,7 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
     };
     let format = format_of(archive).ok_or_else(|| invalid("formato não suportado"))?;
     match format {
-        Format::Zip => {
-            let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(invalid)?;
-            for i in 0..zip.len() {
-                let mut f = zip.by_index(i).map_err(invalid)?;
-                let Some(path) = f.enclosed_name().and_then(|p| clean(&p.to_string_lossy())) else { continue };
-                let (is_dir, size) = (f.is_dir(), f.size());
-                write(&path, is_dir, size, &mut f)?;
-            }
-        }
+        Format::Zip => extract_zip_parallel(archive, &target_of, total, &mut progress)?,
         // O RAR já foi extraído acima.
         Format::Rar => {}
         Format::Iso => {
@@ -295,6 +287,83 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
         }
     }
     Ok(renames.into_iter().map(|(_, to)| to).filter(|p| p.exists()).collect())
+}
+
+/// ZIP tem diretório central: cada thread abre o seu leitor e pega membros alternados. O custo de
+/// muitos arquivos pequenos é latência de criar arquivo + inflar, que escala com núcleos.
+fn extract_zip_parallel(
+    archive: &Path,
+    target_of: &(dyn Fn(&Path) -> Option<PathBuf> + Sync),
+    total: u64,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> io::Result<()> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let count = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(invalid)?.len();
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8).min(count.max(1));
+    let stop = AtomicBool::new(false);
+    let (tx, rx) = std::sync::mpsc::channel::<io::Result<u64>>();
+    // Pastas antes dos arquivos, em ordem: nenhum worker disputa create_dir_all do mesmo pai.
+    {
+        let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(invalid)?;
+        for i in 0..count {
+            let f = zip.by_index_raw(i).map_err(invalid)?;
+            if !f.is_dir() {
+                continue;
+            }
+            if let Some(to) = f.enclosed_name().and_then(|p| clean(&p.to_string_lossy())).and_then(|p| target_of(&p)) {
+                fs::create_dir_all(to)?;
+            }
+        }
+    }
+    std::thread::scope(|scope| {
+        for w in 0..workers {
+            let (tx, stop) = (tx.clone(), &stop);
+            scope.spawn(move || {
+                let run = || -> io::Result<()> {
+                    let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(invalid)?;
+                    for i in (w..count).step_by(workers) {
+                        if stop.load(Ordering::Relaxed) {
+                            return Ok(());
+                        }
+                        let mut f = zip.by_index(i).map_err(invalid)?;
+                        if f.is_dir() {
+                            continue;
+                        }
+                        let Some(path) = f.enclosed_name().and_then(|p| clean(&p.to_string_lossy())) else { continue };
+                        let Some(to) = target_of(&path) else { continue };
+                        if let Some(parent) = to.parent() {
+                            fs::create_dir_all(parent)?;
+                        }
+                        let size = f.size();
+                        io::copy(&mut f, &mut File::create(&to)?)?;
+                        let _ = tx.send(Ok(size));
+                    }
+                    Ok(())
+                };
+                if let Err(e) = run() {
+                    stop.store(true, Ordering::Relaxed);
+                    let _ = tx.send(Err(e));
+                }
+            });
+        }
+        drop(tx);
+        let (mut done, mut first_err) = (0u64, None);
+        for msg in rx {
+            match msg {
+                Ok(n) => {
+                    done += n;
+                    if !progress(done, total) {
+                        stop.store(true, Ordering::Relaxed);
+                        first_err.get_or_insert_with(|| io::Error::new(io::ErrorKind::Interrupted, "cancelado"));
+                    }
+                }
+                Err(e) => {
+                    first_err.get_or_insert(e);
+                }
+            }
+        }
+        first_err.map_or(Ok(()), Err)
+    })
 }
 
 /// Grava cada membro do RAR direto no destino, em blocos (nada fica inteiro na memória).
@@ -452,6 +521,32 @@ mod tests {
         let all = extract(&zip, &[], &out, |_, _| true).unwrap();
         assert_eq!(all.len(), 2);
         assert!(out.join("docs/2025/a.txt").exists());
+    }
+
+    #[test]
+    fn zip_paralelo_extrai_tudo_igual_e_cancela() {
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("src");
+        for i in 0..300 {
+            let sub = src.join(format!("d{}", i % 7));
+            fs::create_dir_all(&sub).unwrap();
+            fs::write(sub.join(format!("f{i}.bin")), vec![(i % 251) as u8; 1000 + i]).unwrap();
+        }
+        fs::create_dir_all(src.join("vazia")).unwrap();
+        let zip = d.path().join("m.zip");
+        compress_zip(&[src.clone()], &zip, |_, _| true).unwrap();
+        let out = d.path().join("out");
+        fs::create_dir(&out).unwrap();
+        extract(&zip, &[], &out, |_, _| true).unwrap();
+        for i in 0..300 {
+            let got = fs::read(out.join(format!("src/d{}/f{i}.bin", i % 7))).unwrap();
+            assert_eq!(got, vec![(i % 251) as u8; 1000 + i]);
+        }
+        assert!(out.join("src/vazia").is_dir());
+        let out2 = d.path().join("out2");
+        fs::create_dir(&out2).unwrap();
+        let err = extract(&zip, &[], &out2, |_, _| false).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Interrupted);
     }
 
     #[test]

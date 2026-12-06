@@ -70,15 +70,54 @@ fn main() -> ExitCode {
             let dir = PathBuf::from(arg(1).unwrap_or("bench-copy"));
             copy(&dir, arg(2).and_then(|s| s.parse().ok()).unwrap_or(10_000))
         }
+        Some("extract") => {
+            let dir = PathBuf::from(arg(1).unwrap_or("bench-extract"));
+            extract(&dir, arg(2).and_then(|s| s.parse().ok()).unwrap_or(10_000))
+        }
         Some("dupes") => {
             let dir = PathBuf::from(arg(1).unwrap_or("bench-dupes"));
             dupes(&dir)
         }
         _ => {
-            eprintln!("uso: arbor-bench dupes <pasta> | gen <pasta> [n] | suite <pasta> [--check] | list <pasta> | filter <consulta>");
+            eprintln!("uso: arbor-bench dupes <pasta> | copy [pasta] [n] | extract [pasta] [n] | gen <pasta> [n] | suite <pasta> [--check] | list <pasta> | filter <consulta>");
             ExitCode::from(2)
         }
     }
+}
+
+/// Extrair um .zip de muitos arquivos pequenos (o caso em que o Explorer do Windows leva dezenas de segundos).
+fn extract(dir: &Path, n: usize) -> ExitCode {
+    let src = dir.join("src");
+    let zip = dir.join("pacote.zip");
+    if !zip.is_file() {
+        for i in 0..n {
+            let sub = src.join(format!("d{}", i % 100));
+            std::fs::create_dir_all(&sub).expect("criar pasta");
+            std::fs::write(sub.join(format!("f{i}.dat")), vec![(i % 251) as u8; 4096]).expect("gravar");
+        }
+        arbor_core::archive::compress_zip(std::slice::from_ref(&src), &zip, |_, _| true).expect("criar zip");
+    }
+    let out = dir.join("out");
+    let mut rows: Vec<(&str, Vec<f64>)> = vec![("arbor", vec![]), ("unzip", vec![])];
+    for _ in 0..5 {
+        for (k, row) in rows.iter_mut().enumerate() {
+            let _ = std::fs::remove_dir_all(&out);
+            std::fs::create_dir_all(&out).expect("criar destino");
+            let t = Instant::now();
+            if k == 0 {
+                arbor_core::archive::extract(&zip, &[], &out, |_, _| true).expect("extrair");
+            } else {
+                let _ = std::process::Command::new("unzip").arg("-q").arg(&zip).arg("-d").arg(&out).status();
+            }
+            row.1.push(t.elapsed().as_secs_f64() * 1e3);
+        }
+    }
+    for (name, v) in &mut rows {
+        v.sort_by(f64::total_cmp);
+        println!("{name:>8}: extrair {n} arquivos {:.0} ms (mediana de 5)", v[2]);
+    }
+    let _ = std::fs::remove_dir_all(&out);
+    ExitCode::SUCCESS
 }
 
 /// Cópia e exclusão de muitos arquivos pequenos: o caso em que o custo é a latência por arquivo, não a banda.
