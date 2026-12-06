@@ -6,6 +6,7 @@
 //! arbor-bench list   <pasta>             lista + metadados + ordem natural (para comparar com ls, eza, find no hyperfine)
 //! arbor-bench dupes  <pasta>             cria (se faltar) 800 conteúdos × 2 cópias de ~400 KB e mede a busca de duplicados
 //! arbor-bench copy   <pasta> [n]         copia e apaga n arquivos pequenos (padrão 10 mil, em 100 pastas); compara com `cp -r` e `rm -rf`
+//! arbor-bench extract <pasta> [n]        extrai um .zip de n arquivos pequenos (padrão 10 mil); compara com `unzip`
 //! arbor-bench churn  <pasta> [segundos]  pasta que muda sem parar: leituras e CPU gastos pela política antiga (250 ms) e pela atual
 //! arbor-bench filter <consulta>          filtro fuzzy nos nomes lidos da entrada padrão (para comparar com fzf --filter)
 //! ```
@@ -107,7 +108,11 @@ fn extract(dir: &Path, n: usize) -> ExitCode {
             if k == 0 {
                 arbor_core::archive::extract(&zip, &[], &out, |_, _| true).expect("extrair");
             } else {
-                let _ = std::process::Command::new("unzip").arg("-q").arg(&zip).arg("-d").arg(&out).status();
+                let ok = std::process::Command::new("unzip").arg("-q").arg(&zip).arg("-d").arg(&out).status().is_ok_and(|s| s.success());
+                if !ok {
+                    eprintln!("unzip não encontrado ou falhou: instale-o para comparar");
+                    return ExitCode::FAILURE;
+                }
             }
             row.1.push(t.elapsed().as_secs_f64() * 1e3);
         }

@@ -6,6 +6,7 @@ antes/depois, não como número absoluto de quadros).
 | Comando | O que mede |
 |---|---|
 | `cargo run -p arbor-bench --release -- suite <pasta> --check` | primeiro quadro, listagem, ordenação, filtro, memória (100 mil itens) |
+| `cargo run -p arbor-bench --release -- extract [pasta] [n]` | extrai um .zip de n arquivos pequenos (10 mil): arbor × `unzip` |
 | `cargo run -p arbor-bench --release -- churn <pasta> [s]` | pasta que muda sem parar: leituras e CPU, política antiga × atual |
 | `scripts/bench-gui.sh <pasta-com-fotos>` | app real: miniaturas a frio e com cache, CPU, memória, rolagem rápida (`ARBOR_BIN` troca o binário; precisa de Xvfb e `python-xlib`) |
 
