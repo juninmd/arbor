@@ -7,6 +7,7 @@ mod app;
 mod aurora;
 mod checksums;
 mod clash;
+mod cli;
 mod colors;
 mod columns;
 mod commands;
@@ -62,6 +63,10 @@ fn main() -> iced::Result {
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("arbor {}", update::CURRENT);
         return Ok(());
+    }
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if let Some(code) = cli::run(&args) {
+        std::process::exit(code);
     }
     // Já tem uma janela aberta: manda a pasta para ela (vira uma aba nova) e sai.
     let target = instance::start_arg().and_then(|p| std::fs::canonicalize(p).ok());

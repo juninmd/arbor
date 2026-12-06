@@ -187,6 +187,10 @@ com `dir` e `Get-ChildItem`; os números de cada plataforma ficam no resumo do j
   atualizar uma pasta aberta, a lista antiga fica na tela até a nova estar completa.
 * **Gerações.** Cada listagem carrega a geração da aba; sair da pasta descarta o resultado e para a thread.
 
+## Linha de comando
+
+`arbor --json ls [pasta] [--all]` imprime um objeto JSON por linha (`name`, `path`, `kind`, `size`, `modified` em segundos Unix, `hidden`), na ordem natural da interface. Sem janela; sai com 1 se a pasta não abre e 2 se o uso estiver errado.
+
 ## Instalação
 
 Baixe o arquivo da sua plataforma na [última release](https://github.com/juninmd/arbor/releases/latest):
