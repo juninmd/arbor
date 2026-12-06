@@ -245,7 +245,7 @@ pub fn eject(path: &Path) -> Result<(), String> {
         let letter = s.chars().next().filter(|c| c.is_ascii_alphabetic() && s.len() <= 3 && s[1..].starts_with(':'));
         let letter = letter.ok_or("caminho de unidade inválido")?;
         let script = format!("(New-Object -ComObject Shell.Application).Namespace(17).ParseName('{letter}:').InvokeVerb('Eject')");
-        std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()
+        crate::proc::background("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()
     };
     #[cfg(target_os = "macos")]
     let out = std::process::Command::new("diskutil").arg("eject").arg(path).output();

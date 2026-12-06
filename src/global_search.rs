@@ -4,7 +4,6 @@
 
 use arbor_core::{sort_entries, Entry, Snapshot, Sort};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -41,7 +40,7 @@ fn run(query: &str) -> Result<(Vec<PathBuf>, bool), String> {
         crate::name_index::Lookup::Building | crate::name_index::Lookup::Off => {}
     }
     for (program, args) in commands(query) {
-        match Command::new(program).args(&args).output() {
+        match crate::proc::background(program).args(&args).output() {
             Ok(out) if out.status.success() || !out.stdout.is_empty() => return Ok((parse(&String::from_utf8_lossy(&out.stdout)), false)),
             Ok(_) => return Ok((vec![], false)),
             Err(_) => continue,
