@@ -50,7 +50,7 @@ Spacedrive: nada de nuvem, sincronização ou tags.
   que 50.
 * **Bonito em movimento.** Tema *Glass* com fontes Sora, Manrope e JetBrains Mono embutidas, ícones por tipo
   (pasta, imagem, código, documento, áudio, vídeo, compactado).
-* **Temas:** Aurora, Aurora Clara, Meia-noite, Grafite, Oceano, Pôr do sol e, vindos do canto-widget, Canto Verde, Obsidiana, Drácula, Cristal, Aurora Violeta e Menta, mais Explorer Claro e Explorer Escuro (estilo Windows 11, acento azul), cada um com a própria aurora atrás do vidro.
+* **Temas:** em três grupos. De vidro, com a aurora atrás: Aurora, Meia-noite, Grafite, Marinho, Crepúsculo, Cristal e Ametista. Escuros sólidos: Floresta, Obsidiana, Drácula e Fluent Escuro. Claros: Alvorada, Menta e Fluent Claro (estilo Windows 11, acento azul). As configurações salvas com os nomes antigos continuam valendo.
   Escolha pelo botão de paleta na barra de título ou pela paleta de comandos ("Tema: …", "Próximo tema"); fica
   salvo em `~/.config/arbor/settings`.
 * **Janela própria**, no jeito do Explorer do Windows 11: abas na barra de título, faixa com endereço e barra de
@@ -106,9 +106,13 @@ Spacedrive: nada de nuvem, sincronização ou tags.
   está na paleta.
 * **Paleta de comandos** (`Ctrl+Shift+P`) com todos os comandos e atalhos, e **pastas frequentes** (`Ctrl+K`): digite parte do nome de uma pasta já visitada e pule para ela.
 * **Preview com Espaço** de imagens (todos os formatos do [Vislo](https://github.com/juninmd/vislo), com EXIF),
-  texto e código, e resumo de pastas. **Miniaturas** (`Ctrl+G`) de imagens (inclusive PSD e RAW), capa de MP3 e
-  FLAC, vídeo e PDF, com cache em disco limitado a 512 MB. Vídeo e PDF usam o Quick Look no macOS e, no Linux e no
-  Windows, o `ffmpeg` e o `pdftoppm` (Poppler) se estiverem no PATH; sem eles, fica o ícone do tipo.
+  texto e código (mais de 300 extensões e nomes como `Makefile`; UTF-8, UTF-16 e Windows-1252; JSON indentado),
+  PDF, vídeo, áudio (duração, codecs e tags pelo `ffprobe`), capa de documentos do Office e OpenDocument, EPUB e
+  CBZ, conteúdo de compactados (ZIP, 7z, RAR, TAR, ISO, JAR, APK...), os primeiros bytes em hexadecimal para o
+  resto e resumo de pastas. **Miniaturas** (`Ctrl+G`) de imagens (inclusive PSD e RAW), capa de áudio (MP3, FLAC,
+  M4A, OGG, Opus...), vídeo, PDF e documentos, com cache em disco limitado a 512 MB. Vídeo, PDF e capas de áudio
+  usam o Quick Look no macOS e, no Linux e no Windows, o `ffmpeg` e o `pdftoppm` (Poppler) se estiverem no PATH;
+  sem eles, fica o ícone do tipo.
 * **Copiar listagem** (menu da área vazia ou paleta): os itens visíveis, ou só os selecionados, como tabela
   (nome, tipo, tamanho em bytes, data, caminho) que cola direto numa planilha.
 * **Busca no conteúdo** (`Ctrl+Shift+G`): abre uma aba com os arquivos de texto da pasta e das subpastas que contêm o
@@ -258,7 +262,7 @@ abriu + 4 s / a cada 6 h ──► GET releases/latest ──► tag mais nova? 
 | `Ctrl+B` | Visão plana: todos os arquivos das subpastas numa lista só (de novo volta) |
 | `Ctrl+Shift+P` | Paleta de comandos |
 | `Ctrl+K` | Pular para pasta frequente |
-| `Ctrl+L`, `Alt+D`, `F4` (ou duplo clique no caminho) | Ir para caminho (aceita `~`; `Tab` completa a pasta) |
+| `Ctrl+L`, `Alt+D`, `F4` (ou duplo clique no caminho) | Ir para caminho (aceita `~`; `Tab` completa a pasta). Com prefixo vira comando: `>tema` executa um comando da paleta, `?nome` busca na pasta, `??nome` no computador, `@texto` procura dentro dos arquivos, `+nota.txt` cria um arquivo e `+pasta/` uma pasta. Programas do PATH (`code .`) também rodam |
 | `Ctrl+Shift+D` | Duplicar aba (botão direito na aba: travar, fechar as outras / à esquerda / à direita) |
 | `Ctrl+Shift+T` | Reabrir aba fechada (a paleta tem *Restaurar abas ao abrir*) |
 | `F3` / `Tab` | Painel duplo / trocar de painel |

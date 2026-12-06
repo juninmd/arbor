@@ -32,22 +32,33 @@ pub enum Palette {
     ExplorerEscuro,
 }
 
+/// Na ordem do menu e do "Próximo tema": primeiro os de vidro (com a aurora atrás), depois os sólidos escuros e os claros.
 pub const ALL: [Palette; 14] = [
     Palette::Aurora,
-    Palette::Light,
     Palette::Midnight,
     Palette::Graphite,
     Palette::Ocean,
     Palette::Sunset,
+    Palette::Vidro,
+    Palette::AuroraCanto,
     Palette::Canto,
     Palette::HuecoMundo,
     Palette::Dracula,
-    Palette::Vidro,
-    Palette::AuroraCanto,
+    Palette::ExplorerEscuro,
+    Palette::Light,
     Palette::ClaroCanto,
     Palette::ExplorerClaro,
-    Palette::ExplorerEscuro,
 ];
+
+/// Grupo do menu de temas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    /// Escuros translúcidos, com a aurora atrás do vidro.
+    Glass,
+    /// Escuros de cor chapada, sem aurora.
+    Solid,
+    Light,
+}
 
 /// Mancha da aurora: (cor, centro x, centro y, raio, opacidade), em frações da janela.
 pub type Blob = (u32, f32, f32, f32, f32);
@@ -102,24 +113,38 @@ impl Palette {
     pub fn name(self) -> &'static str {
         match self {
             Palette::Aurora => "Aurora",
-            Palette::Light => "Aurora Clara",
+            Palette::Light => "Alvorada",
             Palette::Midnight => "Meia-noite",
             Palette::Graphite => "Grafite",
-            Palette::Ocean => "Oceano",
-            Palette::Sunset => "Pôr do sol",
-            Palette::Canto => "Canto Verde",
+            Palette::Ocean => "Marinho",
+            Palette::Sunset => "Crepúsculo",
+            Palette::Canto => "Floresta",
             Palette::HuecoMundo => "Obsidiana",
             Palette::Dracula => "Drácula",
             Palette::Vidro => "Cristal",
-            Palette::AuroraCanto => "Aurora Violeta",
+            Palette::AuroraCanto => "Ametista",
             Palette::ClaroCanto => "Menta",
-            Palette::ExplorerClaro => "Explorer Claro",
-            Palette::ExplorerEscuro => "Explorer Escuro",
+            Palette::ExplorerClaro => "Fluent Claro",
+            Palette::ExplorerEscuro => "Fluent Escuro",
         }
     }
 
     pub fn from_id(id: &str) -> Option<Palette> {
         ALL.into_iter().find(|p| p.id() == id.trim())
+    }
+
+    pub fn family(self) -> Family {
+        match self {
+            Palette::Aurora
+            | Palette::Midnight
+            | Palette::Graphite
+            | Palette::Ocean
+            | Palette::Sunset
+            | Palette::Vidro
+            | Palette::AuroraCanto => Family::Glass,
+            Palette::Canto | Palette::HuecoMundo | Palette::Dracula | Palette::ExplorerEscuro => Family::Solid,
+            Palette::Light | Palette::ClaroCanto | Palette::ExplorerClaro => Family::Light,
+        }
     }
 
     pub fn is_dark(self) -> bool {
@@ -271,6 +296,30 @@ mod tests {
         let mut seen: Vec<&str> = ALL.iter().map(|p| p.id()).collect();
         seen.dedup();
         assert_eq!(seen.len(), ALL.len());
+    }
+
+    #[test]
+    fn grupos_do_menu_sao_contiguos_e_o_claro_so_esta_no_grupo_claro() {
+        let mut changes = 0;
+        for w in ALL.windows(2) {
+            changes += usize::from(w[0].family() != w[1].family());
+        }
+        assert_eq!(changes, 2, "três grupos seguidos, cada um num bloco só");
+        for p in ALL {
+            assert_eq!(p.is_dark(), p.family() != Family::Light, "{}", p.name());
+        }
+    }
+
+    #[test]
+    fn nomes_sao_unicos_e_nao_vazios() {
+        let mut names: Vec<&str> = ALL.iter().map(|p| p.name()).collect();
+        assert!(names.iter().all(|n| !n.is_empty()));
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), ALL.len());
+        for p in ALL {
+            assert_eq!(p.cmd().pt_label(), format!("Tema: {}", p.name()), "o comando da paleta usa o mesmo nome");
+        }
     }
 
     #[test]
