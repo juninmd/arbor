@@ -160,11 +160,9 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
     } else {
         container(title_tabs(app)).height(TITLE_H).align_bottom(TITLE_H).into()
     };
-    // o vão livre arrasta a janela; duplo clique maximiza, como na barra do sistema
+    // a barra inteira arrasta a janela (o mouse_area de fora só recebe o clique que nenhum botão ou campo tratou); duplo clique maximiza
     let grip_w = if merged(app) { Length::Fixed(28.0) } else { Fill };
-    let grip = mouse_area(container(space()).width(grip_w).height(TITLE_H))
-        .on_press(Message::Window(WindowAction::Drag))
-        .on_double_click(Message::Window(WindowAction::ToggleMaximize));
+    let grip = container(space()).width(grip_w).height(TITLE_H);
     let tabs_w = if merged(app) { Length::Fill } else { Length::Shrink };
     let mut bar = Row::new();
     if mac && crate::window_chrome::custom() {
@@ -183,7 +181,8 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
             .push(window_button(Icon::WinMax, WindowAction::ToggleMaximize, false))
             .push(window_button(Icon::WinClose, WindowAction::Close, true));
     }
-    container(bar).height(TITLE_H).width(Fill).style(theme::titlebar).into()
+    let bar = container(bar).height(TITLE_H).width(Fill).style(theme::titlebar);
+    mouse_area(bar).on_press(Message::Window(WindowAction::Drag)).on_double_click(Message::Window(WindowAction::ToggleMaximize)).into()
 }
 
 /// Abas verticais: uma linha por aba do painel ativo, como nos navegadores; `full` mostra o título e o fechar.

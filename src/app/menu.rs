@@ -121,7 +121,13 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             Some(ToggleTheme),
         ],
         MenuKind::Themes => {
-            let mut v: Vec<Option<Cmd>> = crate::palettes::ALL.iter().map(|p| Some(p.cmd())).collect();
+            let mut v: Vec<Option<Cmd>> = Vec::new();
+            for (i, p) in crate::palettes::ALL.iter().enumerate() {
+                if i > 0 && crate::palettes::ALL[i - 1].family() != p.family() {
+                    v.push(None);
+                }
+                v.push(Some(p.cmd()));
+            }
             v.extend([None, Some(VerticalTabs), Some(SidebarAutoHide)]);
             v
         }

@@ -9,35 +9,46 @@ use std::time::{Duration, Instant};
 
 const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_OUTPUT: u64 = 16 * 1024 * 1024;
-/// Gera maior que a miniatura para o redimensionamento final ficar nítido.
-const RENDER: u32 = 512;
-
-/// Um quadro do vídeo (JPEG). Tenta 1 s adentro para fugir da tela preta; vídeo curto cai no começo.
-pub fn video_frame(path: &Path) -> Result<Vec<u8>, String> {
+/// Um quadro do vídeo (JPEG) com o lado maior até `render`. Com `seek`, tenta 1 s adentro para fugir da tela
+/// preta (vídeo curto cai no começo); sem, lê só o começo, que é onde fica a capa anexada de um áudio.
+pub fn video_frame(path: &Path, render: u32, seek: bool) -> Result<Vec<u8>, String> {
     #[cfg(target_os = "macos")]
-    if let Ok(png) = quicklook(path) {
+    if let Ok(png) = quicklook(path, render) {
         return Ok(png);
     }
-    ffmpeg(path, Some("1")).or_else(|_| ffmpeg(path, None))
+    if seek {
+        ffmpeg(path, Some("1"), render).or_else(|_| ffmpeg(path, None, render))
+    } else {
+        ffmpeg(path, None, render)
+    }
 }
 
 /// Primeira página do PDF (PNG).
-pub fn pdf_page(path: &Path) -> Result<Vec<u8>, String> {
+pub fn pdf_page(path: &Path, render: u32) -> Result<Vec<u8>, String> {
     #[cfg(target_os = "macos")]
-    if let Ok(png) = quicklook(path) {
+    if let Ok(png) = quicklook(path, render) {
         return Ok(png);
     }
     let mut cmd = crate::proc::background("pdftoppm");
-    let size = RENDER.to_string();
+    let size = render.to_string();
     cmd.args(["-png", "-singlefile", "-f", "1", "-l", "1", "-scale-to", &size, "--"]).arg(path);
     run(cmd, TIMEOUT)
 }
 
-fn ffmpeg(path: &Path, seek: Option<&str>) -> Result<Vec<u8>, String> {
+/// Metadados do áudio ou vídeo em JSON (ffprobe, parte do ffmpeg).
+pub fn probe(path: &Path) -> Result<Vec<u8>, String> {
+    let mut input = OsString::from("file:");
+    input.push(path);
+    let mut cmd = crate::proc::background("ffprobe");
+    cmd.args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-i"]).arg(input);
+    run(cmd, TIMEOUT)
+}
+
+fn ffmpeg(path: &Path, seek: Option<&str>, render: u32) -> Result<Vec<u8>, String> {
     // "file:" impede que um nome como "concat:x" ou "http:x" seja lido como protocolo do ffmpeg.
     let mut input = OsString::from("file:");
     input.push(path);
-    let scale = format!("scale={RENDER}:{RENDER}:force_original_aspect_ratio=decrease");
+    let scale = format!("scale={render}:{render}:force_original_aspect_ratio=decrease");
     let mut cmd = crate::proc::background("ffmpeg");
     cmd.args(["-nostdin", "-v", "error", "-threads", "1"]);
     if let Some(s) = seek {
@@ -49,13 +60,13 @@ fn ffmpeg(path: &Path, seek: Option<&str>) -> Result<Vec<u8>, String> {
 
 /// Quick Look gera a miniatura que o Finder mostraria, sem nada instalado.
 #[cfg(target_os = "macos")]
-fn quicklook(path: &Path) -> Result<Vec<u8>, String> {
+fn quicklook(path: &Path, render: u32) -> Result<Vec<u8>, String> {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("arbor-ql-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let mut cmd = Command::new("qlmanage");
-    cmd.args(["-t", "-s", &RENDER.to_string(), "-o"]).arg(&out).arg(path);
+    cmd.args(["-t", "-s", &render.to_string(), "-o"]).arg(&out).arg(path);
     let result = run(cmd, TIMEOUT).and_then(|_| {
         let name = format!("{}.png", path.file_name().unwrap_or_default().to_string_lossy());
         std::fs::read(out.join(name)).map_err(|e| e.to_string())
@@ -132,7 +143,7 @@ mod tests {
             .status()
             .unwrap();
         assert!(ok.success());
-        let jpeg = video_frame(&p).unwrap();
+        let jpeg = video_frame(&p, 512, true).unwrap();
         assert!(jpeg.starts_with(&[0xFF, 0xD8]), "esperava JPEG");
     }
 
@@ -145,7 +156,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("relatório final.pdf");
         std::fs::write(&p, crate::thumbs::tests::TINY_PDF).unwrap();
-        let png = pdf_page(&p).unwrap();
+        let png = pdf_page(&p, 512).unwrap();
         assert!(png.starts_with(b"\x89PNG"), "esperava PNG");
     }
 }

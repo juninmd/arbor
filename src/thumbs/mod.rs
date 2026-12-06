@@ -2,6 +2,7 @@
 //! cache em disco, com chave por caminho + tamanho + data, então editar o arquivo invalida a miniatura.
 
 mod cover;
+mod embedded;
 mod external;
 #[cfg(windows)]
 mod shell_icon;
@@ -16,8 +17,13 @@ use vislo_core::{formats, resize, thumbs};
 const CACHE_MAX_BYTES: u64 = 512 * 1024 * 1024;
 
 const COVER: &[&str] = &["mp3", "flac"];
+/// Outros áudios com capa embutida: o ffmpeg (opcional) extrai a figura anexada.
+const COVER_FFMPEG: &[&str] = &["m4a", "m4b", "aac", "ogg", "oga", "opus", "wma", "ape", "wv", "aif", "aiff", "wav", "mka"];
 /// Sem "ts": quase sempre é TypeScript, e cada um custaria um ffmpeg à toa.
-const VIDEO: &[&str] = &["mp4", "mkv", "mov", "avi", "webm", "wmv", "flv", "m4v", "mpg", "mpeg", "mts", "m2ts", "3gp"];
+const VIDEO: &[&str] = &[
+    "mp4", "mkv", "mov", "avi", "webm", "wmv", "flv", "m4v", "mpg", "mpeg", "mts", "m2ts", "3gp", "ogv", "vob", "asf", "rmvb", "f4v",
+    "divx", "m2v",
+];
 const PDF: &[&str] = &["pdf"];
 /// Programas e atalhos: no Windows, o ícone real do Explorer em vez do ícone genérico.
 const PROGRAM: &[&str] = &["exe", "lnk", "msi", "url"];
@@ -26,6 +32,10 @@ const PROGRAM: &[&str] = &["exe", "lnk", "msi", "url"];
 enum Source {
     Image,
     Cover,
+    /// Áudio fora do ID3/FLAC: capa lida pelo ffmpeg.
+    CoverFfmpeg,
+    /// Capa dentro de um ZIP (Office, OpenDocument, EPUB, CBZ...).
+    Embedded,
     Video,
     Pdf,
     Program,
@@ -36,6 +46,10 @@ fn source(path: &Path) -> Option<Source> {
         Some(Source::Image)
     } else if formats::has_ext(path, COVER) {
         Some(Source::Cover)
+    } else if formats::has_ext(path, COVER_FFMPEG) {
+        Some(Source::CoverFfmpeg)
+    } else if embedded::supported(path) {
+        Some(Source::Embedded)
     } else if formats::has_ext(path, VIDEO) {
         Some(Source::Video)
     } else if formats::has_ext(path, PDF) {
@@ -49,6 +63,16 @@ fn source(path: &Path) -> Option<Source> {
 
 pub fn supported(path: &Path) -> bool {
     source(path).is_some()
+}
+
+/// Áudio ou vídeo: tem duração e codecs para mostrar (ffprobe).
+pub fn is_av(path: &Path) -> bool {
+    matches!(source(path), Some(Source::Cover | Source::CoverFfmpeg | Source::Video))
+}
+
+/// JSON do ffprobe para `path`; erro se o ffprobe não estiver instalado.
+pub fn probe(path: &Path) -> Result<Vec<u8>, String> {
+    external::probe(path)
 }
 
 /// Ícone de programa: desenhado inteiro (sem cortar) e sem fundo, como no Explorer.
@@ -91,14 +115,18 @@ pub fn generate(cache: &Path, path: &Path, size: u32) -> Result<Vec<u8>, String>
         }
         return Ok(png);
     }
+    // Gera o dobro do pedido (mínimo 512) para o redimensionamento final ficar nítido.
+    let render = (size * 2).clamp(512, 2048);
     let file = cache_file(cache, path, size, "jpg")?;
     if let Some(hit) = std::fs::read(&file).ok().filter(|b| is_complete_jpeg(b)) {
         return Ok(hit);
     }
     let encoded = match kind {
         Source::Cover => cover::read(path).ok_or("sem capa embutida")?,
-        Source::Video => external::video_frame(path)?,
-        Source::Pdf => external::pdf_page(path)?,
+        Source::CoverFfmpeg => external::video_frame(path, render, false)?,
+        Source::Embedded => embedded::read(path).ok_or("sem capa embutida")?,
+        Source::Video => external::video_frame(path, render, true)?,
+        Source::Pdf => external::pdf_page(path, render)?,
         Source::Image | Source::Program => unreachable!("tratado acima ou só existe no Windows"),
     };
     let img = image::load_from_memory(&encoded).map_err(|e| e.to_string())?;
@@ -155,6 +183,9 @@ trailer<</Root 1 0 R>>\n%%EOF\n";
         assert_eq!(source(Path::new("a.psd")), Some(Source::Image));
         assert_eq!(source(Path::new("a.Mp3")), Some(Source::Cover));
         assert_eq!(source(Path::new("a.mkv")), Some(Source::Video));
+        assert_eq!(source(Path::new("a.M4A")), Some(Source::CoverFfmpeg));
+        assert_eq!(source(Path::new("a.docx")), Some(Source::Embedded));
+        assert_eq!(source(Path::new("a.epub")), Some(Source::Embedded));
         assert_eq!(source(Path::new("a.pdf")), Some(Source::Pdf));
         assert_eq!(source(Path::new("app.ts")), None, "TypeScript não é vídeo");
         assert_eq!(source(Path::new("sem_extensao")), None);

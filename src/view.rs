@@ -955,7 +955,11 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
                 .size(theme::TEXT_BODY)
                 .style(theme::input);
             let suggestions = suggestions(app, *kind);
-            let hint: Option<Element<_>> = (*kind == PromptKind::BatchRename).then(|| batch_hint(app, value));
+            let hint: Option<Element<_>> = match kind {
+                PromptKind::BatchRename => Some(batch_hint(app, value)),
+                PromptKind::GoTo => Some(verb_hint(value)),
+                _ => None,
+            };
             sheet(
                 column![
                     text(kind.title()).font(theme::DISPLAY).size(theme::TEXT_TITLE),
@@ -1059,6 +1063,13 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
         .spacing(12),
         660.0,
     )
+}
+
+/// Abaixo do "Ir para": o que o Enter fará se o texto começa com um prefixo, ou a lista de prefixos se ainda é um caminho.
+fn verb_hint(value: &str) -> Element<'_, Message> {
+    let best = value.trim().strip_prefix('>').and_then(|q| App::palette_items(q.trim()).first().map(|c| c.label()));
+    let line = crate::address_verbs::hint(value, best).unwrap_or_else(|| crate::address_verbs::HELP.to_string());
+    text(line).size(theme::TEXT_SM).style(theme::ink3).into()
 }
 
 /// Pastas sugeridas abaixo da caixa "Ir para"; clique ou Tab completa.
@@ -1300,7 +1311,7 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> El
             .into()
         }
         Some(Preview::Other { info }) => {
-            column![center(text("Sem preview para este tipo").style(theme::ink3)).height(120), info_table(info)].into()
+            column![center(text("Sem imagem para este tipo").style(theme::ink3)).height(120), info_table(info)].into()
         }
         Some(Preview::Error(e)) => center(text(format!("Não foi possível mostrar: {e}")).style(theme::danger)).height(160).into(),
     };
