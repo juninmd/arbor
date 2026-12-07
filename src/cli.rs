@@ -50,14 +50,16 @@ pub fn run(args: &[OsString]) -> Option<i32> {
         return Some(1);
     }
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
-    for e in snap.entries.iter().filter(|e| all || !e.hidden) {
-        // Pipe fechado (`| head`) não é erro nosso.
-        if writeln!(out, "{}", entry_json(e)).is_err() {
-            break;
+    let written =
+        snap.entries.iter().filter(|e| all || !e.hidden).try_for_each(|e| writeln!(out, "{}", entry_json(e))).and_then(|()| out.flush());
+    match written {
+        // Pipe fechado (`| head`) não é erro nosso; disco cheio e afins são.
+        Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => {
+            eprintln!("{e}");
+            Some(1)
         }
+        _ => Some(0),
     }
-    let _ = out.flush();
-    Some(0)
 }
 
 fn entry_json(e: &Entry) -> serde_json::Value {
