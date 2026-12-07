@@ -38,6 +38,7 @@ mod palettes;
 mod pins;
 mod platform;
 mod pointer;
+mod prefs;
 mod proc;
 mod props;
 mod session;

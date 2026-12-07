@@ -35,6 +35,7 @@ mod sidebar_view;
 mod unified_side;
 
 mod props_view;
+mod settings_view;
 
 pub const OVERSCAN: usize = 8;
 /// Alça entre a área de arquivos e o painel de detalhes: 1 px visível, 7 px para pegar com o mouse.
@@ -956,6 +957,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
             return Some(stack![scrim(t), container(opaque(card)).center_x(Fill).padding(Padding::new(0.0).top(90.0 + lift))].into());
         }
         Overlay::DiskUsage { dir, nodes } => disk_view::sheet(dir, nodes.as_deref()),
+        Overlay::Settings { tab } => settings_view::sheet(*tab, app.window),
         Overlay::Properties { path, props, preview } => props_view::sheet(path, props.as_deref(), preview.as_ref()),
         Overlay::Prompt { kind, value } => {
             let input = text_input("", value)

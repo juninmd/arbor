@@ -53,7 +53,7 @@ impl Default for Motion {
 }
 
 fn reduced() -> bool {
-    std::env::var_os("ARBOR_NO_ANIM").is_some()
+    std::env::var_os("ARBOR_NO_ANIM").is_some() || !crate::prefs::flag("animations")
 }
 
 fn within(since: Instant, at: Instant, ms: u64) -> bool {
