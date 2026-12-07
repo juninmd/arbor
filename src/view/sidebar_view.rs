@@ -4,6 +4,7 @@
 use super::place_icon;
 use crate::app::{App, Message, SIDEBAR_W};
 use crate::computer::{self, Drive};
+use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
 use arbor_core::human_size;
 use iced::widget::text::Wrapping;
@@ -52,7 +53,7 @@ fn node<'a>(app: &'a App, label: String, path: &Path, ic: Icon, color: Color, de
 
 /// Área que aparece durante um arrasto: soltar pastas aqui as fixa.
 fn pin_drop<'a>(hot: bool) -> Element<'a, Message> {
-    let content = row![icon(Icon::Pin, 14.0, theme::now().hues.ice), text("Solte para fixar").size(theme::TEXT_SM)]
+    let content = row![icon(Icon::Pin, 14.0, theme::now().hues.ice), text(tr("Solte para fixar")).size(theme::TEXT_SM)]
         .spacing(10)
         .align_y(Alignment::Center);
     let zone = container(content).width(Fill).padding([7, 10]).style(move |t: &Theme| theme::drop_zone(t, hot));

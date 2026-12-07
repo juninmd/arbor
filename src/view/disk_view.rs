@@ -66,8 +66,8 @@ pub fn sheet<'a>(dir: &'a Path, nodes: Option<&'a [Node]>) -> Element<'a, Messag
         )
         .push(button(text(tr("Fechar")).size(theme::TEXT_SM)).padding([4, 10]).on_press(Message::CloseOverlay).style(theme::ghost));
     let body: Element<_> = match nodes {
-        None => center(text("Medindo…").size(theme::TEXT_BODY).style(theme::ink3)).width(W).height(H).into(),
-        Some([]) => center(text("Pasta vazia").size(theme::TEXT_BODY).style(theme::ink3)).width(W).height(H).into(),
+        None => center(text(tr("Medindo…")).size(theme::TEXT_BODY).style(theme::ink3)).width(W).height(H).into(),
+        Some([]) => center(text(tr("Pasta vazia")).size(theme::TEXT_BODY).style(theme::ink3)).width(W).height(H).into(),
         Some(list) => {
             let sizes: Vec<u64> = list.iter().map(|n| n.bytes).collect();
             let rects = layout(&sizes, Rect { x: 0.0, y: 0.0, w: W, h: H });

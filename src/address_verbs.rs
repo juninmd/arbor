@@ -4,6 +4,8 @@
 //! Só valem quando o texto não é um lugar que existe (o chamador confere antes): `@x` ou `+x` podem ser nomes
 //! de pasta de verdade, e `>` e `?` são caracteres que o Windows nem aceita em nomes.
 
+use crate::i18n::tr;
+
 /// Resumo dos prefixos, mostrado no título da caixa "Ir para".
 pub const HELP: &str = "> comando · ? buscar · ?? computador · @ texto · + novo";
 
@@ -52,16 +54,17 @@ pub fn parse(text: &str) -> Option<Verb> {
 
 /// Linha de ajuda enquanto digita: o que o Enter vai fazer. `command` é o rótulo do melhor comando, se houver.
 pub fn hint(text: &str, command: Option<&str>) -> Option<String> {
+    let fill = |pt: &'static str, arg: &str| tr(pt).replace("{}", arg);
     Some(match parse(text)? {
         Verb::Command(_) => match command {
-            Some(label) => format!("Enter executa: {label}"),
-            None => "Nenhum comando com esse nome".to_string(),
+            Some(label) => fill("Enter executa: {}", label),
+            None => tr("Nenhum comando com esse nome").to_string(),
         },
-        Verb::Search(q) => format!("Enter busca \"{q}\" nesta pasta e subpastas"),
-        Verb::Everywhere(q) => format!("Enter busca \"{q}\" no computador"),
-        Verb::Content(q) => format!("Enter procura o texto \"{q}\" nos arquivos desta pasta"),
-        Verb::NewFile(n) => format!("Enter cria o arquivo \"{n}\" (termine com / para criar pasta)"),
-        Verb::NewFolder(n) => format!("Enter cria a pasta \"{n}\""),
+        Verb::Search(q) => fill("Enter busca \"{}\" nesta pasta e subpastas", &q),
+        Verb::Everywhere(q) => fill("Enter busca \"{}\" no computador", &q),
+        Verb::Content(q) => fill("Enter procura o texto \"{}\" nos arquivos desta pasta", &q),
+        Verb::NewFile(n) => fill("Enter cria o arquivo \"{}\" (termine com / para criar pasta)", &n),
+        Verb::NewFolder(n) => fill("Enter cria a pasta \"{}\"", &n),
     })
 }
 

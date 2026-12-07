@@ -101,7 +101,7 @@ static EN: LazyLock<Catalog> = LazyLock::new(|| en::TABLE.iter().copied().collec
 static ES: LazyLock<Catalog> = LazyLock::new(|| es::TABLE.iter().copied().collect());
 
 /// Texto no idioma atual; sem tradução, o próprio português.
-pub fn tr(pt: &'static str) -> &'static str {
+pub fn tr(pt: &str) -> &str {
     let catalog = match current() {
         Lang::Pt => return pt,
         Lang::En => &*EN,
@@ -146,6 +146,23 @@ mod tests {
         assert!(missing.is_empty(), "comandos sem tradução: {missing:?}");
     }
 
+    /// Conteúdo de um literal de string que começa em `rest` (logo após a aspa de abertura), sem os escapes.
+    fn literal(rest: &str) -> String {
+        let (mut out, mut chars) = (String::new(), rest.chars());
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => break,
+                '\\' => match chars.next() {
+                    Some('n') => out.push('\n'),
+                    Some(e) => out.push(e),
+                    None => break,
+                },
+                c => out.push(c),
+            }
+        }
+        out
+    }
+
     #[test]
     fn todo_tr_do_codigo_esta_no_catalogo() {
         let known: HashSet<&str> = keys(en::TABLE).into_iter().collect();
@@ -160,10 +177,10 @@ mod tests {
                     let text = std::fs::read_to_string(&p).unwrap();
                     for (i, _) in text.match_indices("tr(\"") {
                         let ident = text[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_');
-                        let rest = &text[i + 4..];
-                        if let (false, Some(end)) = (ident, rest.find('"')) {
-                            if !known.contains(&rest[..end]) {
-                                missing.push(format!("{}: {:?}", p.display(), &rest[..end]));
+                        if !ident {
+                            let key = literal(&text[i + 4..]);
+                            if !known.contains(key.as_str()) {
+                                missing.push(format!("{}: {key:?}", p.display()));
                             }
                         }
                     }
