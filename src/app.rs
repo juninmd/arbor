@@ -694,6 +694,8 @@ pub enum Message {
     PromptSubmit,
     CloseOverlay,
     SettingsTab(usize),
+    /// O sistema mudou entre claro e escuro.
+    SystemTheme(iced::theme::Mode),
     /// Alterna a preferência (ou, com valor, grava essa opção) e volta ao padrão com `None` + reset.
     Pref {
         key: &'static str,
@@ -891,7 +893,8 @@ impl App {
             ),
             None => Task::none(),
         };
-        (app, Task::batch([tasks, resume]))
+        let system = if crate::prefs::flag("theme_auto") { iced::system::theme().map(Message::SystemTheme) } else { Task::none() };
+        (app, Task::batch([tasks, resume, system]))
     }
 
     /// Recria as abas da sessão salva e já começa a listar todas elas.
@@ -1083,8 +1086,9 @@ impl App {
         let stall =
             if self.stall.is_some() { iced::time::every(crate::stall::PERIOD).map(Message::StallTick) } else { Subscription::none() };
         let remote = Subscription::run(instance::requests).map(Message::Remote);
+        let system_theme = iced::system::theme_changes().map(Message::SystemTheme);
         let drives = iced::time::every(DRIVES_EVERY).map(|_| Message::DrivesTick);
-        Subscription::batch(std::iter::once(keys).chain(watchers).chain([fps, stall, motion, updates, drives, remote]))
+        Subscription::batch(std::iter::once(keys).chain(watchers).chain([fps, stall, motion, updates, drives, remote, system_theme]))
     }
 
     // ---------- navegação e listagem ----------
@@ -3081,6 +3085,18 @@ impl App {
             }
             Message::Hashed { path, result } => self.on_hashed(path, result),
             Message::PromptSubmit => self.submit_prompt(),
+            Message::SystemTheme(mode) => match mode {
+                iced::theme::Mode::None => Task::none(),
+                m if crate::prefs::flag("theme_auto") => {
+                    let next = crate::palettes::Palette::for_system(m == iced::theme::Mode::Dark);
+                    if next == self.palette {
+                        Task::none()
+                    } else {
+                        self.set_palette(next)
+                    }
+                }
+                _ => Task::none(),
+            },
             Message::SettingsTab(i) => {
                 if let Overlay::Settings { tab } = &mut self.overlay {
                     *tab = i.min(crate::prefs::TABS.len() - 1);

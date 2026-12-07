@@ -54,6 +54,39 @@ pub const PREFS: &[Pref] = &[
         kind: Kind::Choice { options: &[("pt", "Português"), ("en", "English"), ("es", "Español")], default: "pt" },
     },
     Pref {
+        key: "theme_auto",
+        tab: Tab::Appearance,
+        label: "Tema automático",
+        hint: "Segue o claro e o escuro do sistema, com os temas escolhidos abaixo",
+        kind: Kind::Bool { default: false },
+    },
+    Pref {
+        key: "theme_light",
+        tab: Tab::Appearance,
+        label: "Tema para o sistema claro",
+        hint: "Usado quando o tema automático está ligado",
+        kind: Kind::Choice {
+            options: &[("claro", "Alvorada"), ("claro-canto", "Menta"), ("explorer-claro", "Fluent Claro")],
+            default: "claro",
+        },
+    },
+    Pref {
+        key: "theme_dark",
+        tab: Tab::Appearance,
+        label: "Tema para o sistema escuro",
+        hint: "Usado quando o tema automático está ligado",
+        kind: Kind::Choice {
+            options: &[
+                ("aurora", "Aurora"),
+                ("meia-noite", "Meia-noite"),
+                ("grafite", "Grafite"),
+                ("vidro", "Cristal"),
+                ("explorer-escuro", "Fluent Escuro"),
+            ],
+            default: "aurora",
+        },
+    },
+    Pref {
         key: "vertical_tabs",
         tab: Tab::Appearance,
         label: "Abas na vertical",
@@ -200,8 +233,8 @@ mod tests {
                     missing.push(pt);
                 }
             }
-            // nomes de idioma ficam na própria língua; "10 MB/s" é igual em todas
-            if let (Kind::Choice { options, .. }, false) = (&p.kind, p.key == "lang") {
+            // nomes de idioma e de tema são próprios, não se traduzem; "10 MB/s" é igual em todas
+            if let (Kind::Choice { options, .. }, false) = (&p.kind, p.key == "lang" || p.key.starts_with("theme_")) {
                 missing.extend(
                     options
                         .iter()
