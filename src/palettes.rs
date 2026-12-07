@@ -129,6 +129,12 @@ impl Palette {
         }
     }
 
+    /// Tema escolhido para o claro ou o escuro do sistema (`theme_light` / `theme_dark`).
+    pub fn for_system(dark: bool) -> Palette {
+        let (key, fallback) = if dark { ("theme_dark", Palette::Aurora) } else { ("theme_light", Palette::Light) };
+        crate::session::setting(key).and_then(|v| Palette::from_id(&v)).filter(|p| p.is_dark() == dark).unwrap_or(fallback)
+    }
+
     pub fn from_id(id: &str) -> Option<Palette> {
         ALL.into_iter().find(|p| p.id() == id.trim())
     }
@@ -357,6 +363,18 @@ mod tests {
             for (nome, cor) in [("ink", k.ink), ("ink2", k.ink2), ("ink3", k.ink3)] {
                 let c = contrast(cor, k.void);
                 assert!(c >= 4.5, "{}: {nome} com contraste {c:.2} sobre o fundo", p.name());
+            }
+        }
+    }
+
+    #[test]
+    fn opcoes_do_tema_automatico_respeitam_claro_e_escuro() {
+        for key in ["theme_light", "theme_dark"] {
+            let dark = key == "theme_dark";
+            let crate::prefs::Kind::Choice { options, default } = &crate::prefs::find(key).unwrap().kind else { panic!() };
+            for (id, _) in options.iter().copied().chain([(*default, "")]) {
+                let p = Palette::from_id(id).unwrap_or_else(|| panic!("{key}: id {id} inexistente"));
+                assert_eq!(p.is_dark(), dark, "{key}: {id} no modo errado");
             }
         }
     }

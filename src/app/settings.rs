@@ -34,6 +34,9 @@ impl App {
                 self.persist();
             }
             "lang" => crate::i18n::apply(value),
+            // ao ligar, já adota o tema do modo atual do sistema
+            "theme_auto" if on => return iced::system::theme().map(Message::SystemTheme),
+            "theme_light" | "theme_dark" if prefs::flag("theme_auto") => return iced::system::theme().map(Message::SystemTheme),
             _ => {}
         }
         Task::none()

@@ -289,4 +289,12 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Vidro com aurora", "Glass with aurora"),
     ("Escuros sólidos", "Solid dark"),
     ("Claros", "Light"),
+    ("Tema automático", "Automatic theme"),
+    (
+        "Segue o claro e o escuro do sistema, com os temas escolhidos abaixo",
+        "Follows the system light and dark modes, using the themes chosen below",
+    ),
+    ("Tema para o sistema claro", "Theme for light system mode"),
+    ("Tema para o sistema escuro", "Theme for dark system mode"),
+    ("Usado quando o tema automático está ligado", "Used when automatic theme is on"),
 ];

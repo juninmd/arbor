@@ -113,7 +113,7 @@ fn control<'a>(p: &'static Pref) -> Element<'a, Message> {
             for (value, label) in options.iter() {
                 let picked = now == *value;
                 // nomes de idioma ficam na própria língua
-                let shown = if p.key == "lang" { (*label).to_string() } else { tr(label).to_string() };
+                let shown = if p.key == "lang" || p.key.starts_with("theme_") { (*label).to_string() } else { tr(label).to_string() };
                 r = r.push(
                     button(text(shown).size(theme::TEXT_SM).wrapping(Wrapping::None))
                         .padding([5, 10])
