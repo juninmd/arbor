@@ -17,6 +17,10 @@ pub const ALL: [Col; 5] = [Col::Kind, Col::Size, Col::Modified, Col::Created, Co
 pub const LAZY: [Col; 2] = [Col::Created, Col::Dims];
 pub const MIN_W: f32 = 40.0;
 pub const MAX_W: f32 = 400.0;
+/// Largura que o nome mantém antes de as colunas começarem a sumir (ícone, nome e margens).
+const NAME_MIN: f32 = 220.0;
+/// Alça de arraste e espaçamento ao lado de cada coluna.
+const GRIP_W: f32 = 10.0;
 
 impl Col {
     fn index(self) -> usize {
@@ -77,6 +81,23 @@ impl Columns {
         self.width[c.index()] = if w.is_finite() { w.clamp(MIN_W, MAX_W) } else { c.default_width() };
     }
 
+    /// As colunas que cabem em `avail` px de lista: o nome guarda `NAME_MIN` e as da direita saem primeiro
+    /// (Dimensões, Criado, Modificado, Tamanho, Tipo). Só a exibição muda; a escolha do usuário não é alterada.
+    pub fn fitted(&self, avail: f32) -> Columns {
+        let mut out = self.clone();
+        let mut used: f32 = ALL.iter().filter(|c| out.shown(**c)).map(|c| out.width(*c) + GRIP_W).sum();
+        for c in ALL.iter().rev() {
+            if used <= (avail - NAME_MIN).max(0.0) {
+                break;
+            }
+            if out.shown(*c) {
+                used -= out.width(*c) + GRIP_W;
+                out.show[c.index()] = false;
+            }
+        }
+        out
+    }
+
     pub fn file() -> Option<PathBuf> {
         dirs::config_dir().map(|d| d.join("arbor").join("columns"))
     }
@@ -122,6 +143,17 @@ mod tests {
         let c = Columns::load(Some(&f));
         assert!(!c.shown(Col::Kind) && c.shown(Col::Size));
         assert_eq!(c.width(Col::Modified), 160.0);
+    }
+
+    #[test]
+    fn lista_estreita_esconde_as_colunas_da_direita_primeiro() {
+        let c = Columns::default();
+        assert_eq!(c.fitted(2000.0), c, "com espaço nada some");
+        let narrow = c.fitted(420.0);
+        assert!(!narrow.shown(Col::Modified) && narrow.shown(Col::Kind), "Modificado sai antes de Tipo");
+        let tiny = c.fitted(100.0);
+        assert!(ALL.iter().all(|col| !tiny.shown(*col)), "sem espaço fica só o nome");
+        assert!(c.shown(Col::Modified), "o original não muda");
     }
 
     #[test]
