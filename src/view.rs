@@ -35,6 +35,7 @@ mod sidebar_view;
 mod unified_side;
 
 mod props_view;
+mod settings_view;
 
 pub const OVERSCAN: usize = 8;
 /// Alça entre a área de arquivos e o painel de detalhes: 1 px visível, 7 px para pegar com o mouse.
@@ -137,14 +138,25 @@ fn pane(app: &App, index: usize) -> Element<'_, Message> {
         }
         content = content.push(toolbar(app, tab));
     }
-    let framed =
-        container(content.push(body)).width(Fill).height(Fill).clip(true).style(move |t: &Theme| theme::glass(t, is_active && app.dual));
+    // a aba que entra surge do fundo: uma película da cor do painel some em 140 ms
+    let veil = 1.0 - app.motion.content(Instant::now());
+    // sempre em stack: trocar a estrutura no fim da animação perderia a rolagem da lista
+    let film = container(space()).width(Fill).height(Fill).style(move |t: &Theme| container::Style {
+        background: (veil > 0.0).then(|| theme::alpha(theme::tokens(t).surface, 0.6 * veil).into()),
+        ..Default::default()
+    });
+    let content: Element<_> = stack![content.push(body), film].into();
+    let framed = container(content).width(Fill).height(Fill).clip(true).style(move |t: &Theme| theme::glass(t, is_active && app.dual));
     mouse_area(framed).on_press(Message::FocusPane(index)).into()
 }
 
 fn tabs_bar<'a>(app: &App, p: &'a Pane, pane: usize, pane_active: bool) -> Element<'a, Message> {
     let mut r = Row::new().spacing(4).align_y(Alignment::Center);
+    let now = Instant::now();
     for (i, tab) in p.tabs.iter().enumerate() {
+        for (title, frac) in app.motion.closing_at(pane, i, now) {
+            r = r.push(chrome_view::ghost(title, frac, 140.0, 30.0));
+        }
         let selected = i == p.active;
         let color = if selected { theme::now().hues.ice } else { theme::now().ink3 };
         let ic = if tab.locked { Icon::Lock } else { Icon::Folder };
@@ -945,6 +957,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
             return Some(stack![scrim(t), container(opaque(card)).center_x(Fill).padding(Padding::new(0.0).top(90.0 + lift))].into());
         }
         Overlay::DiskUsage { dir, nodes } => disk_view::sheet(dir, nodes.as_deref()),
+        Overlay::Settings { tab } => settings_view::sheet(*tab, app.window),
         Overlay::Properties { path, props, preview } => props_view::sheet(path, props.as_deref(), preview.as_ref()),
         Overlay::Prompt { kind, value } => {
             let input = text_input("", value)

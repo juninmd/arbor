@@ -15,6 +15,9 @@ const PANEL_MS: u64 = 220;
 const NOTICE_MS: u64 = 240;
 const TAB_MS: u64 = 200;
 const SIDEBAR_MS: u64 = 180;
+/// Aba que fecha encolhe; o conteúdo da aba que ficou ativa surge do fundo.
+const CLOSE_MS: u64 = 160;
+const SWITCH_MS: u64 = 140;
 /// ~60 quadros por segundo enquanto alguma animação corre.
 pub const FRAME: Duration = Duration::from_millis(16);
 
@@ -26,6 +29,11 @@ pub struct Motion {
     /// Abas que acabaram de abrir e quando; o resto já está inteiro.
     tab_born: HashMap<u64, Instant>,
     tab_seen: Option<HashSet<u64>>,
+    /// Abas que acabaram de fechar: (painel, posição que ocupavam, título, quando).
+    tab_closing: Vec<(usize, usize, String, Instant)>,
+    /// Aba ativa de cada painel e o instante da última troca.
+    active_seen: Vec<u64>,
+    switched: Option<Instant>,
 }
 
 impl Default for Motion {
@@ -37,12 +45,24 @@ impl Default for Motion {
             sidebar: anim(SIDEBAR_MS),
             tab_born: HashMap::new(),
             tab_seen: None,
+            tab_closing: Vec::new(),
+            active_seen: Vec::new(),
+            switched: None,
         }
     }
 }
 
 fn reduced() -> bool {
-    std::env::var_os("ARBOR_NO_ANIM").is_some()
+    std::env::var_os("ARBOR_NO_ANIM").is_some() || !crate::prefs::flag("animations")
+}
+
+fn within(since: Instant, at: Instant, ms: u64) -> bool {
+    at.saturating_duration_since(since) < Duration::from_millis(ms)
+}
+
+fn ease_out(since: Instant, at: Instant, ms: u64) -> f32 {
+    let t = (at.saturating_duration_since(since).as_secs_f32() / (ms as f32 / 1000.0)).clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
 }
 
 fn anim(ms: u64) -> Animation<bool> {
@@ -57,6 +77,8 @@ impl Motion {
             || self.notices.is_animating(at)
             || self.sidebar.is_animating(at)
             || self.tab_born.values().any(|b| at.saturating_duration_since(*b) < Duration::from_millis(TAB_MS))
+            || self.tab_closing.iter().any(|c| within(c.3, at, CLOSE_MS))
+            || self.switched.is_some_and(|b| within(b, at, SWITCH_MS))
     }
 
     pub fn set_sidebar(&mut self, open: bool, at: Instant) {
@@ -89,6 +111,36 @@ impl Motion {
         let Some(born) = self.tab_born.get(&id) else { return 1.0 };
         let t = (at.saturating_duration_since(*born).as_secs_f32() / (TAB_MS as f32 / 1000.0)).clamp(0.0, 1.0);
         1.0 - (1.0 - t).powi(3)
+    }
+
+    /// A aba `index` do painel acabou de sair: fica um fantasma que encolhe no lugar dela.
+    pub fn tab_closed(&mut self, pane: usize, index: usize, title: String, at: Instant) {
+        if !reduced() {
+            self.tab_closing.push((pane, index, title, at));
+        }
+    }
+
+    /// Fantasmas de abas fechadas na posição `index` do painel: (título, fração restante 1 → 0).
+    pub fn closing_at(&self, pane: usize, index: usize, at: Instant) -> Vec<(&str, f32)> {
+        self.tab_closing
+            .iter()
+            .filter(|c| c.0 == pane && c.1 == index && within(c.3, at, CLOSE_MS))
+            .map(|c| (c.2.as_str(), 1.0 - ease_out(c.3, at, CLOSE_MS)))
+            .collect()
+    }
+
+    /// Guarda a aba ativa de cada painel; trocar de aba ou de painel recomeça o surgir do conteúdo.
+    pub fn observe_active(&mut self, ids: Vec<u64>, at: Instant) {
+        if !self.active_seen.is_empty() && self.active_seen != ids && !reduced() {
+            self.switched = Some(at);
+        }
+        self.active_seen = ids;
+        self.tab_closing.retain(|c| within(c.3, at, CLOSE_MS));
+    }
+
+    /// 0 → 1 enquanto o conteúdo da aba nova surge; 1 em repouso.
+    pub fn content(&self, at: Instant) -> f32 {
+        self.switched.map_or(1.0, |b| ease_out(b, at, SWITCH_MS))
     }
 
     /// Um diálogo novo (ou de outro tipo) abriu: recomeça a entrada do zero.
@@ -142,6 +194,7 @@ impl App {
         self.motion.set_sidebar(self.sidebar_hide && self.sidebar_hover, now);
         let ids: Vec<u64> = self.panes.iter().flat_map(|p| p.tabs.iter().map(|t| t.id)).collect();
         self.motion.observe_tabs(&ids, now);
+        self.motion.observe_active(self.panes.iter().map(|p| p.tab().id).collect(), now);
         let notices =
             !self.jobs.is_empty() || !self.cards.items.is_empty() || self.toast.is_some() || !matches!(self.update, UpdateState::Idle);
         self.motion.set_notices(notices, now);
@@ -177,6 +230,34 @@ mod tests {
         assert!(reduced() || (mid > 0.0 && mid < 1.0), "no meio da entrada: {mid}");
         assert_eq!(m.tab_open(2, t0 + Duration::from_millis(TAB_MS + 5)), 1.0);
         assert!(!m.animating(t0 + Duration::from_millis(TAB_MS + 5)));
+    }
+
+    #[test]
+    fn closed_tab_leaves_a_ghost_that_shrinks_away() {
+        let t0 = Instant::now();
+        let mut m = Motion::default();
+        m.tab_closed(0, 1, "a".into(), t0);
+        if reduced() {
+            assert!(m.closing_at(0, 1, t0).is_empty());
+            return;
+        }
+        assert_eq!(m.closing_at(0, 1, t0)[0].1, 1.0);
+        assert!(m.closing_at(0, 2, t0).is_empty(), "só na posição que ocupava");
+        let end = t0 + Duration::from_millis(CLOSE_MS + 5);
+        assert!(m.closing_at(0, 1, end).is_empty() && !m.animating(end));
+    }
+
+    #[test]
+    fn switching_tabs_fades_content_in_but_first_read_does_not() {
+        let t0 = Instant::now();
+        let mut m = Motion::default();
+        m.observe_active(vec![1], t0);
+        assert_eq!(m.content(t0), 1.0);
+        m.observe_active(vec![2], t0);
+        assert!(reduced() || m.content(t0) < 0.01);
+        let end = t0 + Duration::from_millis(SWITCH_MS + 5);
+        assert_eq!(m.content(end), 1.0);
+        assert!(!m.animating(end));
     }
 
     #[test]

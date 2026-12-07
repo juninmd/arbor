@@ -202,7 +202,7 @@ fluidez de quadros em GPU real (a máquina de teste não tem GPU) e disco NVMe.
 
 ## Linha de comando
 
-`arbor --json ls [pasta] [--all]` imprime um objeto JSON por linha (`name`, `path`, `kind`, `size`, `modified` em segundos Unix, `hidden`), na ordem natural da interface. Sem janela; sai com 1 se a pasta não abre e 2 se o uso estiver errado.
+`arbor --json ls [pasta] [--all]` imprime um objeto JSON por linha (`name`, `path`, `kind`, `size`, `modified` em segundos Unix, `hidden`; `modified` é `null` se o sistema não informa a data), na ordem natural da interface. Sem janela; sai com 1 se a pasta não abre e 2 se o uso estiver errado.
 
 ## Instalação
 

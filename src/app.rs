@@ -19,6 +19,7 @@ mod properties;
 pub mod rate;
 mod repos;
 mod select;
+mod settings;
 mod sync_nav;
 mod tabs;
 mod trash_view;
@@ -487,6 +488,10 @@ pub enum Overlay {
         dir: PathBuf,
         nodes: Option<Vec<arbor_core::treemap::Node>>,
     },
+    /// Janela de Configurações, na aba `prefs::TABS[tab]`.
+    Settings {
+        tab: usize,
+    },
     Properties {
         path: PathBuf,
         props: Option<Vec<(String, String)>>,
@@ -688,6 +693,14 @@ pub enum Message {
     PromptChanged(String),
     PromptSubmit,
     CloseOverlay,
+    SettingsTab(usize),
+    /// Alterna a preferência (ou, com valor, grava essa opção) e volta ao padrão com `None` + reset.
+    Pref {
+        key: &'static str,
+        value: Option<String>,
+    },
+    PrefReset(&'static str),
+    PickTheme(crate::palettes::Palette),
     PreviewLoaded {
         path: PathBuf,
         content: Preview,
@@ -2107,6 +2120,10 @@ impl App {
                     Message::Info,
                 )
             }
+            Cmd::Settings => {
+                self.overlay = Overlay::Settings { tab: 0 };
+                Task::none()
+            }
             Cmd::ToggleFps => {
                 self.fps = if self.fps.is_some() { None } else { Some(Fps::default()) };
                 Task::none()
@@ -2344,6 +2361,7 @@ impl App {
         }
         let p = &mut self.panes[pane];
         let tab = p.tabs.remove(index);
+        self.motion.tab_closed(pane, index, tab.title(), Instant::now());
         self.closed.push((pane, tab.path, tab.grid));
         if self.closed.len() > 30 {
             self.closed.remove(0);
@@ -2584,6 +2602,15 @@ impl App {
                 }
                 return Task::none();
             }
+            Overlay::Settings { tab } => {
+                match named {
+                    Some(Named::Escape) => self.overlay = Overlay::None,
+                    Some(Named::ArrowRight) => *tab = (*tab + 1) % crate::prefs::TABS.len(),
+                    Some(Named::ArrowLeft) => *tab = (*tab + crate::prefs::TABS.len() - 1) % crate::prefs::TABS.len(),
+                    _ => {}
+                }
+                return Task::none();
+            }
             Overlay::Properties { .. } => {
                 if matches!(named, Some(Named::Escape | Named::Enter)) {
                     self.overlay = Overlay::None;
@@ -2659,6 +2686,7 @@ impl App {
                     (".", true) if mac => Some(Cmd::ToggleHidden),
                     ("o", false) if mac && !captured => Some(Cmd::Open),
                     ("k", false) => Some(Cmd::Jump),
+                    (",", false) => Some(Cmd::Settings),
                     ("=" | "+", _) => Some(Cmd::ZoomIn),
                     ("-", _) => Some(Cmd::ZoomOut),
                     ("c", true) => Some(Cmd::CopyPath),
@@ -3055,6 +3083,15 @@ impl App {
             }
             Message::Hashed { path, result } => self.on_hashed(path, result),
             Message::PromptSubmit => self.submit_prompt(),
+            Message::SettingsTab(i) => {
+                if let Overlay::Settings { tab } = &mut self.overlay {
+                    *tab = i.min(crate::prefs::TABS.len() - 1);
+                }
+                Task::none()
+            }
+            Message::Pref { key, value } => self.set_pref(key, value),
+            Message::PrefReset(key) => self.reset_pref(key),
+            Message::PickTheme(p) => self.set_palette(p),
             Message::CloseOverlay => {
                 self.overlay = Overlay::None;
                 Task::none()
