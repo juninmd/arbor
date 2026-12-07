@@ -25,6 +25,13 @@ pub fn reveal<'a>(e: impl Into<Element<'a, Message>>, frac: f32, full: f32, hori
     }
 }
 
+/// Fantasma de uma aba que acabou de fechar: só o título, encolhendo até sumir.
+pub fn ghost<'a>(title: &str, frac: f32, full: f32, h: f32) -> Element<'a, Message> {
+    let label =
+        container(text(shorten(title, 26)).size(theme::TEXT_BODY).wrapping(Wrapping::None)).padding(Padding::from([0, 12])).center_y(h);
+    reveal(label, frac, full, true)
+}
+
 pub const TITLE_H: f32 = 40.0;
 const TAB_W: f32 = 210.0;
 const EDGE: f32 = 5.0;
@@ -54,7 +61,11 @@ fn title_tabs(app: &App) -> Element<'_, Message> {
     let pane = app.active;
     let p = &app.panes[pane];
     let mut r = Row::new().align_y(Alignment::End);
+    let now = Instant::now();
     for (i, tab) in p.tabs.iter().enumerate() {
+        for (title, frac) in app.motion.closing_at(pane, i, now) {
+            r = r.push(ghost(title, frac, TAB_W, 34.0));
+        }
         let selected = i == p.active;
         let close = button(icon(Icon::WinClose, 12.0, theme::now().ink2))
             .padding(6)
@@ -87,6 +98,9 @@ fn title_tabs(app: &App) -> Element<'_, Message> {
         .height(30)
         .on_press(Message::NewTabIn(pane))
         .style(theme::ghost);
+    for (title, frac) in app.motion.closing_at(pane, p.tabs.len(), now) {
+        r = r.push(ghost(title, frac, TAB_W, 34.0));
+    }
     r = r.push(container(add).padding(Padding::new(0.0).left(6.0).bottom(3.0)));
     scrollable(r).direction(super::thin_horizontal()).style(theme::scrollbar).into()
 }
