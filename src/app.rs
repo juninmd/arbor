@@ -2342,6 +2342,7 @@ impl App {
         }
         let p = &mut self.panes[pane];
         let tab = p.tabs.remove(index);
+        self.motion.tab_closed(pane, index, tab.title(), Instant::now());
         self.closed.push((pane, tab.path, tab.grid));
         if self.closed.len() > 30 {
             self.closed.remove(0);
