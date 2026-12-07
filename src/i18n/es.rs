@@ -267,7 +267,6 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Configurações", "Configuración"),
     ("Configurações…", "Configuración…"),
     ("troca de aba", "cambia de pestaña"),
-    ("fecha", "cierra"),
     ("Tudo é salvo na hora", "Todo se guarda al instante"),
     ("Ligado", "Activado"),
     ("Desligado", "Desactivado"),

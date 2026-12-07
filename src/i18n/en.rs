@@ -258,7 +258,6 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Configurações", "Settings"),
     ("Configurações…", "Settings…"),
     ("troca de aba", "switches tab"),
-    ("fecha", "closes"),
     ("Tudo é salvo na hora", "Everything is saved instantly"),
     ("Ligado", "On"),
     ("Desligado", "Off"),
