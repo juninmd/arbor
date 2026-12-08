@@ -371,7 +371,7 @@ impl Cmd {
             Cmd::ToggleExtensions => "Mostrar/ocultar extensões",
             Cmd::FolderSizes => "Ligar/desligar tamanho das pastas",
             Cmd::NameIndex => "Ligar/desligar índice de nomes (busca no computador)",
-            Cmd::Language => "Idioma: alternar (português, English, español)",
+            Cmd::Language => "Idioma: alternar",
             Cmd::ToggleGrid => "Alternar lista/miniaturas",
             Cmd::ColKind => "Coluna Tipo",
             Cmd::ColSize => "Coluna Tamanho",

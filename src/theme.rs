@@ -8,11 +8,14 @@ use iced::{border, gradient, Background, Border, Color, Font, Radians, Shadow, T
 
 // ---------- fontes (OFL, embutidas em assets/fonts) ----------
 
-pub const FONTS: [&[u8]; 4] = [
+pub const FONTS: [&[u8]; 6] = [
     include_bytes!("../assets/fonts/Manrope-Medium.ttf"),
     include_bytes!("../assets/fonts/Manrope-Bold.ttf"),
     include_bytes!("../assets/fonts/Sora-SemiBold.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
+    // reserva para chinês, japonês e coreano: só os glifos da interface; nomes de arquivo caem nas fontes do sistema
+    include_bytes!("../assets/fonts/NotoSansSC-Medium-subset.otf"),
+    include_bytes!("../assets/fonts/NotoSansKR-Medium-subset.otf"),
 ];
 
 pub const UI: Font = Font { weight: iced::font::Weight::Medium, ..Font::with_name("Manrope") };

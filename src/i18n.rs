@@ -1,84 +1,111 @@
-//! Idiomas da interface: português (texto-fonte no código), inglês e espanhol. A chave de cada tradução é o próprio
-//! texto em português, então `tr("Copiar")` devolve o texto do idioma atual e, se faltar tradução, o português.
+//! Idiomas da interface: português (texto-fonte no código), inglês, espanhol, francês, alemão, italiano, russo,
+//! chinês simplificado, japonês e coreano. A chave de cada tradução é o próprio texto em português, então
+//! `tr("Copiar")` devolve o texto do idioma atual e, se faltar tradução, o português.
 //! Os testes garantem catálogos com as mesmas chaves e que todo comando e todo `tr("…")` do código está traduzido.
 
+mod de;
 mod en;
 mod es;
+mod fr;
+mod it;
+mod ja;
+mod ko;
+mod ru;
+mod zh;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::LazyLock;
 
 pub const SETTING: &str = "lang";
+/// Valor da configuração que segue o idioma do sistema.
+pub const AUTO: &str = "auto";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
     Pt,
     En,
     Es,
+    Fr,
+    De,
+    It,
+    Ru,
+    Zh,
+    Ja,
+    Ko,
 }
 
+pub const ALL: [Lang; 10] = [Lang::Pt, Lang::En, Lang::Es, Lang::Fr, Lang::De, Lang::It, Lang::Ru, Lang::Zh, Lang::Ja, Lang::Ko];
+
 impl Lang {
-    fn code(self) -> &'static str {
+    pub fn code(self) -> &'static str {
         match self {
             Lang::Pt => "pt",
             Lang::En => "en",
             Lang::Es => "es",
+            Lang::Fr => "fr",
+            Lang::De => "de",
+            Lang::It => "it",
+            Lang::Ru => "ru",
+            Lang::Zh => "zh",
+            Lang::Ja => "ja",
+            Lang::Ko => "ko",
         }
     }
 
+    /// Nome na própria língua.
     pub fn name(self) -> &'static str {
         match self {
             Lang::Pt => "Português",
             Lang::En => "English",
             Lang::Es => "Español",
+            Lang::Fr => "Français",
+            Lang::De => "Deutsch",
+            Lang::It => "Italiano",
+            Lang::Ru => "Русский",
+            Lang::Zh => "简体中文",
+            Lang::Ja => "日本語",
+            Lang::Ko => "한국어",
         }
     }
 
     fn from_code(code: &str) -> Option<Lang> {
-        [Lang::Pt, Lang::En, Lang::Es].into_iter().find(|l| l.code() == code)
+        ALL.into_iter().find(|l| l.code() == code)
     }
 
     fn next(self) -> Lang {
-        match self {
-            Lang::Pt => Lang::En,
-            Lang::En => Lang::Es,
-            Lang::Es => Lang::Pt,
-        }
+        ALL[(self as usize + 1) % ALL.len()]
     }
 }
 
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
 pub fn current() -> Lang {
-    match CURRENT.load(Ordering::Relaxed) {
-        1 => Lang::En,
-        2 => Lang::Es,
-        _ => Lang::Pt,
-    }
+    ALL[(CURRENT.load(Ordering::Relaxed) as usize).min(ALL.len() - 1)]
 }
 
 fn set(l: Lang) {
     CURRENT.store(l as u8, Ordering::Relaxed);
 }
 
-/// Idioma pelo valor de LANG/LC_ALL: `pt…` e vazio/C/POSIX ficam em português (como sempre foi), `es…` em
-/// espanhol, qualquer outro em inglês.
+/// Idioma pelo valor de LANG/LC_ALL: `pt…` e vazio/C/POSIX ficam em português (como sempre foi), os demais
+/// idiomas com catálogo pelo prefixo (`zh_TW` também cai no chinês simplificado) e qualquer outro em inglês.
 pub fn detect(env: &str) -> Lang {
     let lang = env.trim().to_ascii_lowercase();
-    match lang.as_str() {
-        "" | "c" | "posix" => Lang::Pt,
-        l if l.starts_with("pt") => Lang::Pt,
-        l if l.starts_with("es") => Lang::Es,
-        _ => Lang::En,
+    if matches!(lang.as_str(), "" | "c" | "posix") {
+        return Lang::Pt;
     }
+    ALL.into_iter().find(|l| *l != Lang::En && lang.starts_with(l.code())).unwrap_or(Lang::En)
 }
 
-/// Idioma escolhido (configuração `lang`), senão o do sistema.
-pub fn init() {
-    let saved = crate::session::setting(SETTING).and_then(|c| Lang::from_code(&c));
+fn system() -> Lang {
     let env = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).unwrap_or_default();
-    set(saved.unwrap_or_else(|| detect(&env)));
+    detect(&env)
+}
+
+/// Idioma escolhido (configuração `lang`); sem escolha ou em `auto`, o do sistema.
+pub fn init() {
+    apply(&crate::session::setting(SETTING).unwrap_or_default());
 }
 
 /// Troca para o próximo idioma e guarda a escolha.
@@ -88,55 +115,92 @@ pub fn cycle() -> Result<Lang, String> {
     crate::session::set_setting(SETTING, next.code()).map(|()| next)
 }
 
-/// Aplica o idioma de um código (`pt`, `en`, `es`) sem gravar: a janela de Configurações grava por conta própria.
+/// Aplica o idioma de um código (`pt`, `en`, `zh`…) ou `auto` (o do sistema) sem gravar: a janela de Configurações
+/// grava por conta própria.
 pub fn apply(code: &str) {
-    if let Some(l) = Lang::from_code(code) {
-        set(l);
-    }
+    set(Lang::from_code(code).unwrap_or_else(system));
 }
 
 type Catalog = HashMap<&'static str, &'static str>;
+type Table = &'static [(&'static str, &'static str)];
 
-static EN: LazyLock<Catalog> = LazyLock::new(|| en::TABLE.iter().copied().collect());
-static ES: LazyLock<Catalog> = LazyLock::new(|| es::TABLE.iter().copied().collect());
+fn table(l: Lang) -> Option<Table> {
+    Some(match l {
+        Lang::Pt => return None,
+        Lang::En => en::TABLE,
+        Lang::Es => es::TABLE,
+        Lang::Fr => fr::TABLE,
+        Lang::De => de::TABLE,
+        Lang::It => it::TABLE,
+        Lang::Ru => ru::TABLE,
+        Lang::Zh => zh::TABLE,
+        Lang::Ja => ja::TABLE,
+        Lang::Ko => ko::TABLE,
+    })
+}
+
+static CATALOGS: LazyLock<Vec<Option<Catalog>>> =
+    LazyLock::new(|| ALL.iter().map(|l| table(*l).map(|t| t.iter().copied().collect())).collect());
 
 /// Texto no idioma atual; sem tradução, o próprio português.
 pub fn tr(pt: &str) -> &str {
-    let catalog = match current() {
-        Lang::Pt => return pt,
-        Lang::En => &*EN,
-        Lang::Es => &*ES,
-    };
-    catalog.get(pt).copied().unwrap_or(pt)
+    match &CATALOGS[current() as usize] {
+        Some(catalog) => catalog.get(pt).copied().unwrap_or(pt),
+        None => pt,
+    }
 }
 
 #[cfg(test)]
 pub fn translated(pt: &str) -> bool {
-    EN.contains_key(pt) && ES.contains_key(pt)
+    CATALOGS.iter().flatten().all(|c| c.contains_key(pt))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::prefs;
     use std::collections::HashSet;
 
     fn keys(t: &[(&'static str, &'static str)]) -> Vec<&'static str> {
         t.iter().map(|(k, _)| *k).collect()
     }
 
+    fn tables() -> Vec<(Lang, Table)> {
+        ALL.into_iter().filter_map(|l| table(l).map(|t| (l, t))).collect()
+    }
+
     #[test]
     fn catalogos_tem_as_mesmas_chaves_sem_repeticao_nem_vazio() {
-        let (en, es) = (keys(en::TABLE), keys(es::TABLE));
-        assert_eq!(en.iter().collect::<HashSet<_>>().len(), en.len(), "chave repetida no inglês");
-        assert_eq!(es.iter().collect::<HashSet<_>>().len(), es.len(), "chave repetida no espanhol");
-        let (a, b): (HashSet<&str>, HashSet<&str>) = (en.iter().copied().collect(), es.iter().copied().collect());
-        let diff: Vec<&str> = a.symmetric_difference(&b).copied().collect();
-        assert!(diff.is_empty(), "chave só num dos catálogos: {diff:?}");
-        for (k, v) in en::TABLE.iter().chain(es::TABLE) {
-            assert!(!v.trim().is_empty(), "tradução vazia de {k:?}");
-            assert_eq!(k.matches("{}").count(), v.matches("{}").count(), "marcadores {{}} diferentes em {k:?}");
+        let reference: HashSet<&str> = keys(en::TABLE).into_iter().collect();
+        assert_eq!(reference.len(), en::TABLE.len(), "chave repetida no inglês");
+        for (lang, t) in tables() {
+            let own: HashSet<&str> = keys(t).into_iter().collect();
+            assert_eq!(own.len(), t.len(), "chave repetida em {lang:?}");
+            let diff: Vec<&&str> = own.symmetric_difference(&reference).collect();
+            assert!(diff.is_empty(), "chave só num dos catálogos ({lang:?}): {diff:?}");
+            for (k, v) in t {
+                assert!(!v.trim().is_empty(), "tradução vazia de {k:?} em {lang:?}");
+                assert_eq!(k.matches("{}").count(), v.matches("{}").count(), "marcadores {{}} diferentes em {k:?} ({lang:?})");
+                assert_eq!(k.matches('\n').count(), v.matches('\n').count(), "quebras de linha diferentes em {k:?} ({lang:?})");
+            }
         }
         assert!(en::TABLE.iter().all(|(k, v)| k != v), "texto em inglês igual ao português: falta traduzir");
+    }
+
+    #[test]
+    fn todo_idioma_tem_nome_e_codigo_unicos_e_o_ciclo_passa_por_todos() {
+        let codes: HashSet<_> = ALL.iter().map(|l| l.code()).collect();
+        assert_eq!(codes.len(), ALL.len());
+        assert!(ALL.iter().all(|l| Lang::from_code(l.code()) == Some(*l) && !l.name().is_empty()));
+        let mut l = Lang::Pt;
+        for _ in 0..ALL.len() {
+            l = l.next();
+        }
+        assert_eq!(l, Lang::Pt);
+        assert!(crate::prefs::find(SETTING).is_some_and(|p| {
+            let prefs::Kind::Choice { options, .. } = &p.kind else { return false };
+            options.len() == ALL.len() + 1 && ALL.iter().all(|l| options.iter().any(|(v, _)| *v == l.code())) && options[0].0 == AUTO
+        }));
     }
 
     #[test]
@@ -191,13 +255,19 @@ mod tests {
     }
 
     #[test]
-    fn detecta_pelo_ambiente_e_troca_em_ciclo() {
+    fn detecta_pelo_ambiente() {
         assert_eq!(detect("pt_BR.UTF-8"), Lang::Pt);
         assert_eq!(detect("es_MX.UTF-8"), Lang::Es);
         assert_eq!(detect("en_US.UTF-8"), Lang::En);
-        assert_eq!(detect("de_DE"), Lang::En);
+        assert_eq!(detect("fr_CA.UTF-8"), Lang::Fr);
+        assert_eq!(detect("de_DE"), Lang::De);
+        assert_eq!(detect("it_IT.UTF-8"), Lang::It);
+        assert_eq!(detect("ru_RU.UTF-8"), Lang::Ru);
+        assert_eq!((detect("zh_CN.UTF-8"), detect("zh_TW.UTF-8")), (Lang::Zh, Lang::Zh));
+        assert_eq!(detect("ja_JP.UTF-8"), Lang::Ja);
+        assert_eq!(detect("ko_KR.UTF-8"), Lang::Ko);
+        assert_eq!(detect("nl_NL"), Lang::En, "sem catálogo, inglês");
         assert_eq!((detect(""), detect("C"), detect("POSIX")), (Lang::Pt, Lang::Pt, Lang::Pt));
-        assert_eq!(Lang::Pt.next().next().next(), Lang::Pt);
     }
 
     #[test]

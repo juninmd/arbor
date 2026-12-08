@@ -1,8 +1,9 @@
 Sora: Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
 Manrope: Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)
 JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Noto Sans SC e Noto Sans KR: Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' (https://github.com/notofonts/noto-cjk)
 
-Subconjuntos (latim) e instâncias estáticas gerados a partir das fontes variáveis do Google Fonts.
+Subconjuntos (latim; no caso das Noto Sans, só os glifos do texto da interface em chinês, japonês e coreano) e instâncias estáticas gerados a partir das fontes variáveis do Google Fonts.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
