@@ -73,9 +73,9 @@ mod tests {
             Handle::Rgba { pixels, .. } => pixels.to_vec(),
             _ => panic!("esperava RGBA"),
         };
-        let aurora = px(Palette::Aurora);
-        for p in crate::palettes::ALL.into_iter().filter(|p| *p != Palette::Aurora) {
-            assert_ne!(px(p), aurora, "{} igual ao Aurora", p.name());
+        let aurora = px(Palette::Arbor);
+        for p in crate::palettes::ALL.into_iter().filter(|p| *p != Palette::Arbor) {
+            assert_ne!(px(p), aurora, "{} igual ao Arbor", p.name());
         }
     }
 }

@@ -87,6 +87,7 @@ pub enum Cmd {
     GroupModified,
     GroupSize,
     ToggleTheme,
+    ThemeArbor,
     ThemeAurora,
     ThemeLight,
     ThemeMidnight,
@@ -229,6 +230,7 @@ pub const ALL: &[Cmd] = &[
     Cmd::GroupModified,
     Cmd::GroupSize,
     Cmd::ToggleTheme,
+    Cmd::ThemeArbor,
     Cmd::ThemeAurora,
     Cmd::ThemeLight,
     Cmd::ThemeMidnight,
@@ -387,6 +389,7 @@ impl Cmd {
             Cmd::GroupModified => "Agrupar por data de modificação",
             Cmd::GroupSize => "Agrupar por tamanho",
             Cmd::ToggleTheme => "Próximo tema",
+            Cmd::ThemeArbor => "Tema: Arbor",
             Cmd::ThemeAurora => "Tema: Aurora",
             Cmd::ThemeLight => "Tema: Alvorada",
             Cmd::ThemeMidnight => "Tema: Meia-noite",
@@ -489,7 +492,7 @@ impl Cmd {
             Cmd::CursorUp | Cmd::CursorDown => String::new(),
             Cmd::Back => "Alt+←".into(),
             Cmd::Forward => "Alt+→".into(),
-            Cmd::Refresh => format!("{m}+R"),
+            Cmd::Refresh => "F5".into(),
             Cmd::NewTab => format!("{m}+T"),
             Cmd::CloseTab => format!("{m}+W"),
             Cmd::ReopenTab => format!("{m}+Shift+T"),
@@ -501,8 +504,8 @@ impl Cmd {
             Cmd::SwitchPane => "Tab".into(),
             Cmd::SyncNav | Cmd::SyncDirs => String::new(),
             Cmd::CompareDirs => "Shift+F2".into(),
-            Cmd::CopyToOther => "F5".into(),
-            Cmd::MoveToOther => "F6".into(),
+            Cmd::CopyToOther => "Shift+F5".into(),
+            Cmd::MoveToOther => "Shift+F6".into(),
             Cmd::Copy => format!("{m}+C"),
             Cmd::Cut => format!("{m}+X"),
             Cmd::Paste => format!("{m}+V"),
@@ -541,6 +544,7 @@ impl Cmd {
             Cmd::SortModified => format!("{m}+3"),
             Cmd::SortKind => format!("{m}+4"),
             Cmd::ToggleTheme
+            | Cmd::ThemeArbor
             | Cmd::ThemeAurora
             | Cmd::ThemeLight
             | Cmd::ThemeMidnight
@@ -604,5 +608,20 @@ impl Cmd {
             Cmd::Palette => format!("{m}+Shift+P"),
             Cmd::NewMenu | Cmd::SortMenu | Cmd::ViewMenu => String::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn f5_atualiza_e_a_copia_para_o_outro_painel_fica_no_shift() {
+        if crate::platform::mac() {
+            return;
+        }
+        assert_eq!(Cmd::Refresh.shortcut(), "F5");
+        assert_eq!(Cmd::CopyToOther.shortcut(), "Shift+F5");
+        assert_eq!(Cmd::MoveToOther.shortcut(), "Shift+F6");
     }
 }
