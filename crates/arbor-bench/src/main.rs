@@ -7,6 +7,7 @@
 //! arbor-bench dupes  <pasta>             cria (se faltar) 800 conteúdos × 2 cópias de ~400 KB e mede a busca de duplicados
 //! arbor-bench copy   <pasta> [n]         copia e apaga n arquivos pequenos (padrão 10 mil, em 100 pastas); compara com `cp -r` e `rm -rf`
 //! arbor-bench extract <pasta> [n]        extrai um .zip de n arquivos pequenos (padrão 10 mil); compara com `unzip`
+//! arbor-bench filter-times <pasta>       mediana do filtro fuzzy por consulta sobre os nomes da pasta
 //! arbor-bench churn  <pasta> [segundos]  pasta que muda sem parar: leituras e CPU gastos pela política antiga (250 ms) e pela atual
 //! arbor-bench filter <consulta>          filtro fuzzy nos nomes lidos da entrada padrão (para comparar com fzf --filter)
 //! ```
@@ -51,6 +52,15 @@ fn main() -> ExitCode {
             let mut out = std::io::BufWriter::new(std::io::stdout().lock());
             for i in hits {
                 let _ = writeln!(out, "{}", names[i]);
+            }
+            ExitCode::SUCCESS
+        }
+        Some("filter-times") => {
+            let snap = scan_all(Path::new(arg(1).unwrap_or(".")), Sort::default());
+            println!("n={} entradas, mediana de {RUNS} rodadas, ranking completo por consulta", snap.entries.len());
+            for q in ["img", "rep 20", "doc pdf", "^a", "zzz"] {
+                let t = time(RUNS, || fuzzy::rank_slice(q, &snap.entries, |e| e.name.as_str()));
+                println!("filtro {q:8} {:.2} ms", t.as_secs_f64() * 1e3);
             }
             ExitCode::SUCCESS
         }

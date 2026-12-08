@@ -16,6 +16,7 @@ mod windows;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Palette {
     #[default]
+    Arbor,
     Aurora,
     Light,
     Midnight,
@@ -33,7 +34,8 @@ pub enum Palette {
 }
 
 /// Na ordem do menu e do "Próximo tema": primeiro os de vidro (com a aurora atrás), depois os sólidos escuros e os claros.
-pub const ALL: [Palette; 14] = [
+pub const ALL: [Palette; 15] = [
+    Palette::Arbor,
     Palette::Aurora,
     Palette::Midnight,
     Palette::Graphite,
@@ -79,6 +81,8 @@ const fn dark_with(void: u32, surface: u32, accent: u32, accent2: u32) -> Tokens
 
 const MIDNIGHT: Tokens =
     Tokens { glass: rgba(0xffffff, 0.06), glass_hi: rgba(0xffffff, 0.05), ..dark_with(0x000000, 0x111318, 0x8fe6ff, 0xb9a2ff) };
+/// Padrão: grafite-azulado profissional, destaque azul-céu e índigo.
+const ARBOR: Tokens = dark_with(0x0b0e16, 0x161b2a, 0x7cc4ff, 0x9d8cff);
 const GRAPHITE: Tokens = dark_with(0x15171c, 0x262a33, 0x9ad1ff, 0xc9b8ff);
 const OCEAN: Tokens = dark_with(0x021318, 0x0f2e38, 0x6ff0e0, 0x7fb2ff);
 const SUNSET: Tokens = dark_with(0x140a10, 0x34202c, 0xffb38a, 0xff8fc8);
@@ -93,6 +97,7 @@ const AURORA_BLOBS: [Blob; 4] = [
 impl Palette {
     pub fn id(self) -> &'static str {
         match self {
+            Palette::Arbor => "arbor",
             Palette::Aurora => "aurora",
             Palette::Light => "claro",
             Palette::Midnight => "meia-noite",
@@ -112,6 +117,7 @@ impl Palette {
 
     pub fn name(self) -> &'static str {
         match self {
+            Palette::Arbor => "Arbor",
             Palette::Aurora => "Aurora",
             Palette::Light => "Alvorada",
             Palette::Midnight => "Meia-noite",
@@ -131,7 +137,7 @@ impl Palette {
 
     /// Tema escolhido para o claro ou o escuro do sistema (`theme_light` / `theme_dark`).
     pub fn for_system(dark: bool) -> Palette {
-        let (key, fallback) = if dark { ("theme_dark", Palette::Aurora) } else { ("theme_light", Palette::Light) };
+        let (key, fallback) = if dark { ("theme_dark", Palette::Arbor) } else { ("theme_light", Palette::Light) };
         crate::session::setting(key).and_then(|v| Palette::from_id(&v)).filter(|p| p.is_dark() == dark).unwrap_or(fallback)
     }
 
@@ -141,7 +147,8 @@ impl Palette {
 
     pub fn family(self) -> Family {
         match self {
-            Palette::Aurora
+            Palette::Arbor
+            | Palette::Aurora
             | Palette::Midnight
             | Palette::Graphite
             | Palette::Ocean
@@ -159,6 +166,7 @@ impl Palette {
 
     pub fn tokens(self) -> Tokens {
         match self {
+            Palette::Arbor => ARBOR,
             Palette::Aurora => DARK,
             Palette::Light => LIGHT,
             Palette::Midnight => MIDNIGHT,
@@ -178,6 +186,13 @@ impl Palette {
 
     pub fn blobs(self) -> [Blob; 4] {
         match self {
+            // Arbor: manchas contidas (índigo, azul e verde-água) para um fundo profissional, sem rosa berrante.
+            Palette::Arbor => [
+                (0x4f6bff, 0.15, 0.38, 0.32, 0.30),
+                (0x2dd4bf, 0.94, 0.16, 0.26, 0.20),
+                (0x7c5cff, 0.55, 0.96, 0.28, 0.22),
+                (0x38bdf8, -0.08, 0.90, 0.20, 0.18),
+            ],
             Palette::Aurora | Palette::Light => AURORA_BLOBS,
             // Meia-noite: a mesma aurora, bem mais fraca, para telas OLED e ambientes escuros.
             Palette::Midnight => AURORA_BLOBS.map(|(c, x, y, r, a)| (c, x, y, r, a * 0.35)),
@@ -224,6 +239,7 @@ impl Palette {
     /// Comando da paleta e do menu de temas que escolhe este tema.
     pub fn cmd(self) -> Cmd {
         match self {
+            Palette::Arbor => Cmd::ThemeArbor,
             Palette::Aurora => Cmd::ThemeAurora,
             Palette::Light => Cmd::ThemeLight,
             Palette::Midnight => Cmd::ThemeMidnight,
