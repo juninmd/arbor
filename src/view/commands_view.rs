@@ -90,25 +90,89 @@ pub fn bar(app: &App) -> Element<'_, Message> {
     .into()
 }
 
-pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
-    let mut col = Column::new().spacing(0);
+/// Ações rápidas no topo do menu de item, como no Windows 11: só ícones, com dica de nome e atalho.
+const QUICK: [Cmd; 5] = [Cmd::Cut, Cmd::Copy, Cmd::Paste, Cmd::Rename, Cmd::Trash];
+const QUICK_H: f32 = 38.0;
+
+fn is_danger(cmd: Cmd) -> bool {
+    matches!(cmd, Cmd::Trash | Cmd::DeleteNow | Cmd::Purge | Cmd::EmptyTrash)
+}
+
+fn quick_row<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
+    let mut r = row![].spacing(2);
     for (i, item) in m.items.iter().enumerate() {
-        let Some(cmd) = *item else {
-            col = col.push(container(separator()).padding([4, 6]));
-            continue;
-        };
+        let Some(cmd) = item.filter(|c| QUICK.contains(c)) else { continue };
         let on = app.enabled(cmd);
         let hot = m.selected == Some(i);
+        let k = theme::now();
+        let color = match (on, is_danger(cmd)) {
+            (false, _) => theme::alpha(k.ink3, 0.4),
+            (true, true) => k.danger,
+            (true, false) => k.ink,
+        };
+        let b = button(container(icon(icon_of(cmd).unwrap_or(Icon::Doc), 17.0, color)).center_x(Fill))
+            .height(QUICK_H - 6.0)
+            .width(Fill)
+            .padding([7, 0])
+            .on_press_maybe(on.then_some(Message::MenuRun(cmd)))
+            .style(move |t: &Theme, s| theme::place(t, if hot { button::Status::Hovered } else { s }, false));
+        let sc = cmd.shortcut();
+        let tip = if sc.is_empty() { cmd.label().to_string() } else { format!("{}  {sc}", cmd.label()) };
+        let tipped = tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Top).padding(8).style(theme::tooltip);
+        r = r.push(mouse_area(tipped).on_enter(Message::MenuHover(i)));
+    }
+    container(r).padding([2, 0]).into()
+}
+
+pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
+    let mut col = Column::new().spacing(0);
+    // O menu de item ganha a fileira de ícones; nos outros os comandos ficam na lista.
+    let quick = m.items.iter().flatten().filter(|c| QUICK.contains(c)).count() >= 3;
+    let (mut rows, mut seps) = (0.0_f32, 0.0_f32);
+    let mut after_sep = true;
+    if quick {
+        col = col.push(quick_row(app, m)).push(container(separator()).padding([4, 6]));
+        seps += 1.0;
+        rows += QUICK_H / ITEM_H;
+    }
+    for (i, item) in m.items.iter().enumerate() {
+        let Some(cmd) = *item else {
+            if !after_sep {
+                col = col.push(container(separator()).padding([4, 6]));
+                seps += 1.0;
+                after_sep = true;
+            }
+            continue;
+        };
+        if quick && QUICK.contains(&cmd) {
+            continue;
+        }
+        after_sep = false;
+        rows += 1.0;
+        let on = app.enabled(cmd);
+        let hot = m.selected == Some(i);
+        let danger = is_danger(cmd);
         let ic: Element<_> = match icon_of(cmd) {
             None if app.checked(cmd) => text("✓").size(theme::TEXT_BODY).width(14).style(theme::accent).into(),
-            Some(ic) => icon(ic, 14.0, if on { theme::now().ink2 } else { theme::alpha(theme::now().ink3, 0.5) }),
+            Some(ic) => {
+                let c = if !on {
+                    theme::alpha(theme::now().ink3, 0.5)
+                } else if danger {
+                    theme::now().danger
+                } else {
+                    theme::now().ink2
+                };
+                icon(ic, 14.0, c)
+            }
             None => space().width(14).into(),
         };
         let label = text(cmd.label()).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None).style(move |t: &Theme| {
-            if on {
-                text::Style { color: Some(theme::tokens(t).ink) }
-            } else {
+            if !on {
                 theme::ink3(t)
+            } else if danger {
+                theme::danger(t)
+            } else {
+                text::Style { color: Some(theme::tokens(t).ink) }
             }
         });
         let submenu = matches!(cmd, Cmd::NewMenu | Cmd::SortMenu | Cmd::ViewMenu);
@@ -126,8 +190,7 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
             .style(move |t: &Theme, s| theme::place(t, if hot { button::Status::Hovered } else { s }, false));
         col = col.push(mouse_area(b).on_enter(Message::MenuHover(i)));
     }
-    let seps = m.items.iter().filter(|c| c.is_none()).count() as f32;
-    let h = (m.items.len() as f32 - seps) * ITEM_H + seps * SEP_H + 12.0;
+    let h = rows * ITEM_H + seps * SEP_H + 12.0;
     floating(app, col.into(), m.at, h)
 }
 

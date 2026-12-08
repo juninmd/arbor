@@ -449,7 +449,7 @@ pub const HIDDEN_ALPHA: f32 = 0.5;
 pub fn tooltip(t: &Theme) -> container::Style {
     let k = tokens(t);
     container::Style {
-        background: Some(if t.extended_palette().is_dark { rgba(0x1e2444, 0.98) } else { rgba(0xffffff, 0.98) }.into()),
+        background: Some(Color { a: 0.98, ..k.surface }.into()),
         text_color: Some(k.ink),
         border: Border { color: k.stroke_hi, width: 1.0, radius: 8.0.into() },
         shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.3), offset: Vector::new(0.0, 6.0), blur_radius: 18.0 },

@@ -33,17 +33,40 @@
 
 > **Abra uma pasta com 100 mil arquivos e ela já está na tela.** O primeiro quadro sai em menos de 1 ms, a pasta inteira
 > chega ordenada em ~100 ms e o filtro fuzzy responde em ~1 ms por tecla. O número fica na tela, em cada pasta.
-> **F5** atualiza qualquer visualização, e o tema padrão *Fluent Escuro* tem o visual limpo do Windows 11, com as animações com mola do arbor.
+> **F5** atualiza qualquer visualização, e o tema padrão *Fluent Escuro* tem o visual limpo do Windows 11, com as animações suaves do arbor.
 
 <div align="center">
 <img src="docs/arbor-fluent.png" alt="Tema padrão Fluent Escuro, inspirado no Windows 11: abas na barra de título, lista de arquivos e barra lateral" width="920" />
+</div>
+
+### Um app, três sistemas
+
+| | Windows 10/11 | Linux | macOS 11+ |
+|---|---|---|---|
+| Download | `.zip` (portátil) | `.tar.gz` (x64, arm64) | `.zip` com `arbor.app` (Apple Silicon, Intel) |
+| Atalhos | `Ctrl` | `Ctrl` | `⌘` e teclas do Finder |
+| Busca no computador | Everything | `plocate` / `locate` | Spotlight |
+| Lixeira | Lixeira do Windows | lixeira freedesktop | `~/.Trash` |
+| Vidro | Aurora (Mica opcional) | Aurora + desfoque do compositor | Aurora (vibrancy opcional) |
+
+Os três são compilados, testados e medidos pelo mesmo CI a cada push.
+
+### Fluido por construção
+
+As abas crescem e encolhem, o conteúdo surge ao trocar de aba, o painel de detalhes, os diálogos e os menus se
+desdobram numa curva suave de desaceleração, e o relógio de quadros só roda enquanto algo se mexe (`ARBOR_NO_ANIM=1` ou a
+chave *Animações* nas Configurações desliga tudo). O menu de contexto é moderno: uma fileira de ações rápidas
+(recortar, copiar, renomear, lixeira) no topo, com os itens destrutivos em vermelho.
+
+<div align="center">
+<img src="docs/menu-contexto-moderno.png" alt="Menu de contexto moderno: fileira de ícones de ações rápidas no topo e itens com atalhos" width="720" />
 </div>
 
 ---
 
 ## O que é
 
-arbor é um explorer de arquivos nativo, escrito em Rust com [iced](https://iced.rs), para **Windows, Linux e macOS**.
+arbor é um explorer de arquivos nativo e multiplataforma, escrito em Rust com [iced](https://iced.rs): **Windows, Linux e macOS**, com os mesmos recursos e a mesma velocidade.
 Ele ataca o que mais irrita nos explorers de hoje: a barra lateral que demora 10 s, a pasta grande que congela a janela,
 o F5 que não atualiza. A regra que guia tudo: **a interface nunca espera pelo disco.** Nada de I/O, decodificação ou
 ordenação de lista grande roda na thread de interface.
