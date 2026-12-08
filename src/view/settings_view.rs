@@ -88,7 +88,7 @@ fn pref_row<'a>(p: &'static Pref, narrow: bool) -> Element<'a, Message> {
         button(text("↺").size(theme::TEXT_BODY)).padding([4, 8]).on_press(Message::PrefReset(p.key)).style(theme::ghost).into()
     };
     let control = control(p);
-    let line: Element<_> = if narrow {
+    let line: Element<_> = if narrow || p.key == "lang" {
         column![label, row![control, reset].spacing(6).align_y(Alignment::Center)].spacing(8).into()
     } else {
         row![label, control, reset].spacing(10).align_y(Alignment::Center).into()
@@ -109,11 +109,15 @@ fn control<'a>(p: &'static Pref) -> Element<'a, Message> {
                 .into()
         }
         Kind::Choice { options, .. } => {
-            let mut r = Row::new().spacing(2);
+            let mut r = Row::new().spacing(2).width(Fill);
             for (value, label) in options.iter() {
                 let picked = now == *value;
                 // nomes de idioma ficam na própria língua
-                let shown = if p.key == "lang" || p.key.starts_with("theme_") { (*label).to_string() } else { tr(label).to_string() };
+                let shown = if (p.key == "lang" && *value != crate::i18n::AUTO) || p.key.starts_with("theme_") {
+                    (*label).to_string()
+                } else {
+                    tr(label).to_string()
+                };
                 r = r.push(
                     button(text(shown).size(theme::TEXT_SM).wrapping(Wrapping::None))
                         .padding([5, 10])
@@ -121,7 +125,12 @@ fn control<'a>(p: &'static Pref) -> Element<'a, Message> {
                         .style(move |t, s| theme::tab(t, s, picked, true)),
                 );
             }
-            r.into()
+            // são onze idiomas: a linha quebra em vez de estourar a janela
+            if p.key == "lang" {
+                r.wrap().vertical_spacing(2).into()
+            } else {
+                r.into()
+            }
         }
     }
 }

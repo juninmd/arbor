@@ -51,7 +51,22 @@ pub const PREFS: &[Pref] = &[
         tab: Tab::Appearance,
         label: "Idioma",
         hint: "Sem escolha, vale o idioma do sistema",
-        kind: Kind::Choice { options: &[("pt", "Português"), ("en", "English"), ("es", "Español")], default: "pt" },
+        kind: Kind::Choice {
+            options: &[
+                ("auto", "Automático (idioma do sistema)"),
+                ("pt", "Português"),
+                ("en", "English"),
+                ("es", "Español"),
+                ("fr", "Français"),
+                ("de", "Deutsch"),
+                ("it", "Italiano"),
+                ("ru", "Русский"),
+                ("zh", "简体中文"),
+                ("ja", "日本語"),
+                ("ko", "한국어"),
+            ],
+            default: "auto",
+        },
     },
     Pref {
         key: "theme_auto",
@@ -233,11 +248,12 @@ mod tests {
                     missing.push(pt);
                 }
             }
-            // nomes de idioma e de tema são próprios, não se traduzem; "10 MB/s" é igual em todas
-            if let (Kind::Choice { options, .. }, false) = (&p.kind, p.key == "lang" || p.key.starts_with("theme_")) {
+            // nomes de idioma e de tema são próprios, não se traduzem (só "Automático"); "10 MB/s" é igual em todas
+            if let (Kind::Choice { options, .. }, false) = (&p.kind, p.key.starts_with("theme_")) {
                 missing.extend(
                     options
                         .iter()
+                        .filter(|(v, _)| p.key != "lang" || *v == crate::i18n::AUTO)
                         .map(|(_, l)| *l)
                         .filter(|l| !crate::i18n::translated(l) && l.chars().any(|c| c.is_alphabetic() && !l.contains("MB/s"))),
                 );
@@ -255,7 +271,7 @@ mod tests {
     fn alternar_percorre_as_opcoes_e_fecha_o_ciclo() {
         let lang = find("lang").unwrap();
         let Kind::Choice { options, .. } = &lang.kind else { panic!() };
-        assert_eq!(options.len(), 3);
+        assert_eq!(options.len(), 11);
         assert!(lang.save("xx").is_err(), "valor fora do catálogo não é gravado");
         assert!(find("animations").unwrap().save("talvez").is_err());
     }
