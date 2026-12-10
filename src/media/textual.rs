@@ -35,6 +35,7 @@ const KNOWN: &[&str] = &[
     "manifest",
     "nuspec",
     "cts",
+    "fb2",
     "ino",
     "rst",
     "adoc",
