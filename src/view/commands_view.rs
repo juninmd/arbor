@@ -59,9 +59,19 @@ pub fn bar(app: &App) -> Element<'_, Message> {
         let tip = if sc.is_empty() { cmd.label().to_string() } else { format!("{}  {sc}", cmd.label()) };
         tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
     };
+    // em janela estreita o rótulo vira dica: os botões continuam todos visíveis
+    let compact = app.window.width < super::COMPACT_WINDOW;
     let labeled = |ic: Icon, label: &'static str, msg: Option<Message>| -> Element<'_, Message> {
-        let content = row![icon(ic, 14.0, theme::now().ink2), text(label).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
-        button(content).padding([5, 9]).on_press_maybe(msg).style(theme::ghost).into()
+        let mut content = row![icon(ic, 14.0, theme::now().ink2)].spacing(6).align_y(Alignment::Center);
+        if !compact {
+            content = content.push(text(label).size(theme::TEXT_BODY).wrapping(Wrapping::None));
+        }
+        let b = button(content).padding([5, 9]).on_press_maybe(msg).style(theme::ghost);
+        if compact {
+            tooltip(b, text(label).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
+        } else {
+            b.into()
+        }
     };
     let new = labeled(Icon::Plus, tr("Novo"), app.enabled(Cmd::NewFolder).then_some(Message::OpenMenu(MenuKind::New)));
     row![

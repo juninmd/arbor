@@ -41,6 +41,14 @@ mod settings_view;
 pub const OVERSCAN: usize = 8;
 /// Alça entre a área de arquivos e o painel de detalhes: 1 px visível, 7 px para pegar com o mouse.
 pub const SPLIT_W: f32 = 7.0;
+/// Painel mais estreito que isto: filtro menor.
+const NARROW_PANE: f32 = 640.0;
+/// Janela mais estreita que isto: os botões com rótulo da barra viram só ícone.
+const COMPACT_WINDOW: f32 = 980.0;
+/// Janela mais estreita que isto: some o resumo "N itens".
+const TINY_WINDOW: f32 = 860.0;
+/// Largura média de um caractere do nome na grade (Manrope 12 px), usada para decidir onde cortar.
+const GRID_CHAR_W: f32 = 6.8;
 
 pub fn view(app: &App) -> Element<'_, Message> {
     let panes: Element<_> = if app.dual { row![pane(app, 0), separator_v(), pane(app, 1)].into() } else { pane(app, app.active) };
@@ -200,7 +208,7 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         .on_submit(Message::FilterSubmit)
         .size(theme::TEXT_BODY)
         .padding(Padding::from([6, 10]).left(30.0))
-        .width(if tab.filter.is_empty() { 150 } else { 210 })
+        .width(filter_width(app, tab))
         .style(theme::input);
     let filter =
         stack![filter, container(icon(Icon::Search, 13.0, theme::now().ink3)).padding(Padding::new(0.0).left(10.0)).center_y(Fill)];
@@ -209,14 +217,37 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     bar.push(filter).push(view_switch(tab)).padding([6, 10]).into()
 }
 
+/// Largura que o painel da aba tem para o endereço.
+fn address_width(app: &App) -> f32 {
+    if chrome_view::merged(app) {
+        app.window.width - chrome_view::MERGED_CHROME_W
+    } else if app.dual {
+        let details = if app.details_on { app.details_w + SPLIT_W } else { 0.0 };
+        (app.window.width - app.side_w() - 2.0 - details) / 2.0
+    } else {
+        app.window.width
+    }
+}
+
+/// O filtro encolhe quando o painel é apertado, para sobrar lugar para o caminho.
+fn filter_width(app: &App, tab: &Tab) -> f32 {
+    match (address_width(app) < NARROW_PANE, tab.filter.is_empty()) {
+        (true, true) => 110.0,
+        (true, false) => 150.0,
+        (false, true) => 150.0,
+        (false, false) => 210.0,
+    }
+}
+
 /// "100.000 itens · 38 ms": quanto custou listar e ordenar esta pasta. Fica âmbar acima de 150 ms.
 fn latency_badge(tab: &Tab) -> Option<Element<'_, Message>> {
     let (n, elapsed) = tab.listed?;
     let ms = elapsed.as_secs_f64() * 1000.0;
     let slow = ms > 150.0;
     let label = format!("{} · {}", human_count(n), fmt_ms(ms));
-    let badge =
-        container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 7]).style(move |t: &Theme| theme::latency(t, slow));
+    let badge = container(text(label).font(theme::MONO).size(theme::TEXT_XS).wrapping(Wrapping::None))
+        .padding([3, 7])
+        .style(move |t: &Theme| theme::latency(t, slow));
     Some(
         tooltip(badge, text(tr("Tempo para listar e ordenar esta pasta")).size(theme::TEXT_SM), tooltip::Position::Bottom)
             .padding(8)
@@ -262,9 +293,7 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     // Caminhos \\servidor começam em "Rede", como no Explorer.
     let unc = crate::network::server_root(&tab.path).is_some() || crate::network::share_parent(&tab.path).is_some();
     let (root_title, root) = if unc { (crate::discovery::TITLE, crate::discovery::path()) } else { (computer::TITLE, computer::path()) };
-    r = r.push(crumb(tab.id, root_title.into(), root.clone(), in_computer));
     let parts: Vec<_> = if in_computer { vec![] } else { tab.path.components().collect() };
-    r = r.push(chevron(root));
     for (i, c) in parts.iter().enumerate() {
         acc.push(c.as_os_str());
         let label = match c {
@@ -281,17 +310,15 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     }
     // Largura que sobra para os degraus: painel menos botões, filtro, selo de tempo e "Este Computador".
     // Um painel: a faixa ocupa a janela toda. Dois: cada painel tem a sua metade da área de arquivos.
-    let width = if chrome_view::merged(app) {
-        app.window.width - chrome_view::MERGED_CHROME_W
-    } else if app.dual {
-        let details = if app.details_on { app.details_w + SPLIT_W } else { 0.0 };
-        (app.window.width - app.side_w() - 2.0 - details) / 2.0
-    } else {
-        app.window.width
-    };
-    let filter_w = if tab.filter.is_empty() { 150.0 } else { 210.0 };
-    let budget = width - 230.0 - filter_w - crumbs::crumb_width(computer::TITLE);
+    let width = address_width(app);
+    let budget = width - 230.0 - filter_width(app, tab) - crumbs::crumb_width(computer::TITLE);
     let widths: Vec<f32> = segments.iter().map(|(l, _)| crumbs::crumb_width(l)).collect();
+    // Painel tão apertado que nem a pasta atual cabe ao lado da raiz: a raiz sai e o "«" leva aos níveis acima.
+    let show_root = in_computer || widths.last().is_none_or(|last| *last + 30.0 <= budget);
+    if show_root {
+        r = r.push(crumb(tab.id, root_title.into(), root.clone(), in_computer));
+        r = r.push(chevron(root));
+    }
     let first = crumbs::first_visible(&widths, budget - 30.0);
     if first > 0 {
         let hidden = segments[first - 1].1.clone();
@@ -403,7 +430,9 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     let mut r = row![space().width(34), col(tr("Nome"), Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
     for (c, label, key, right) in specs.into_iter().filter(|s| cols.shown(s.0)) {
         // Alça de 10 px entre as colunas (o espaçamento): arrastar muda a largura da coluna à direita.
-        let grip = mouse_area(container(text("│").size(theme::TEXT_XS).style(theme::ink3)).width(10).center_x(10))
+        let line = container(space().width(1).height(14))
+            .style(|t: &Theme| container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
+        let grip = mouse_area(container(line).width(10).center_x(10))
             .interaction(iced::mouse::Interaction::ResizingHorizontally)
             .on_press(Message::ColResizeStart(c));
         r = r.push(grip).push(col(label, key, Length::Fixed(cols.width(c)), right));
@@ -494,6 +523,8 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         }
         _ => name.into(),
     };
+    // sem quebra de linha o texto passaria por cima das colunas: o recorte o contém
+    let name = container(name).width(Fill).clip(true);
     let fitted = app.columns.fitted(app.list_width());
     let cols = &fitted;
     let repo = e.is_dir && tab.repos.contains(&e.path);
@@ -644,7 +675,9 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
             .into(),
     };
     let tint = crate::colors::of(&e.name);
-    let label = text(shorten(shown_name(app, e), 30))
+    // espaço do nome: abaixo do ícone vale o cartão todo; ao lado, o que sobra depois dele
+    let room = app.cell_w() - if mode.shape == Shape::Icon { 24.0 } else { art + 44.0 };
+    let label = text(middle_ellipsis(shown_name(app, e), (room / GRID_CHAR_W) as usize))
         .size(theme::TEXT_SM)
         .width(Fill)
         .align_x(if mode.shape == Shape::Icon { iced::alignment::Horizontal::Center } else { iced::alignment::Horizontal::Left })
@@ -653,7 +686,8 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
         .style(move |t: &Theme| text::Style {
             color: Some(theme::alpha(tint.unwrap_or(theme::tokens(t).ink), if dim { theme::HIDDEN_ALPHA } else { 1.0 })),
         });
-    let label = row![label, git_view::marker(tab, &e.path, e.is_dir)].spacing(6).align_y(Alignment::Center);
+    let label =
+        row![container(label).width(Fill).clip(true), git_view::marker(tab, &e.path, e.is_dir)].spacing(6).align_y(Alignment::Center);
     // Pasta já é dita pelo ícone: repetir "Pasta" abaixo do nome só polui a grade.
     let meta = match drive.and_then(|d| d.space) {
         Some((free, total)) => Some(format!("{} livres de {}", human_size(free), human_size(total))),
@@ -707,6 +741,19 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
         .into()
 }
 
+/// Corta no meio, preservando o começo e o fim (com a extensão), como o Finder e o Explorer.
+fn middle_ellipsis(s: &str, max: usize) -> String {
+    let len = s.chars().count();
+    let max = max.max(5);
+    if len <= max {
+        return s.to_string();
+    }
+    let tail = (max - 1) / 2;
+    let head: String = s.chars().take(max - 1 - tail).collect();
+    let end: String = s.chars().skip(len - tail).collect();
+    format!("{head}…{end}")
+}
+
 /// Resumo à direita da barra de comandos: itens, seleção e o tempo de listagem (a barra de status de baixo saiu).
 fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     let show_hidden = app.show_hidden;
@@ -735,7 +782,10 @@ fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     }
     let mut r = Row::new().spacing(8).align_y(Alignment::Center);
     r = r.push(git_view::pill(tab)).push(git_view::remote(tab)).push(git_view::hidden(tab, show_hidden));
-    r = r.push(text(parts.join("  ·  ")).size(theme::TEXT_SM).style(theme::ink3).wrapping(Wrapping::None));
+    // em janela estreita o resumo em texto sai: as pílulas e os botões têm prioridade
+    if app.window.width >= TINY_WINDOW {
+        r = r.push(text(parts.join("  ·  ")).size(theme::TEXT_SM).style(theme::ink3).wrapping(Wrapping::None));
+    }
     if let Some(badge) = latency_badge(tab) {
         r = r.push(badge);
     }
@@ -1452,7 +1502,15 @@ fn shorten(s: &str, max: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::stem;
+    use super::{middle_ellipsis, stem};
+
+    #[test]
+    fn long_names_keep_start_and_extension() {
+        assert_eq!(middle_ellipsis("foto.jpg", 20), "foto.jpg");
+        assert_eq!(middle_ellipsis("relatorio-anual.pdf", 11), "relat…l.pdf");
+        assert_eq!(middle_ellipsis("ação-ção.txt", 7), "açã…txt");
+        assert_eq!(middle_ellipsis("abcdefgh", 0), "ab…gh");
+    }
 
     #[test]
     fn hiding_extensions_keeps_dotfiles_and_trailing_dots_whole() {
