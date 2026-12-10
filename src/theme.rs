@@ -238,14 +238,20 @@ pub fn window_border(t: &Theme) -> Border {
     Border { color, width: 1.0, radius: 0.0.into() }
 }
 
-/// Sobreposição (paleta, preview, diálogo): vidro mais opaco e azulado.
+/// `top` por cima de `base` já opaca: o resultado não deixa nada aparecer por trás.
+fn over(top: Color, base: Color) -> Color {
+    let mix = |t: f32, b: f32| t * top.a + b * (1.0 - top.a);
+    Color::from_rgb(mix(top.r, base.r), mix(top.g, base.g), mix(top.b, base.b))
+}
+
+/// Sobreposição (paleta, preview, diálogo): cartão opaco nas cores do tema.
 pub fn sheet(t: &Theme) -> container::Style {
     let k = tokens(t);
-    let dark = t.extended_palette().is_dark;
-    // o protótipo usa 60%/55% com desfoque; sem desfoque o conteúdo por trás atrapalharia a leitura
-    let (a, b) = if dark { (rgba(0x283056, 0.86), rgba(0x12162c, 0.84)) } else { (rgba(0xffffff, 0.9), rgba(0xf1f3fb, 0.88)) };
+    // sem desfoque, qualquer transparência deixa a lista de trás misturada com o texto do cartão
+    let base = over(k.surface, k.void);
+    let lit = over(alpha(Color::WHITE, if t.extended_palette().is_dark { 0.04 } else { 0.4 }), base);
     container::Style {
-        background: Some(Background::Gradient(gradient::Linear::new(Radians(2.2)).add_stop(0.0, a).add_stop(1.0, b).into())),
+        background: Some(Background::Gradient(gradient::Linear::new(Radians(2.2)).add_stop(0.0, lit).add_stop(1.0, base).into())),
         text_color: Some(k.ink),
         border: Border { color: k.stroke_hi, width: 1.0, radius: 20.0.into() },
         // sem sombra: em alguns renderizadores ela é pintada por cima do cartão e o escurece por inteiro; o véu já separa o cartão do fundo
@@ -375,6 +381,31 @@ pub fn primary(t: &Theme, status: button::Status) -> button::Style {
     }
 }
 
+/// Botão de ação que não tem volta (excluir, esvaziar): na cor de perigo.
+pub fn destructive(t: &Theme, status: button::Status) -> button::Style {
+    let k = tokens(t);
+    let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
+    button::Style {
+        background: Some(alpha(k.danger, if hot { 0.3 } else { 0.18 }).into()),
+        text_color: k.danger,
+        border: Border { color: alpha(k.danger, 0.7), width: 1.0, radius: 9.0.into() },
+        ..Default::default()
+    }
+}
+
+/// Liga/desliga das configurações: tem contorno nos dois estados, para parecer clicável.
+pub fn toggle(t: &Theme, status: button::Status, on: bool) -> button::Style {
+    let k = tokens(t);
+    let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
+    let tint = if on { k.accent } else { k.ink };
+    button::Style {
+        background: Some(alpha(tint, if on { 0.16 } else { 0.04 } + if hot { 0.08 } else { 0.0 }).into()),
+        text_color: if on { k.accent } else { k.ink2 },
+        border: Border { color: alpha(tint, if on { 0.6 } else { 0.3 }), width: 1.0, radius: 11.0.into() },
+        ..Default::default()
+    }
+}
+
 pub fn field(t: &Theme, focused: bool) -> container::Style {
     let k = tokens(t);
     container::Style {
@@ -452,7 +483,7 @@ pub const HIDDEN_ALPHA: f32 = 0.5;
 pub fn tooltip(t: &Theme) -> container::Style {
     let k = tokens(t);
     container::Style {
-        background: Some(Color { a: 0.98, ..k.surface }.into()),
+        background: Some(over(k.surface, k.void).into()),
         text_color: Some(k.ink),
         border: Border { color: k.stroke_hi, width: 1.0, radius: 8.0.into() },
         shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.3), offset: Vector::new(0.0, 6.0), blur_radius: 18.0 },

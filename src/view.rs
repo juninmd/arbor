@@ -1088,7 +1088,10 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
                         .padding([7, 14])
                         .on_press(Message::CloseOverlay)
                         .style(theme::ghost),
-                    button(text(action.verb()).size(theme::TEXT_BODY)).padding([7, 14]).on_press(Message::Confirmed).style(theme::primary),
+                    button(text(action.verb()).size(theme::TEXT_BODY))
+                        .padding([7, 14])
+                        .on_press(Message::Confirmed)
+                        .style(if action.destroys() { theme::destructive } else { theme::primary }),
                 ]
                 .spacing(8)
             ]
