@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/header.png" alt="arbor: o explorer de arquivos que nunca espera pelo disco" width="100%" />
+English · **[Português](README.pt-BR.md)**
+
+<img src="docs/header.png" alt="arbor: the file explorer that never waits for the disk" width="100%" />
 
 <br/>
 
@@ -9,359 +11,397 @@
 [![Bench](https://img.shields.io/github/actions/workflow/status/juninmd/arbor/bench.yml?branch=main&style=for-the-badge&label=bench&labelColor=0b1024)](https://github.com/juninmd/arbor/actions/workflows/bench.yml)
 [![Downloads](https://img.shields.io/github/downloads/juninmd/arbor/total?style=for-the-badge&color=8ff0c0&labelColor=0b1024)](https://github.com/juninmd/arbor/releases)
 <br/>
-[![Rust](https://img.shields.io/badge/Rust-nativo-dea584?style=for-the-badge&logo=rust&logoColor=white&labelColor=0b1024)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/Rust-native-dea584?style=for-the-badge&logo=rust&logoColor=white&labelColor=0b1024)](https://www.rust-lang.org)
 [![iced](https://img.shields.io/badge/iced-0.14-b9a2ff?style=for-the-badge&labelColor=0b1024)](https://iced.rs)
-[![Plataformas](https://img.shields.io/badge/Windows%20·%20Linux%20·%20macOS-eef1ff?style=for-the-badge&labelColor=0b1024)](#instalação)
+[![Platforms](https://img.shields.io/badge/Windows%20·%20Linux%20·%20macOS-eef1ff?style=for-the-badge&labelColor=0b1024)](#install)
 [![License: MIT](https://img.shields.io/github/license/juninmd/arbor?style=for-the-badge&color=8ff0c0&labelColor=0b1024)](LICENSE)
 
 <br/>
 
-<img src="docs/arbor.png" alt="arbor com painel duplo: documentos à esquerda e fotos à direita, abas na barra de título" width="920" />
+<img src="docs/arbor.png" alt="arbor in dual-pane mode: documents on the left, photos on the right, tabs in the title bar" width="920" />
 
 </div>
 
 <table align="center">
   <tr>
-    <td align="center" width="25%"><h3>0,3 ms</h3>até o primeiro quadro<br><sub>pasta com 100 mil itens</sub></td>
-    <td align="center" width="25%"><h3>~120 ms</h3>listar, ler tamanho e data<br>e ordenar 100 mil arquivos<br><sub>3× o jeito comum</sub></td>
-    <td align="center" width="25%"><h3>~1,5 ms</h3>por tecla no filtro fuzzy<br><sub>100 mil nomes, com ranking</sub></td>
-    <td align="center" width="25%"><h3>0</h3>telemetria, contas<br>ou anúncios<br><sub>MIT, Windows · Linux · macOS</sub></td>
+    <td align="center" width="25%"><h3>0.3 ms</h3>to the first frame<br><sub>folder with 100k items</sub></td>
+    <td align="center" width="25%"><h3>~120 ms</h3>list, read size and date<br>and sort 100k files<br><sub>3× the usual way</sub></td>
+    <td align="center" width="25%"><h3>~1.5 ms</h3>per keystroke in fuzzy filter<br><sub>100k names, fully ranked</sub></td>
+    <td align="center" width="25%"><h3>0</h3>telemetry, accounts<br>or ads<br><sub>MIT, Windows · Linux · macOS</sub></td>
   </tr>
 </table>
 
-> **Abra uma pasta com 100 mil arquivos e ela já está na tela.** O primeiro quadro sai em menos de 1 ms, a pasta inteira
-> chega ordenada em ~100 ms e o filtro fuzzy responde em ~1 ms por tecla. O número fica na tela, em cada pasta.
-> **F5** atualiza qualquer visualização, e o tema padrão *Arbor* traz vidro, aurora suave e animações com mola.
+> **Open a folder with 100k files and it is already on screen.** The first frame lands in under 1 ms, the whole folder
+> arrives sorted in ~100 ms and the fuzzy filter answers in ~1 ms per keystroke. The number stays on screen, in every folder.
+> **F5** refreshes every view, and the default theme, *Fluent Dark*, has the clean look of Windows 11 with arbor's smooth animations.
 
 <div align="center">
-<img src="docs/arbor-tema.png" alt="Tema padrão Arbor: lista de arquivos com vidro, aurora suave e abas na barra de título" width="920" />
+<img src="docs/arbor-fluent.png" alt="Default Fluent Dark theme, inspired by Windows 11: tabs in the title bar, file list and sidebar" width="920" />
+</div>
+
+### One app, three systems
+
+| | Windows 10/11 | Linux | macOS 11+ |
+|---|---|---|---|
+| Download | `.zip` (portable) | `.tar.gz` (x64, arm64) | `.zip` with `arbor.app` (Apple Silicon, Intel) |
+| Shortcuts | `Ctrl` | `Ctrl` | `⌘` and Finder keys |
+| Computer-wide search | Everything | `plocate` / `locate` | Spotlight |
+| Trash | Recycle Bin | freedesktop trash | `~/.Trash` |
+| Glass | Aurora (Mica opt-in) | Aurora + compositor blur | Aurora (vibrancy opt-in) |
+
+All three are built, tested and benchmarked by the same CI on every push.
+
+### Fluid by design
+
+Tabs grow and shrink, the content fades in when you switch tabs, the details pane, dialogs and menus unfold on a smooth
+ease-out curve, and the frame clock only runs while something moves (`ARBOR_NO_ANIM=1` or the *Animations* switch in
+Settings turns it all off). The context menu is modern: a row of quick actions (cut, copy, rename, trash) on
+top, with destructive items in red.
+
+<div align="center">
+<img src="docs/menu-contexto-moderno.png" alt="Modern context menu: row of quick-action icons on top, then labeled items with shortcuts" width="720" />
 </div>
 
 ---
 
-## O que é
+## What is it
 
-arbor é um explorer de arquivos nativo, escrito em Rust com [iced](https://iced.rs), para **Windows, Linux e macOS**.
-Ele ataca o que mais irrita nos explorers de hoje: a barra lateral que demora 10 s, a pasta grande que congela a janela,
-o F5 que não atualiza. A regra que guia tudo: **a interface nunca espera pelo disco.** Nada de I/O, decodificação ou
-ordenação de lista grande roda na thread de interface.
+arbor is a native, cross-platform file explorer written in Rust with [iced](https://iced.rs): **Windows, Linux and macOS**, same features, same speed.
+It goes after what annoys people most in today's explorers: the sidebar that takes 10 s, the big folder that freezes
+the window, the F5 that does not refresh. The rule behind everything: **the interface never waits for the disk.** No
+I/O, decoding or sorting of a large list runs on the UI thread.
 
-O visual vem do protótipo *arbor Glass*: aurora ao fundo, cartões de vidro, uma cor por tipo de arquivo, a pílula de
-seleção em gelo e íris e a velocidade visível ("N itens em X ms"). A janela é de vidro de verdade onde o sistema
-deixa: transparência com desfoque do compositor no Linux; no macOS e no Windows o vidro é o da aurora, e o material do sistema (vibrancy, Mica) é experimental (`ARBOR_GLASS=1`; no macOS ainda cobre a interface, não use). `ARBOR_NO_GLASS=1` desliga o vidro no Linux. O escopo é enxuto de propósito, a lição do
-Spacedrive: nada de nuvem, sincronização ou tags.
+The look comes from the *arbor Glass* prototype: an aurora background, glass cards, one color per file type, the
+ice-and-iris selection pill and visible speed ("N items in X ms"). The window is real glass where the system allows it:
+transparency with compositor blur on Linux; on macOS and Windows the glass is the aurora itself, and the system material
+(vibrancy, Mica) is experimental (`ARBOR_GLASS=1`; on macOS it still covers the interface, do not use it).
+`ARBOR_NO_GLASS=1` turns glass off on Linux. The scope is lean on purpose, the Spacedrive lesson: no cloud, sync or tags.
 
-## Índice
+## Contents
 
-[Funcionalidades](#funcionalidades) · [Desempenho](#desempenho) · [Instalação](#instalação) ·
-[Atualização automática](#atualização-automática) · [Atalhos](#atalhos) · [Arquitetura](#arquitetura) ·
-[Desenvolvimento](#desenvolvimento) · [Releases](#releases) · [Roteiro](#roteiro) · [Licença](#licença)
+[Features](#features) · [Performance](#performance) · [Install](#install) · [Auto update](#auto-update) ·
+[Shortcuts](#shortcuts) · [Architecture](#architecture) · [Development](#development) · [Releases](#releases) ·
+[Roadmap](#roadmap) · [License](#license)
 
-## Funcionalidades
+## Features
 
-* **Instantâneo.** A pasta é lida numa thread própria; os primeiros 256 itens aparecem ordenados antes do resto ser
-  lido, e a lista completa chega como um snapshot imutável. A lista é virtualizada: 200 mil arquivos custam o mesmo
-  que 50.
-* **Bonito em movimento.** Tema *Glass* com fontes Sora, Manrope e JetBrains Mono embutidas, ícones por tipo
-  (pasta, imagem, código, documento, áudio, vídeo, compactado).
-* **Temas:** em três grupos. O padrão é o *Arbor* (grafite-azulado, destaque azul-céu e índigo, aurora contida). De vidro, com a aurora atrás: Arbor, Aurora, Meia-noite, Grafite, Marinho, Crepúsculo, Cristal e Ametista. Escuros sólidos: Floresta, Obsidiana, Drácula e Fluent Escuro. Claros: Alvorada, Menta e Fluent Claro (estilo Windows 11, acento azul). As configurações salvas com os nomes antigos continuam valendo.
-  Escolha pelo botão de paleta na barra de título ou pela paleta de comandos ("Tema: …", "Próximo tema"); fica
-  salvo em `~/.config/arbor/settings`.
-* **Janela própria**, no jeito do Explorer do Windows 11: abas na barra de título, faixa com endereço e barra de
-  comandos, minimizar/maximizar/fechar, arrastar e redimensionar pelas bordas (`ARBOR_NATIVE_FRAME=1` volta para
-  a moldura do sistema). **Abas verticais** opcionais (menu do tema ou "Abas verticais" na paleta).
-* **Git na pasta:** em pastas de um repositório, a barra mostra a branch (`main +1 −0`), quantos itens estão modificados ou ocultos, e cada arquivo ganha a marca do seu estado. O `git` roda em segundo plano, só dentro de repositórios, e no Windows sem abrir janela de terminal.
+* **Instant.** The folder is read on its own thread; the first 256 items show up sorted before the rest is read, and
+  the full list arrives as an immutable snapshot. The list is virtualized: 200k files cost the same as 50.
+* **Beautiful in motion.** *Glass* theme with embedded Sora, Manrope and JetBrains Mono fonts, icons by type (folder,
+  image, code, document, audio, video, archive).
+* **Themes:** in three groups. The default is *Fluent Dark* (Windows 11 gray, blue accent; *Fluent Light* is its light
+  pair and what automatic theme uses by day). Glass, with the aurora behind: Arbor, Aurora, Midnight, Graphite, Ocean,
+  Sunset, Crystal and Amethyst. Solid dark: Forest, Obsidian, Dracula and Fluent Dark (default). Light: Dawn, Mint and
+  Fluent Light. Settings saved with the old names keep working. (Theme names in the UI follow the Portuguese catalog:
+  Marinho, Crepúsculo, Cristal, Ametista, Floresta, Obsidiana, Drácula, Alvorada, Menta.) Pick from the palette button
+  in the title bar or the command palette ("Tema: …", "Próximo tema"); it is saved in `~/.config/arbor/settings`.
+* **Own window**, Windows 11 Explorer style: tabs in the title bar, a strip with address and command bar,
+  minimize/maximize/close, drag and resize from the edges (`ARBOR_NATIVE_FRAME=1` brings back the system frame).
+  Optional **vertical tabs** (theme menu or "Abas verticais" in the palette).
+* **Git in the folder:** in a repository, the bar shows the branch (`main +1 −0`), how many items are modified or
+  hidden, and each file gets a mark for its state. `git` runs in the background, only inside repositories, and on
+  Windows without opening a terminal window.
 
-  ![Pasta de um repositório git com branch, contagem de mudanças e marcas por arquivo](docs/git.png)
-* **Velocidade visível.** Cada pasta mostra quantos itens tem e quanto custou listar e ordenar; `F12` liga um medidor
-  de fps com o pior quadro do último segundo.
-* **Abre em "Este Computador"**, como o Explorer: pastas do usuário e discos/volumes com barra de uso e espaço
-  livre. Subir da raiz de um disco volta para lá. O que falta para a paridade está em
+  ![A git repository folder with branch, change count and per-file marks](docs/git.png)
+* **Visible speed.** Every folder shows how many items it has and how long listing and sorting took; `F12` turns on an
+  fps meter with the worst frame of the last second.
+* **Opens on "This PC"**, like Explorer: user folders and drives/volumes with usage bar and free space. Going up from a
+  drive root returns there. What is missing for parity is in
   [docs/inventario-explorer-windows.md](docs/inventario-explorer-windows.md).
-* **Início**: Acesso rápido (pastas fixadas e as mais visitadas) e Recentes (os últimos 30 arquivos abertos
-  pelo arbor, salvos na pasta de configuração do arbor).
-* **Rede**: computadores da rede local (Windows pelo serviço Navegador; Linux pelo `avahi-browse`, com
-  `smbclient` para listar compartilhamentos e `gio` para montá-los).
-* **Barra de comandos e menu de contexto** como no Explorer (Nova pasta, recortar, copiar, colar, renomear,
-  excluir, Classificar, Visualizar), com itens apagados quando não se aplicam. **Fixar pastas** na barra lateral.
-* **Agrupar por** tipo, data de modificação ("Hoje", "Ontem", "Semana passada"…) ou tamanho, pelo menu Classificar
-  ou pelo botão direito na área vazia: em Detalhes cada grupo ganha um cabeçalho com a contagem.
-* **Mouse como no Explorer:** retângulo de seleção a partir da área vazia; arrastar itens para uma pasta, a barra
-  lateral ou o outro painel (mesmo disco move, outro disco copia; `Ctrl` copia, `Shift` move).
-* **Painel duplo e abas** (`F3`, `Ctrl+T`, `Ctrl+W`, `Ctrl+Tab`), com histórico por aba (`Alt+←` / `Alt+→`; botão direito em Voltar/Avançar lista o histórico). O `›` da barra de endereço lista as subpastas daquele nível e cada pasta lembra ordenação e lista/grade.
-* **Colunas**: botão direito no cabeçalho mostra/oculta Tipo, Tamanho, Modificado, Criado e Dimensões (PNG/JPEG); Criado e Dimensões ficam desligadas por padrão e são lidas só para as linhas visíveis; arraste a divisória para mudar a largura (`~/.config/arbor/columns`).
-* **Tamanho das pastas** na coluna Tamanho (paleta: "Ligar/desligar tamanho das pastas"): somado em segundo plano
-  depois da listagem, em paralelo, e cancelado ao trocar de pasta; ordenar por tamanho passa a considerar as pastas.
-* **Índice de nomes** opt-in (paleta: "Ligar/desligar índice de nomes"): varre a pasta pessoal numa thread e guarda só os nomes em memória (arrays compactos, ~40 bytes por item); a "Busca no computador" passa a responder dele em qualquer sistema, sem Everything, Spotlight ou plocate. Só em memória: religar reconstrói; itens criados depois da varredura só aparecem ao religar.
-* **Idiomas** (*languages*): português, English, español, français, Deutsch, italiano, русский, 简体中文, 日本語 e 한국어. Escolha em Configurações (Ctrl+,) → Aparência → Idioma, com efeito na hora, ou deixe em **Automático** para seguir o `LANG` do sistema (`zh_TW` usa o chinês simplificado; sem catálogo, inglês). A paleta tem "Idioma: alternar". Comandos, cabeçalhos, botões e a janela de Configurações estão traduzidos (as traduções novas não passaram por falante nativo); o resto da interface migra aos poucos para `i18n::tr`, e os testes barram catálogo incompleto e comando sem tradução. As fontes de chinês, japonês e coreano da interface vão embutidas (subconjunto do Noto Sans); nomes de arquivo nesses idiomas usam as fontes do sistema.
-* **Mapa de uso de disco** (paleta: "Mapa de uso de disco desta pasta"): um retângulo por item, com área proporcional ao tamanho (treemap squarified); clique numa pasta para entrar, "Subir" para voltar, "Ir para a pasta" para abri-la na lista. Mede em segundo plano e junta os itens pequenos em "outros".
-* **Abrir com…** (diálogo nativo no Windows, programa digitado no Linux/macOS) e **Ejetar** mídia removível.
-* **Filtro fuzzy** em paralelo (`nucleo`, a engine do Helix): é só digitar. Cada letra a mais filtra só o resultado
-  anterior.
-* **Comparar e sincronizar pastas** no painel duplo, como no Total Commander: `Shift+F2` seleciona em cada lado o
-  que só existe nele ou é mais novo (`Shift+F5` copia); "Sincronizar com o outro painel" copia tudo isso de uma vez,
-  depois de confirmar, substituindo as versões antigas e sem apagar nada.
-* **Layouts** (paleta: "Salvar layout" / "Abrir layout salvo"): o conjunto de abas e painéis guardado com um
-  nome em `~/.config/arbor/layouts/`, para alternar entre "Trabalho", "Fotos"… como no Directory Opus.
-* **Navegação sincronizada** no painel duplo (paleta: "Navegação sincronizada"): entrar numa subpasta de um
-  lado entra na de mesmo nome do outro, e subir sobe os dois, como no Directory Opus.
-* **Menu da aba** (botão direito): duplicar (`Ctrl+Shift+D`), **travar** (a aba fica na pasta dela; navegar a
-  partir dela abre outra aba, e ela não fecha junto), fechar as outras, à esquerda ou à direita.
-* **Busca no computador** (`Ctrl+Alt+F`): usa o índice que o sistema já tem, sem criar outro: Everything (`es.exe`)
-  no Windows, Spotlight no macOS, `plocate`/`locate` no Linux. Os resultados abrem numa aba, com a pasta de cada um.
-* **Cesta** (menu do item ou paleta: "Pôr na cesta", "Abrir cesta"): junta arquivos de várias pastas numa aba só,
-  para copiar, mover ou compactar tudo de uma vez, como o Shelf do Files e as coleções do Directory Opus.
-* **Visão plana** (`Ctrl+B`, como no Total Commander): a aba lista todos os arquivos da pasta e das subpastas,
-  com a pasta de cada um embaixo do nome; dá para ordenar, filtrar e copiar como numa pasta comum.
-* **Filtros de cor** (paleta: "Editar filtros de cor"): `*.log;*.tmp = cinza`, `*.pdf = #ff6b6b`… no arquivo
-  `colors` pintam o nome de quem casa, como no XYplorer. É regra visual, não tag: nada é gravado nos arquivos.
-* **Curinga e seleção por máscara**, como no Total Commander: `*.jpg;*.png` no filtro mostra só o que casa;
-  `Num +` / `Num −` somam ou tiram da seleção por máscara, `Num *` inverte, e "Selecionar todos do mesmo tipo"
-  está na paleta.
-* **Paleta de comandos** (`Ctrl+Shift+P`) com todos os comandos e atalhos, e **pastas frequentes** (`Ctrl+K`): digite parte do nome de uma pasta já visitada e pule para ela.
-* **Preview com Espaço** de imagens (todos os formatos do [Vislo](https://github.com/juninmd/vislo), com EXIF),
-  texto e código (mais de 300 extensões e nomes como `Makefile`; UTF-8, UTF-16 e Windows-1252; JSON indentado),
-  PDF, vídeo, áudio (duração, codecs e tags pelo `ffprobe`), capa de documentos do Office e OpenDocument, EPUB e
-  CBZ, conteúdo de compactados (ZIP, 7z, RAR, TAR, ISO, JAR, APK...), os primeiros bytes em hexadecimal para o
-  resto e resumo de pastas. **Miniaturas** (`Ctrl+G`) de imagens (inclusive PSD e RAW), capa de áudio (MP3, FLAC,
-  M4A, OGG, Opus...), vídeo, PDF e documentos, com cache em disco limitado a 512 MB. Vídeo, PDF e capas de áudio
-  usam o Quick Look no macOS e, no Linux e no Windows, o `ffmpeg` e o `pdftoppm` (Poppler) se estiverem no PATH;
-  sem eles, fica o ícone do tipo.
-* **Copiar listagem** (menu da área vazia ou paleta): os itens visíveis, ou só os selecionados, como tabela
-  (nome, tipo, tamanho em bytes, data, caminho) que cola direto numa planilha.
-* **Busca no conteúdo** (`Ctrl+Shift+G`): abre uma aba com os arquivos de texto da pasta e das subpastas que contêm o
-  texto (sem diferenciar maiúsculas; binários e arquivos acima de 32 MB são pulados). Usa o motor do ripgrep.
-* **Tamanho de pasta confiável:** a soma não entra em outro dispositivo (rede, autofs, FUSE, discos montados dentro
-  da pasta) e mostra `?` ou `≥ N` quando algo não pôde ser lido.
-* **`?`** abre a paleta com todos os comandos e atalhos; no arquivo `keys`, `preset = vim` liga Alt+H/J/K/L.
-* **Procurar duplicados** (paleta): abre uma aba com os arquivos repetidos da pasta e das subpastas, do que mais
-  desperdiça espaço para o que menos. Compara tamanho, depois hash e por fim byte a byte: nunca acusa falso positivo.
-* **Comparar dois arquivos** (paleta, com dois selecionados ou um em cada painel): diz na hora se são idênticos;
-  se não, abre o Meld, WinMerge, KDiff3, VS Code… (ou o programa de `diff =` em `settings`).
-* **Somas SHA-256** (paleta): "Criar soma SHA-256" grava `nome.sha256` (ou `checksums.sha256` para vários) no
-  formato do `sha256sum`; "Conferir somas" diz quais arquivos mudaram ou sumiram.
-* **Cópia confiável:** grava em `.nome.arbor-part`, confere o tamanho e só então renomeia. Cancelar nunca deixa
-  arquivo pela metade. **Desfazer** (`Ctrl+Z`) para copiar, mover, renomear, nova pasta e lixeira.
-* **Atualiza sozinho** a partir das releases deste repositório, com o SHA-256 conferido antes de trocar o executável.
-* Teclas no estilo Total Commander, arrastar arquivos para a janela, pasta atualizada sozinha quando muda no disco,
-  e duplo clique numa imagem abre o Vislo, se estiver instalado.
+* **Home**: Quick access (pinned and most visited folders) and Recent (the last 30 files opened by arbor, saved in
+  arbor's config folder).
+* **Network**: computers on the local network (Windows via the Browser service; Linux via `avahi-browse`, with
+  `smbclient` to list shares and `gio` to mount them).
+* **Command bar and context menu** like Explorer (New folder, cut, copy, paste, rename, delete, Sort, View), with
+  items grayed out when they do not apply. **Pin folders** to the sidebar.
+* **Group by** type, modified date ("Today", "Yesterday", "Last week"…) or size, from the Sort menu or by right-clicking
+  empty space: in Details each group gets a header with its count.
+* **Mouse like Explorer:** selection rectangle from empty space; drag items to a folder, the sidebar or the other
+  pane (same drive moves, another drive copies; `Ctrl` copies, `Shift` moves).
+* **Dual pane and tabs** (`F3`, `Ctrl+T`, `Ctrl+W`, `Ctrl+Tab`), with per-tab history (`Alt+←` / `Alt+→`; right-click
+  Back/Forward lists the history). The `›` in the address bar lists that level's subfolders, and each folder remembers
+  its sort order and list/grid.
+* **Columns**: right-click the header to show/hide Type, Size, Modified, Created and Dimensions (PNG/JPEG); Created and
+  Dimensions are off by default and read only for visible rows; drag the divider to resize (`~/.config/arbor/columns`).
+* **Folder sizes** in the Size column (palette: "Ligar/desligar tamanho das pastas"): summed in the background after
+  listing, in parallel, and canceled when you leave the folder; sorting by size then counts folders.
+* **Name index**, opt-in (palette: "Ligar/desligar índice de nomes"): scans the home folder on one thread and keeps only
+  names in memory (compact arrays, ~40 bytes per item); "Search the computer" then answers from it on any system, with
+  no Everything, Spotlight or plocate. Memory only: turning it on again rebuilds it; items created after the scan only
+  show up after that.
+* **Languages**: Portuguese, English, Spanish, French, German, Italian, Russian, Simplified Chinese, Japanese and Korean. Pick one in Settings (`Ctrl+,`) → Appearance → Language, effective at once, or leave it on **Automatic** to follow the system `LANG` (`zh_TW` uses Simplified Chinese; with no catalog, English). The palette has "Idioma: alternar". Commands, headers, buttons and the Settings window are translated (the new translations were not reviewed by native speakers); the rest of the interface migrates gradually to `i18n::tr`, and tests block incomplete catalogs and untranslated commands. The Chinese, Japanese and Korean interface fonts are embedded (a Noto Sans subset); file names in those languages use the system fonts.
+* **Disk usage map** (palette: "Mapa de uso de disco desta pasta"): one rectangle per item with area proportional to
+  size (squarified treemap); click a folder to enter, "Up" to go back, "Go to folder" to open it in the list. It
+  measures in the background and groups small items into "others".
+* **Open with…** (native dialog on Windows, typed program on Linux/macOS) and **Eject** removable media.
+* **Fuzzy filter** in parallel (`nucleo`, Helix's engine): just type. Each extra letter filters only the previous result.
+* **Compare and sync folders** in dual pane, as in Total Commander: `Shift+F2` selects on each side what exists only
+  there or is newer (`Shift+F5` copies); "Sync with the other pane" copies all of it at once, after confirming,
+  replacing old versions and deleting nothing.
+* **Layouts** (palette: "Salvar layout" / "Abrir layout salvo"): the set of tabs and panes saved under a name in
+  `~/.config/arbor/layouts/`, to switch between "Work", "Photos"… as in Directory Opus.
+* **Synchronized browsing** in dual pane (palette: "Navegação sincronizada"): entering a subfolder on one side enters
+  the same-named one on the other, and going up goes up on both, as in Directory Opus.
+* **Tab menu** (right-click): duplicate (`Ctrl+Shift+D`), **lock** (the tab stays on its folder; navigating from it
+  opens another tab, and it does not close with the rest), close the others, to the left or to the right.
+* **Computer-wide search** (`Ctrl+Alt+F`): uses the index the system already has, without building another: Everything
+  (`es.exe`) on Windows, Spotlight on macOS, `plocate`/`locate` on Linux. Results open in a tab, with each one's folder.
+* **Basket** (item menu or palette: "Pôr na cesta", "Abrir cesta"): gathers files from several folders in one tab, to
+  copy, move or compress everything at once, like Files' Shelf and Directory Opus collections.
+* **Flat view** (`Ctrl+B`, as in Total Commander): the tab lists every file in the folder and subfolders, with each
+  one's folder under its name; you can sort, filter and copy as in a normal folder.
+* **Color filters** (palette: "Editar filtros de cor"): `*.log;*.tmp = gray`, `*.pdf = #ff6b6b`… in the `colors` file
+  paint the names that match, as in XYplorer. It is a visual rule, not a tag: nothing is written to your files.
+* **Wildcards and mask selection**, as in Total Commander: `*.jpg;*.png` in the filter shows only matches; `Num +` /
+  `Num −` add to or remove from the selection by mask, `Num *` inverts, and "Select all of the same type" is in the palette.
+* **Command palette** (`Ctrl+Shift+P`) with every command and shortcut, and **frequent folders** (`Ctrl+K`): type part
+  of a visited folder's name and jump to it.
+* **Preview with Space** of images (all [Vislo](https://github.com/juninmd/vislo) formats, with EXIF), text and code
+  (300+ extensions and names like `Makefile`; UTF-8, UTF-16 and Windows-1252; indented JSON), PDF, video, audio
+  (duration, codecs and tags via `ffprobe`), covers of Office and OpenDocument files, EPUB and CBZ, archive contents
+  (ZIP, 7z, RAR, TAR, ISO, JAR, APK…), the first bytes in hex for anything else, and folder summaries. **Thumbnails**
+  (`Ctrl+G`) of images (including PSD and RAW), audio covers (MP3, FLAC, M4A, OGG, Opus…), video, PDF and documents,
+  with a disk cache capped at 512 MB. Video, PDF and audio covers use Quick Look on macOS and, on Linux and Windows,
+  `ffmpeg` and `pdftoppm` (Poppler) if they are on PATH; without them you get the type icon.
+* **Copy listing** (empty-space menu or palette): the visible items, or only the selected ones, as a table (name, type,
+  size in bytes, date, path) that pastes straight into a spreadsheet.
+* **Content search** (`Ctrl+Shift+G`): opens a tab with the text files in the folder and subfolders that contain the
+  text (case-insensitive; binaries and files above 32 MB are skipped). Uses the ripgrep engine.
+* **Trustworthy folder size:** the sum does not cross into another device (network, autofs, FUSE, drives mounted inside
+  the folder) and shows `?` or `≥ N` when something could not be read.
+* **`?`** opens the palette with every command and shortcut; in the `keys` file, `preset = vim` turns on Alt+H/J/K/L.
+* **Find duplicates** (palette): opens a tab with the repeated files in the folder and subfolders, from the biggest
+  waste of space to the smallest. Compares size, then hash, then byte by byte: it never reports a false positive.
+* **Compare two files** (palette, with two selected or one in each pane): tells you at once if they are identical; if
+  not, it opens Meld, WinMerge, KDiff3, VS Code… (or the program from `diff =` in `settings`).
+* **SHA-256 sums** (palette): "Criar soma SHA-256" writes `name.sha256` (or `checksums.sha256` for several) in
+  `sha256sum` format; "Conferir somas" tells which files changed or disappeared.
+* **Reliable copy:** writes to `.name.arbor-part`, checks the size and only then renames. Canceling never leaves a
+  half-written file. **Undo** (`Ctrl+Z`) for copy, move, rename, new folder and trash.
+* **Updates itself** from this repository's releases, with the SHA-256 checked before swapping the executable.
+* Total Commander-style keys, drag files into the window, folder refreshed on its own when the disk changes, and a
+  double click on an image opens Vislo, if installed.
 
-| Aurora | Claro, com abas verticais |
+| Aurora | Light, with vertical tabs |
 |---|---|
-| ![Tema Aurora com abas na barra de título](docs/temas/aurora.png) | ![Tema Claro com abas verticais](docs/temas/claro-abas-verticais.png) |
-| ![Tema Oceano com abas verticais](docs/temas/oceano-abas-verticais.png) | ![Tema Grafite em painel duplo](docs/temas/grafite-painel-duplo.png) |
-| ![Tema Canto, verde do canto-widget](docs/temas/canto.png) | ![Tema Hueco Mundo, preto e vermelho](docs/temas/hueco-mundo.png) |
-| ![Tema Drácula com abas verticais](docs/temas/dracula-abas-verticais.png) | ![Tema Vidro, azul no estilo Apple](docs/temas/vidro.png) |
-| ![Tema Aurora Canto, violeta com brilhos rosa e verde-água](docs/temas/aurora-canto.png) | ![Tema Claro Canto, claro com verde](docs/temas/claro-canto.png) |
+| ![Aurora theme with tabs in the title bar](docs/temas/aurora.png) | ![Light theme with vertical tabs](docs/temas/claro-abas-verticais.png) |
+| ![Ocean theme with vertical tabs](docs/temas/oceano-abas-verticais.png) | ![Graphite theme in dual pane](docs/temas/grafite-painel-duplo.png) |
+| ![Canto theme, the canto-widget green](docs/temas/canto.png) | ![Hueco Mundo theme, black and red](docs/temas/hueco-mundo.png) |
+| ![Dracula theme with vertical tabs](docs/temas/dracula-abas-verticais.png) | ![Glass theme, Apple-style blue](docs/temas/vidro.png) |
+| ![Aurora Canto theme, violet with pink and teal glows](docs/temas/aurora-canto.png) | ![Claro Canto theme, light with green](docs/temas/claro-canto.png) |
 
-| Paleta de comandos | Preview com Espaço |
+| Command palette | Preview with Space |
 |---|---|
-| ![Paleta de comandos filtrando por "atual"](docs/paleta.png) | ![Preview de uma foto com dimensões e formato](docs/preview.png) |
+| ![Command palette filtering by "atual"](docs/paleta.png) | ![Preview of a photo with dimensions and format](docs/preview.png) |
 
-## Desempenho
+## Performance
 
-As metas do [plano](https://claude.ai/artifact/6pz11DwuP4WwtAohDcULDT) são testes: o workflow
-[`bench`](.github/workflows/bench.yml) roda o `arbor-bench suite --check` em Windows, Linux e macOS a cada PR e falha
-se uma meta for estourada. Os números abaixo foram medidos em 6/12/2026 (v0.42.0), num Linux de 4 núcleos (Xeon 2,3 GHz,
-VM de nuvem, `/tmp`), numa pasta com 100.064 itens gerada pelo próprio `arbor-bench gen`. Faixa de 4 execuções do `suite`
-e mediana:
+The [plan's](https://claude.ai/artifact/6pz11DwuP4WwtAohDcULDT) goals are tests: the
+[`bench`](.github/workflows/bench.yml) workflow runs `arbor-bench suite --check` on Windows, Linux and macOS on every PR
+and fails if a goal is missed. The numbers below were measured on 2026-12-06 (v0.42.0) on a 4-core Linux (2.3 GHz Xeon,
+cloud VM, `/tmp`), on a folder of 100,064 items generated by `arbor-bench gen` itself. Range of 4 `suite` runs and median:
 
-| Medida | arbor (mediana, faixa) | Meta |
+| Measure | arbor (median, range) | Goal |
 |---|---:|---:|
-| Primeiro quadro (256 itens ordenados) | **0,3 ms** (0,28–0,51) | < 50 ms |
-| Pasta completa: listar, ler metadados e ordenar | **102 ms** (91–118) | < 400 ms |
-| Reordenar 100 mil itens por tamanho | **14 ms** (13–16) | < 50 ms |
-| Filtro fuzzy por tecla, 100 mil nomes | **1,1 ms** (0,99–1,24) | < 8 ms (um quadro a 120 Hz) |
-| Memória da lista (100 mil itens) | **18,9 MB** | < 40 MB (app inteiro) |
+| First frame (256 sorted items) | **0.3 ms** (0.28–0.51) | < 50 ms |
+| Full folder: list, read metadata and sort | **102 ms** (91–118) | < 400 ms |
+| Re-sort 100k items by size | **14 ms** (13–16) | < 50 ms |
+| Fuzzy filter per keystroke, 100k names | **1.1 ms** (0.99–1.24) | < 8 ms (one frame at 120 Hz) |
+| List memory (100k items) | **18.9 MB** | < 40 MB (whole app) |
 
-O próprio `suite` mede o "jeito comum" (listar com `std::fs` e ordenar por texto) em 331–357 ms: o arbor fica 3× a 3,7× mais rápido.
+The `suite` itself measures "the usual way" (list with `std::fs` and sort by text) at 331–357 ms: arbor is 3× to 3.7× faster.
+`arbor-bench filter-times <folder>` also times five query shapes (1.3–2.3 ms each, fully ranked; see
+[docs/desempenho.md](docs/desempenho.md)).
 
-### Contra as ferramentas de sempre
+### Against the usual tools
 
-Mesma pasta, mesma máquina, [hyperfine](https://github.com/sharkdp/hyperfine) com aquecimento
-([`scripts/bench-compare.sh`](scripts/bench-compare.sh)), média de duas execuções do script. Explorers gráficos não têm
-modo de linha de comando, então a comparação justa é com quem faz o mesmo trabalho: listar, ler tamanho e data de cada
-arquivo e ordenar.
+Same folder, same machine, [hyperfine](https://github.com/sharkdp/hyperfine) with warm-up
+([`scripts/bench-compare.sh`](scripts/bench-compare.sh)), average of two runs of the script. Graphical explorers have no
+command-line mode, so the fair comparison is with tools that do the same job: list, read each file's size and date, and sort.
 
-| Listar 100 mil arquivos | Tempo (faixa entre 2 execuções) | |
+| List 100k files | Time (range between 2 runs) | |
 |:---|---:|---:|
-| **arbor** (listar + stat + ordem natural) | **113–140 ms** | 1,0× |
-| `fd` 9.0 (só nomes, sem ler metadados) | 103–116 ms | 0,7–1,0× |
-| `find -printf` tamanho e data (sem ordenar) | 227–232 ms | ~1,7–2,0× |
-| `ls -l --sort=version` (GNU) | 547–556 ms | ~4–4,8× |
-| `eza -l` 0.18 | 882–928 ms | ~6,6–7,8× |
+| **arbor** (list + stat + natural order) | **113–140 ms** | 1.0× |
+| `fd` 9.0 (names only, no metadata) | 103–116 ms | 0.7–1.0× |
+| `find -printf` size and date (unsorted) | 227–232 ms | ~1.7–2.0× |
+| `ls -l --sort=version` (GNU) | 547–556 ms | ~4–4.8× |
+| `eza -l` 0.18 | 882–928 ms | ~6.6–7.8× |
 
-| Filtrar 100 mil nomes por "vislo" (processo inteiro) | Tempo (faixa entre 2 execuções) | |
+| Filter 100k names by "vislo" (whole process) | Time (range between 2 runs) | |
 |:---|---:|---:|
-| **arbor** (`nucleo` em paralelo) | **12–16 ms** | 1,0× |
-| `fzf --filter` 0.44 | 29 ms | 1,9–2,5× |
+| **arbor** (`nucleo` in parallel) | **12–16 ms** | 1.0× |
+| `fzf --filter` 0.44 | 29 ms | 1.9–2.5× |
 
-O arbor lê metadados e ordena e mesmo assim fica na faixa do `fd`, que só lê nomes (numa das duas execuções o `fd`
-ganhou por ~40 ms; na outra empataram). A variação entre execuções numa VM de nuvem chega a 25%: use as razões, não os
-milissegundos. **Não medido aqui:** Windows e macOS (os números de cada plataforma ficam no resumo do job
-[bench](https://github.com/juninmd/arbor/actions/workflows/bench.yml), que compara também com `dir` e `Get-ChildItem`),
-fluidez de quadros em GPU real (a máquina de teste não tem GPU) e disco NVMe.
+arbor reads metadata and sorts and still lands in `fd`'s range, which only reads names (in one of the two runs `fd` won
+by ~40 ms; in the other they tied). Run-to-run variation on a cloud VM reaches 25%: use the ratios, not the
+milliseconds. **Not measured here:** Windows and macOS (each platform's numbers are in the
+[bench](https://github.com/juninmd/arbor/actions/workflows/bench.yml) job summary, which also compares against `dir` and
+`Get-ChildItem`), frame smoothness on a real GPU (the test machine has none) and NVMe disks.
 
-### Por que é rápido
+### Why it is fast
 
-* **Metadados em paralelo.** Os nomes saem do disco num passe só (`getdents` / `FindNextFile`) e o `stat` de cada
-  arquivo roda em todos os núcleos (`rayon`). No Windows os metadados já vêm da enumeração.
-* **Ordem natural sem comparar texto.** Cada nome ganha uma chave em bytes, calculada uma vez, em que `img2` vem antes de
-  `img10`; ordenar 100 mil nomes vira `memcmp` em paralelo.
-* **mimalloc.** A listagem cria centenas de milhares de alocações pequenas em várias threads; com o alocador do sistema
-  elas disputam o mesmo lock e a mesma pasta levava 4× mais (360 ms contra 91 ms).
-* **Snapshots imutáveis.** A interface recebe um `Arc<Vec<Entry>>` pronto, nunca uma mensagem por arquivo; ao
-  atualizar uma pasta aberta, a lista antiga fica na tela até a nova estar completa.
-* **Gerações.** Cada listagem carrega a geração da aba; sair da pasta descarta o resultado e para a thread.
+* **Parallel metadata.** Names leave the disk in one pass (`getdents` / `FindNextFile`) and each file's `stat` runs on
+  all cores (`rayon`). On Windows the metadata already comes with the enumeration.
+* **Natural order without comparing text.** Each name gets a byte key, computed once, in which `img2` comes before
+  `img10`; sorting 100k names becomes a parallel `memcmp`.
+* **mimalloc.** Listing makes hundreds of thousands of small allocations across threads; with the system allocator they
+  fight over the same lock and the same folder took 4× longer (360 ms against 91 ms).
+* **Immutable snapshots.** The interface gets a ready `Arc<Vec<Entry>>`, never one message per file; when refreshing an
+  open folder, the old list stays on screen until the new one is complete.
+* **Generations.** Each listing carries the tab's generation; leaving the folder discards the result and stops the thread.
 
-## Linha de comando
+## Command line
 
-`arbor --json ls [pasta] [--all]` imprime um objeto JSON por linha (`name`, `path`, `kind`, `size`, `modified` em segundos Unix, `hidden`; `modified` é `null` se o sistema não informa a data), na ordem natural da interface. Sem janela; sai com 1 se a pasta não abre e 2 se o uso estiver errado.
+`arbor --json ls [folder] [--all]` prints one JSON object per line (`name`, `path`, `kind`, `size`, `modified` in Unix
+seconds, `hidden`; `modified` is `null` if the system gives no date), in the interface's natural order. No window; exits
+with 1 if the folder does not open and 2 on wrong usage.
 
-## Instalação
+## Install
 
-Baixe o arquivo da sua plataforma na [última release](https://github.com/juninmd/arbor/releases/latest):
+Download the file for your platform from the [latest release](https://github.com/juninmd/arbor/releases/latest):
 
-| Sistema | Arquivo | Como abrir |
+| System | File | How to open |
 |---|---|---|
-| Windows 10/11 (x64) | `arbor-<versão>-windows-x86_64.zip` | descompacte e abra `arbor.exe` (portátil) |
-| macOS 11+ (Apple Silicon / Intel) | `arbor-<versão>-macos-aarch64.zip` / `-x86_64.zip` | arraste `arbor.app` para Aplicativos; na 1ª vez, botão direito → Abrir |
-| Linux (x64 / arm64) | `arbor-<versão>-linux-x86_64.tar.gz` / `-aarch64.tar.gz` | descompacte e rode `./arbor`; o `.desktop` e o ícone vêm junto |
+| Windows 10/11 (x64) | `arbor-<version>-windows-x86_64.zip` | unzip and open `arbor.exe` (portable) |
+| macOS 11+ (Apple Silicon / Intel) | `arbor-<version>-macos-aarch64.zip` / `-x86_64.zip` | drag `arbor.app` to Applications; first time, right-click → Open |
+| Linux (x64 / arm64) | `arbor-<version>-linux-x86_64.tar.gz` / `-aarch64.tar.gz` | unpack and run `./arbor`; the `.desktop` file and icon come along |
 
-Cada release traz também os binários puros (`arbor-<versão>-<so>-<arq>`), que são o que a atualização automática
-baixa, e o `SHA256SUMS.txt`. A proveniência de cada binário é assinada no CI:
+Each release also ships the bare binaries (`arbor-<version>-<os>-<arch>`), which is what auto update downloads, and
+`SHA256SUMS.txt`. Each binary's provenance is signed in CI:
 
 ```sh
 gh attestation verify arbor-0.2.0-linux-x86_64 --repo juninmd/arbor
 ```
 
-No Linux, o sistema precisa das bibliotecas de janela de sempre (`libxkbcommon-x11`, Vulkan ou OpenGL). Para compilar:
+On Linux, the system needs the usual windowing libraries (`libxkbcommon-x11`, Vulkan or OpenGL). To build:
 
 ```sh
-cargo run --release            # abre na pasta pessoal
-cargo run --release -- ~/Fotos # ou numa pasta específica
+cargo run --release            # opens on the home folder
+cargo run --release -- ~/Photos # or on a specific folder
 ```
 
-## Atualização automática
+## Auto update
 
-O arbor se atualiza a partir das releases deste repositório, com a mesma abordagem do Vislo:
+arbor updates itself from this repository's releases, with the same approach as Vislo:
 
 ```
-abriu + 4 s / a cada 6 h ──► GET releases/latest ──► tag mais nova? ──► aviso "arbor X disponível"
-                                                                            │ Atualizar e reiniciar
-   arbor novo abre ◄── troca o executável ◄── SHA-256 confere? ◄── baixa arbor-X-<so>-<arq>
+opened + 4 s / every 6 h ──► GET releases/latest ──► newer tag? ──► notice "arbor X available"
+                                                                        │ Update and restart
+   new arbor opens ◄── swap the executable ◄── SHA-256 matches? ◄── download arbor-X-<os>-<arch>
 ```
 
-* A verificação roda alguns segundos depois da janela abrir, então nunca atrasa a abertura. A paleta tem
-  *Procurar atualizações* e *Ligar/desligar atualização automática*; `ARBOR_NO_UPDATE=1` também desliga.
-* Só HTTPS e só links de `github.com/juninmd/arbor/releases/download/`; o binário é comparado com o
-  `SHA256SUMS.txt` da release e descartado se não bater.
-* O download mostra o progresso e pode ser cancelado. Os arquivos ficam numa pasta própria com nome imprevisível no
-  cache do usuário, apagada ao fim (e as esquecidas, depois de 24 h).
-* A troca usa [`self-replace`](https://crates.io/crates/self-replace), que funciona com o executável aberto também no
-  Windows. Cópias em pastas sem permissão de escrita (instaladas pelo sistema) recebem o link da release em vez disso.
+* The check runs a few seconds after the window opens, so it never delays startup. The palette has *Procurar
+  atualizações* and *Ligar/desligar atualização automática*; `ARBOR_NO_UPDATE=1` also turns it off.
+* HTTPS only and only links from `github.com/juninmd/arbor/releases/download/`; the binary is compared with the
+  release's `SHA256SUMS.txt` and discarded if it does not match.
+* The download shows progress and can be canceled. Files live in a dedicated folder with an unpredictable name in the
+  user cache, deleted at the end (and forgotten ones after 24 h).
+* The swap uses [`self-replace`](https://crates.io/crates/self-replace), which works with the executable open on
+  Windows too. Copies in folders without write permission (installed by the system) get the release link instead.
 
-## Atalhos
+## Shortcuts
 
-| Tecla | Ação |
+| Key | Action |
 |---|---|
-| `Enter` / duplo clique | Abrir |
-| `Shift+Enter` | Abrir com o app do sistema |
-| `Espaço` | Preview (as setas trocam o arquivo) |
-| `Backspace` | Pasta acima |
-| digitar | Filtrar a pasta (`Esc` limpa); com `*` ou `?` vira curinga (`*.jpg;*.png`) |
-| `Num +` / `Num −` / `Num *` | Selecionar / tirar da seleção por máscara / inverter seleção |
-| `Ctrl+Shift+F` / `Ctrl+Enter` no filtro | Buscar nesta pasta e em todas as subpastas (palavras ou `*.pdf`) |
-| `Ctrl+Alt+F` | Buscar no computador inteiro (Everything no Windows, Spotlight no macOS, plocate no Linux) |
-| `Ctrl+B` | Visão plana: todos os arquivos das subpastas numa lista só (de novo volta) |
-| `Ctrl+Shift+P` | Paleta de comandos |
-| `Ctrl+K` | Pular para pasta frequente |
-| `Ctrl+L`, `Alt+D`, `F4` (ou duplo clique no caminho) | Ir para caminho (aceita `~`; `Tab` completa a pasta). Com prefixo vira comando: `>tema` executa um comando da paleta, `?nome` busca na pasta, `??nome` no computador, `@texto` procura dentro dos arquivos, `+nota.txt` cria um arquivo e `+pasta/` uma pasta. Programas do PATH (`code .`) também rodam |
-| `Ctrl+Shift+D` | Duplicar aba (botão direito na aba: travar, fechar as outras / à esquerda / à direita) |
-| `Ctrl+Shift+T` | Reabrir aba fechada (a paleta tem *Restaurar abas ao abrir*) |
-| `F3` / `Tab` | Painel duplo / trocar de painel |
-| `Ctrl+N` | Nova janela |
-| botões laterais do mouse | Voltar / avançar |
-| `F5` (ou `Ctrl+R`) | Atualizar a pasta, em qualquer visualização (lista, grade, Início, Este Computador, busca, Lixeira) |
-| `Shift+F5` / `Shift+F6` | Copiar / mover para o outro painel |
-| `Shift+F2` | Comparar as pastas dos dois painéis (seleciona o que difere) |
-| `F2` / `F7` / `Delete` | Renomear / nova pasta / lixeira |
-| `Shift+Delete` | Excluir permanentemente (pede confirmação) |
-| `Ctrl+Z` | Desfazer |
-| `Ctrl+E` / `Ctrl+Shift+E` | Extrair compactado / compactar em zip (zip, 7z, rar, iso (só leitura) e tar abrem como pasta com `Enter`) |
-| `Ctrl+G` / `Ctrl+H` | Miniaturas / ocultos |
-| `Ctrl+roda`, `Ctrl+=` / `Ctrl+-` | Troca a visualização: Conteúdo ← Detalhes → Lista → Blocos → ícones pequenos, médios, grandes, extra grandes |
-| `Ctrl+1` … `Ctrl+4` | Ordenar por nome, tamanho, data, tipo |
-| botão direito, `Shift+F10`, tecla Menu | Menu de contexto do item ou da pasta |
-| `Alt+P` (ou `Alt+Shift+P`) / `Alt+Enter` | Painel de detalhes com preview / propriedades |
-| `F12` | Medidor de fps |
-| `Ctrl+Shift+C` | Copiar caminho |
-| ``Ctrl+' `` | Terminal nesta pasta |
+| `Enter` / double click | Open |
+| `Shift+Enter` | Open with the system app |
+| `Space` | Preview (arrows switch the file) |
+| `Backspace` | Folder up |
+| type | Filter the folder (`Esc` clears); with `*` or `?` it becomes a wildcard (`*.jpg;*.png`) |
+| `Num +` / `Num −` / `Num *` | Select / deselect by mask / invert selection |
+| `Ctrl+Shift+F` / `Ctrl+Enter` in the filter | Search this folder and all subfolders (words or `*.pdf`) |
+| `Ctrl+Alt+F` | Search the whole computer (Everything on Windows, Spotlight on macOS, plocate on Linux) |
+| `Ctrl+B` | Flat view: every file in the subfolders in one list (again to go back) |
+| `Ctrl+Shift+P` | Command palette |
+| `Ctrl+K` | Jump to a frequent folder |
+| `Ctrl+L`, `Alt+D`, `F4` (or double-click the path) | Go to path (accepts `~`; `Tab` completes the folder). With a prefix it becomes a command: `>theme` runs a palette command, `?name` searches the folder, `??name` the computer, `@text` looks inside files, `+note.txt` creates a file and `+folder/` a folder. PATH programs (`code .`) also run |
+| `Ctrl+Shift+D` | Duplicate tab (right-click the tab: lock, close the others / to the left / to the right) |
+| `Ctrl+Shift+T` | Reopen closed tab (the palette has *Restaurar abas ao abrir*) |
+| `F3` / `Tab` | Dual pane / switch pane |
+| `Ctrl+N` | New window |
+| mouse side buttons | Back / forward |
+| `F5` (or `Ctrl+R`) | Refresh the folder, in any view (list, grid, Home, This PC, search, Trash) |
+| `Shift+F5` / `Shift+F6` | Copy / move to the other pane |
+| `Shift+F2` | Compare the two panes' folders (selects what differs) |
+| `F2` / `F7` / `Delete` | Rename / new folder / trash |
+| `Shift+Delete` | Delete permanently (asks for confirmation) |
+| `Ctrl+Z` | Undo |
+| `Ctrl+E` / `Ctrl+Shift+E` | Extract archive / compress to zip (zip, 7z, rar, iso (read-only) and tar open as a folder with `Enter`) |
+| `Ctrl+G` / `Ctrl+H` | Thumbnails / hidden files |
+| `Ctrl+wheel`, `Ctrl+=` / `Ctrl+-` | Switch the view: Content ← Details → List → Tiles → small, medium, large, extra large icons |
+| `Ctrl+1` … `Ctrl+4` | Sort by name, size, date, type |
+| right click, `Shift+F10`, Menu key | Context menu of the item or folder |
+| `Alt+P` (or `Alt+Shift+P`) / `Alt+Enter` | Details pane with preview / properties |
+| `F12` | fps meter |
+| `Ctrl+Shift+C` | Copy path |
+| ``Ctrl+' `` | Terminal in this folder |
 
-No macOS, `Ctrl` vira `⌘`. Para trocar qualquer atalho, use *Editar atalhos* na paleta: abre o arquivo `keys` (uma linha `Tecla = Comando` por atalho) e *Recarregar atalhos* aplica sem reiniciar.
+On macOS, `Ctrl` becomes `⌘`. To change any shortcut, use *Editar atalhos* in the palette: it opens the `keys` file (one
+`Key = Command` line per shortcut) and *Recarregar atalhos* applies it without restarting. The same list is in
+Settings › Shortcuts.
 
-## Arquitetura
+## Architecture
 
-Um workspace em camadas. A regra: a interface só recebe snapshots prontos para desenhar.
+A layered workspace. The rule: the interface only receives snapshots ready to draw.
 
 ```
-crates/arbor-core    sem interface, testável: listagem paralela, ordem natural, filtro fuzzy, operações e desfazer
-crates/arbor-bench   benchmarks reproduzíveis (gen, suite --check, list, filter)
-src/                 o app iced
-  app.rs             estado e update: navegação, seleção, atalhos, tarefas, atualização
-  view.rs            interface: lista virtualizada, grade de miniaturas, paleta, preview, doca
-  theme.rs           tokens do protótipo Glass: cores, fontes, raios, estilos e ícones
-  aurora.rs          a aurora do protótipo (manchas gelo, íris, rosa e menta) pintada numa textura
-  glass.rs           vidro nativo: vibrancy no macOS, transparência no Linux
-  listing.rs         ponte entre a listagem do arbor-core e o iced
-  update/            atualização automática (GitHub Releases + SHA-256 + self-replace)
+crates/arbor-core    no UI, testable: parallel listing, natural order, fuzzy filter, operations and undo
+crates/arbor-bench   reproducible benchmarks (gen, suite --check, list, filter, filter-times)
+src/                 the iced app
+  app.rs             state and update: navigation, selection, shortcuts, tasks, updating
+  view.rs            interface: virtualized list, thumbnail grid, palette, preview, dock
+  theme.rs           the Glass prototype tokens: colors, fonts, radii, styles and icons
+  aurora.rs          the prototype's aurora (ice, iris, pink and mint blobs) painted into a texture
+  glass.rs           native glass: vibrancy on macOS, transparency on Linux
+  listing.rs         bridge between arbor-core's listing and iced
+  update/            auto update (GitHub Releases + SHA-256 + self-replace)
   media.rs           preview via vislo-core
-  thumbs/            miniaturas: imagens (vislo-core), capa de áudio, vídeo e PDF (ffmpeg, pdftoppm, Quick Look)
-  watch.rs           pasta atualizada sozinha (notify)
-  launch.rs          abrir arquivos, achar o Vislo, terminal
-  commands.rs        catálogo de comandos e atalhos
+  thumbs/            thumbnails: images (vislo-core), audio cover, video and PDF (ffmpeg, pdftoppm, Quick Look)
+  watch.rs           folder refreshed on its own (notify)
+  launch.rs          open files, find Vislo, terminal
+  commands.rs        command and shortcut catalog
 ```
 
-Decisões tomadas a partir do plano: **ficar no iced** (o GPUI só entra se a meta de 120 fps falhar), **as três
-plataformas no mesmo ritmo** e **índice global desligado por padrão** quando ele chegar.
+Decisions taken from the plan: **stay on iced** (GPUI only comes in if the 120 fps goal fails), **the three platforms
+at the same pace** and **global index off by default** when it arrives.
 
-## Desenvolvimento
+## Development
 
-A versão do Rust está fixada em [`rust-toolchain.toml`](rust-toolchain.toml): o `rustup` instala a mesma no CI e
-na sua máquina, e um lint novo do Clippy só chega quando ela sobe num commit próprio.
+The Rust version is pinned in [`rust-toolchain.toml`](rust-toolchain.toml): `rustup` installs the same one in CI and on
+your machine, and a new Clippy lint only arrives when it goes up in a commit of its own.
 
 ```sh
-cargo test --workspace                                  # núcleo, app e updater
+cargo test --workspace                                  # core, app and updater
 cargo clippy --workspace --all-targets -- -D warnings
-cargo deny check                                        # vulnerabilidades, licenças e origens (deny.toml)
-node --test scripts/*.test.mjs                          # planejador de versão
+cargo deny check                                        # vulnerabilities, licenses and sources (deny.toml)
+node --test scripts/*.test.mjs                          # version planner
 cargo run --release -p arbor-bench -- suite /tmp/bench-100k --check
-scripts/bench-compare.sh /tmp/bench-100k                # contra ls, eza, find, fd, fzf
+scripts/bench-compare.sh /tmp/bench-100k                # against ls, eza, find, fd, fzf
 ```
 
 ## Releases
 
-Todo push em `main` vira uma release, sem passos manuais ([`release.yml`](.github/workflows/release.yml)):
+Every push to `main` becomes a release, with no manual steps ([`release.yml`](.github/workflows/release.yml)):
 
-1. O CI roda (fmt, clippy, cargo-deny, testes nas três plataformas).
-2. A próxima versão sai dos [commits semânticos](https://www.conventionalcommits.org) desde a maior tag `vX.Y.Z`
-   (`feat` → minor, `fix` e demais → patch, `!` → major).
-3. Windows x64, Linux x64 e arm64, macOS Apple Silicon e Intel são construídos e empacotados; o `SHA256SUMS.txt` é
-   escrito e a proveniência é assinada.
-4. `chore(release): vX.Y.Z` é commitado e tagueado, e a release sai com notas agrupadas por tipo.
-5. As cópias abertas veem a release e oferecem *Atualizar e reiniciar*.
+1. CI runs (fmt, clippy, cargo-deny, tests on the three platforms).
+2. The next version comes from the [semantic commits](https://www.conventionalcommits.org) since the highest `vX.Y.Z`
+   tag (`feat` → minor, `fix` and the rest → patch, `!` → major).
+3. Windows x64, Linux x64 and arm64, macOS Apple Silicon and Intel are built and packaged; `SHA256SUMS.txt` is written
+   and provenance is signed.
+4. `chore(release): vX.Y.Z` is committed and tagged, and the release goes out with notes grouped by type.
+5. Open copies see the release and offer *Update and restart*.
 
-## Roteiro
+## Roadmap
 
-| Fase | Entrega | Estado |
+| Phase | Deliverable | Status |
 |---|---|---|
-| 0. Base | workspace, `arbor-core`, benchmark de 100 mil arquivos no CI, tema do protótipo | ✅ |
-| 1. Velocidade | listagem paralela, ordem natural por bytes, filtro paralelo e incremental, mimalloc | ✅ |
-| 2. Beleza | tema Glass, fontes, ícones por tipo, selo de ms e medidor de fps; vidro nativo no macOS e Linux; Mica no Windows e animações com mola | 🟡 |
-| 3. Poder | fila de operações com pausa, desfazer persistente, navegar em .zip/.7z/.tar, instância única | ⬜ |
-| 4. Busca global | índice do sistema (Everything, Spotlight, locate) ✅; índice próprio (MFT/USN) | 🟡 |
+| 0. Base | workspace, `arbor-core`, 100k-file benchmark in CI, prototype theme | ✅ |
+| 1. Speed | parallel listing, natural byte order, parallel incremental filter, mimalloc | ✅ |
+| 2. Beauty | Glass theme, fonts, icons by type, ms badge and fps meter; native glass on macOS and Linux; Mica on Windows and spring animations | 🟡 |
+| 3. Power | operation queue with pause, persistent undo, browse .zip/.7z/.tar, single instance | ⬜ |
+| 4. Global search | system index (Everything, Spotlight, locate) ✅; own index (MFT/USN) | 🟡 |
 
-## Licença
+## License
 
-[MIT](LICENSE). As fontes em `assets/fonts` (Sora, Manrope, JetBrains Mono e subconjuntos de Noto Sans SC/KR para a interface em chinês, japonês e coreano) são distribuídas sob a
+[MIT](LICENSE). The fonts in `assets/fonts` (Sora, Manrope, JetBrains Mono and Noto Sans SC/KR subsets for the Chinese, Japanese and Korean interface) are distributed under the
 [SIL Open Font License](assets/fonts/OFL.txt).

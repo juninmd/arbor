@@ -82,7 +82,7 @@ pub const PREFS: &[Pref] = &[
         hint: "Usado quando o tema automático está ligado",
         kind: Kind::Choice {
             options: &[("claro", "Alvorada"), ("claro-canto", "Menta"), ("explorer-claro", "Fluent Claro")],
-            default: "claro",
+            default: "explorer-claro",
         },
     },
     Pref {
@@ -92,13 +92,14 @@ pub const PREFS: &[Pref] = &[
         hint: "Usado quando o tema automático está ligado",
         kind: Kind::Choice {
             options: &[
+                ("arbor", "Arbor"),
                 ("aurora", "Aurora"),
                 ("meia-noite", "Meia-noite"),
                 ("grafite", "Grafite"),
                 ("vidro", "Cristal"),
                 ("explorer-escuro", "Fluent Escuro"),
             ],
-            default: "aurora",
+            default: "explorer-escuro",
         },
     },
     Pref {

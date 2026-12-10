@@ -15,7 +15,6 @@ mod windows;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Palette {
-    #[default]
     Arbor,
     Aurora,
     Light,
@@ -30,6 +29,7 @@ pub enum Palette {
     AuroraCanto,
     ClaroCanto,
     ExplorerClaro,
+    #[default]
     ExplorerEscuro,
 }
 
@@ -81,7 +81,7 @@ const fn dark_with(void: u32, surface: u32, accent: u32, accent2: u32) -> Tokens
 
 const MIDNIGHT: Tokens =
     Tokens { glass: rgba(0xffffff, 0.06), glass_hi: rgba(0xffffff, 0.05), ..dark_with(0x000000, 0x111318, 0x8fe6ff, 0xb9a2ff) };
-/// Padrão: grafite-azulado profissional, destaque azul-céu e índigo.
+/// Grafite-azulado de vidro, destaque azul-céu e índigo.
 const ARBOR: Tokens = dark_with(0x0b0e16, 0x161b2a, 0x7cc4ff, 0x9d8cff);
 const GRAPHITE: Tokens = dark_with(0x15171c, 0x262a33, 0x9ad1ff, 0xc9b8ff);
 const OCEAN: Tokens = dark_with(0x021318, 0x0f2e38, 0x6ff0e0, 0x7fb2ff);
@@ -137,7 +137,7 @@ impl Palette {
 
     /// Tema escolhido para o claro ou o escuro do sistema (`theme_light` / `theme_dark`).
     pub fn for_system(dark: bool) -> Palette {
-        let (key, fallback) = if dark { ("theme_dark", Palette::Arbor) } else { ("theme_light", Palette::Light) };
+        let (key, fallback) = if dark { ("theme_dark", Palette::ExplorerEscuro) } else { ("theme_light", Palette::ExplorerClaro) };
         crate::session::setting(key).and_then(|v| Palette::from_id(&v)).filter(|p| p.is_dark() == dark).unwrap_or(fallback)
     }
 
@@ -303,6 +303,12 @@ mod tests {
         ] {
             assert_eq!(Palette::from_id(id), Some(p));
         }
+    }
+
+    #[test]
+    fn padrao_e_o_fluent_do_windows_e_o_automatico_segue_o_sistema() {
+        assert_eq!(Palette::default(), Palette::ExplorerEscuro);
+        assert_eq!(Palette::for_system(false), Palette::ExplorerClaro);
     }
 
     #[test]
