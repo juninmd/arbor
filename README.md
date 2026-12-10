@@ -129,9 +129,7 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
   names in memory (compact arrays, ~40 bytes per item); "Search the computer" then answers from it on any system, with
   no Everything, Spotlight or plocate. Memory only: turning it on again rebuilds it; items created after the scan only
   show up after that.
-* **Languages**: Portuguese, English and Spanish (palette: "Idioma: alternar"); the default comes from the system
-  `LANG`. Commands, headers and common buttons are translated; the rest of the interface migrates gradually to
-  `i18n::tr`, and tests block incomplete catalogs and untranslated commands.
+* **Languages**: Portuguese, English, Spanish, French, German, Italian, Russian, Simplified Chinese, Japanese and Korean. Pick one in Settings (`Ctrl+,`) → Appearance → Language, effective at once, or leave it on **Automatic** to follow the system `LANG` (`zh_TW` uses Simplified Chinese; with no catalog, English). The palette has "Idioma: alternar". Commands, headers, buttons and the Settings window are translated (the new translations were not reviewed by native speakers); the rest of the interface migrates gradually to `i18n::tr`, and tests block incomplete catalogs and untranslated commands. The Chinese, Japanese and Korean interface fonts are embedded (a Noto Sans subset); file names in those languages use the system fonts.
 * **Disk usage map** (palette: "Mapa de uso de disco desta pasta"): one rectangle per item with area proportional to
   size (squarified treemap); click a folder to enter, "Up" to go back, "Go to folder" to open it in the list. It
   measures in the background and groups small items into "others".
@@ -405,5 +403,5 @@ Every push to `main` becomes a release, with no manual steps ([`release.yml`](.g
 
 ## License
 
-[MIT](LICENSE). The fonts in `assets/fonts` (Sora, Manrope, JetBrains Mono) are distributed under the
+[MIT](LICENSE). The fonts in `assets/fonts` (Sora, Manrope, JetBrains Mono and Noto Sans SC/KR subsets for the Chinese, Japanese and Korean interface) are distributed under the
 [SIL Open Font License](assets/fonts/OFL.txt).

@@ -118,7 +118,7 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 * **Tamanho das pastas** na coluna Tamanho (paleta: "Ligar/desligar tamanho das pastas"): somado em segundo plano
   depois da listagem, em paralelo, e cancelado ao trocar de pasta; ordenar por tamanho passa a considerar as pastas.
 * **Índice de nomes** opt-in (paleta: "Ligar/desligar índice de nomes"): varre a pasta pessoal numa thread e guarda só os nomes em memória (arrays compactos, ~40 bytes por item); a "Busca no computador" passa a responder dele em qualquer sistema, sem Everything, Spotlight ou plocate. Só em memória: religar reconstrói; itens criados depois da varredura só aparecem ao religar.
-* **Idiomas**: português, English e español (paleta: "Idioma: alternar"); o padrão vem do `LANG` do sistema. Comandos, cabeçalhos e botões comuns já estão traduzidos; o resto da interface migra aos poucos para `i18n::tr`, e os testes barram catálogo incompleto e comando sem tradução.
+* **Idiomas** (*languages*): português, English, español, français, Deutsch, italiano, русский, 简体中文, 日本語 e 한국어. Escolha em Configurações (Ctrl+,) → Aparência → Idioma, com efeito na hora, ou deixe em **Automático** para seguir o `LANG` do sistema (`zh_TW` usa o chinês simplificado; sem catálogo, inglês). A paleta tem "Idioma: alternar". Comandos, cabeçalhos, botões e a janela de Configurações estão traduzidos (as traduções novas não passaram por falante nativo); o resto da interface migra aos poucos para `i18n::tr`, e os testes barram catálogo incompleto e comando sem tradução. As fontes de chinês, japonês e coreano da interface vão embutidas (subconjunto do Noto Sans); nomes de arquivo nesses idiomas usam as fontes do sistema.
 * **Mapa de uso de disco** (paleta: "Mapa de uso de disco desta pasta"): um retângulo por item, com área proporcional ao tamanho (treemap squarified); clique numa pasta para entrar, "Subir" para voltar, "Ir para a pasta" para abri-la na lista. Mede em segundo plano e junta os itens pequenos em "outros".
 * **Abrir com…** (diálogo nativo no Windows, programa digitado no Linux/macOS) e **Ejetar** mídia removível.
 * **Filtro fuzzy** em paralelo (`nucleo`, a engine do Helix): é só digitar. Cada letra a mais filtra só o resultado
@@ -388,5 +388,5 @@ Todo push em `main` vira uma release, sem passos manuais ([`release.yml`](.githu
 
 ## Licença
 
-[MIT](LICENSE). As fontes em `assets/fonts` (Sora, Manrope, JetBrains Mono) são distribuídas sob a
+[MIT](LICENSE). As fontes em `assets/fonts` (Sora, Manrope, JetBrains Mono e subconjuntos de Noto Sans SC/KR para a interface em chinês, japonês e coreano) são distribuídas sob a
 [SIL Open Font License](assets/fonts/OFL.txt).
