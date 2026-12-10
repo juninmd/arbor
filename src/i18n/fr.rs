@@ -214,7 +214,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Selecione um item para ver o preview e as propriedades.", "Sélectionnez un élément pour voir son aperçu et ses propriétés."),
     ("Sem subpastas", "Aucun sous-dossier"),
     ("Solte para fixar", "Déposez pour épingler"),
-    ("Tema e abas", "Thème et onglets"),
+    ("Menu do arbor", "Menu d'arbor"),
+    ("Atalhos do teclado", "Raccourcis clavier"),
     ("Tempo para listar e ordenar esta pasta", "Temps pour lister et trier ce dossier"),
     ("abre", "ouvre"),
     ("abrir", "ouvrir"),
@@ -302,4 +303,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "Pour les fichiers binaires sans autre aperçu"),
     ("Itens listados de um pacote", "Éléments listés d'une archive"),
     ("Linhas da lista de zip, tar e outros pacotes", "Lignes de la liste des zip, tar et autres archives"),
+    ("Minimizar janela", "Réduire la fenêtre"),
+    ("Maximizar ou restaurar", "Agrandir ou restaurer"),
+    ("Fechar janela", "Fermer la fenêtre"),
+    ("Arraste para mover a janela · duplo clique maximiza", "Faites glisser pour déplacer la fenêtre · double-clic pour agrandir"),
 ];

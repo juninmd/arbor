@@ -222,7 +222,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Selecione um item para ver o preview e as propriedades.", "Selecciona un elemento para ver su vista previa y propiedades."),
     ("Sem subpastas", "Sin subcarpetas"),
     ("Solte para fixar", "Suelta para fijar"),
-    ("Tema e abas", "Tema y pestañas"),
+    ("Menu do arbor", "Menú de arbor"),
+    ("Atalhos do teclado", "Atajos de teclado"),
     ("Tempo para listar e ordenar esta pasta", "Tiempo para listar y ordenar esta carpeta"),
     ("abre", "abre"),
     ("abrir", "abrir"),
@@ -319,4 +320,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "Para archivos binarios sin otra vista previa"),
     ("Itens listados de um pacote", "Elementos listados de un paquete"),
     ("Linhas da lista de zip, tar e outros pacotes", "Líneas de la lista de zip, tar y otros paquetes"),
+    ("Minimizar janela", "Minimizar ventana"),
+    ("Maximizar ou restaurar", "Maximizar o restaurar"),
+    ("Fechar janela", "Cerrar ventana"),
+    ("Arraste para mover a janela · duplo clique maximiza", "Arrastra para mover la ventana · doble clic maximiza"),
 ];

@@ -214,7 +214,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Selecione um item para ver o preview e as propriedades.", "項目を選ぶとプレビューとプロパティが表示されます。"),
     ("Sem subpastas", "サブフォルダーなし"),
     ("Solte para fixar", "ドロップして固定"),
-    ("Tema e abas", "テーマとタブ"),
+    ("Menu do arbor", "arbor メニュー"),
+    ("Atalhos do teclado", "キーボードショートカット"),
     ("Tempo para listar e ordenar esta pasta", "このフォルダーの一覧表示と並べ替えにかかる時間"),
     ("abre", "開く"),
     ("abrir", "開く"),
@@ -302,4 +303,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "ほかにプレビューがないバイナリファイル用"),
     ("Itens listados de um pacote", "アーカイブの表示項目数"),
     ("Linhas da lista de zip, tar e outros pacotes", "zip、tar などのアーカイブ一覧の行数"),
+    ("Minimizar janela", "ウィンドウを最小化"),
+    ("Maximizar ou restaurar", "最大化または元に戻す"),
+    ("Fechar janela", "ウィンドウを閉じる"),
+    ("Arraste para mover a janela · duplo clique maximiza", "ドラッグでウィンドウを移動 · ダブルクリックで最大化"),
 ];

@@ -214,7 +214,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Selecione um item para ver o preview e as propriedades.", "항목을 선택하면 미리보기와 속성이 표시됩니다."),
     ("Sem subpastas", "하위 폴더 없음"),
     ("Solte para fixar", "놓아서 고정"),
-    ("Tema e abas", "테마와 탭"),
+    ("Menu do arbor", "arbor 메뉴"),
+    ("Atalhos do teclado", "키보드 단축키"),
     ("Tempo para listar e ordenar esta pasta", "이 폴더를 나열하고 정렬하는 데 걸린 시간"),
     ("abre", "열기"),
     ("abrir", "열기"),
@@ -302,4 +303,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "다른 미리보기가 없는 바이너리 파일용"),
     ("Itens listados de um pacote", "압축 파일 목록 항목 수"),
     ("Linhas da lista de zip, tar e outros pacotes", "zip, tar 등 압축 파일 목록의 줄 수"),
+    ("Minimizar janela", "창 최소화"),
+    ("Maximizar ou restaurar", "최대화 또는 복원"),
+    ("Fechar janela", "창 닫기"),
+    ("Arraste para mover a janela · duplo clique maximiza", "끌어서 창 이동 · 두 번 클릭하면 최대화"),
 ];

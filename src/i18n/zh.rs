@@ -214,7 +214,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Selecione um item para ver o preview e as propriedades.", "选择一个项目以查看其预览和属性。"),
     ("Sem subpastas", "没有子文件夹"),
     ("Solte para fixar", "松开以固定"),
-    ("Tema e abas", "主题和标签页"),
+    ("Menu do arbor", "arbor 菜单"),
+    ("Atalhos do teclado", "键盘快捷键"),
     ("Tempo para listar e ordenar esta pasta", "列出并排序此文件夹所需时间"),
     ("abre", "打开"),
     ("abrir", "打开"),
@@ -302,4 +303,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "用于没有其他预览的二进制文件"),
     ("Itens listados de um pacote", "压缩包列出的条目数"),
     ("Linhas da lista de zip, tar e outros pacotes", "zip、tar 等压缩包列表的行数"),
+    ("Minimizar janela", "最小化窗口"),
+    ("Maximizar ou restaurar", "最大化或还原"),
+    ("Fechar janela", "关闭窗口"),
+    ("Arraste para mover a janela · duplo clique maximiza", "拖动可移动窗口 · 双击最大化"),
 ];
