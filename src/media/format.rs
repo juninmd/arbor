@@ -230,6 +230,12 @@ pub fn table(mut rows: Vec<Vec<String>>, skipped: usize, truncated: bool) -> Opt
     Some(Preview::Table { header, rows, more, truncated })
 }
 
+/// Linha de separação ("-----", "* * *"): um só caractere repetido, não é aninhamento.
+fn is_rule(line: &str) -> bool {
+    let mut marks = line.chars().filter(|c| !c.is_whitespace());
+    marks.next().is_some_and(|first| "-*".contains(first) && marks.all(|c| c == first))
+}
+
 /// Citações e listas aninhadas viram widgets aninhados: milhares num arquivo forjado estourariam a pilha.
 fn nests_too_deep(source: &str) -> bool {
     source.lines().any(|l| l.chars().take_while(|c| " >-*+.0123456789".contains(*c)).filter(|c| ">-*+.".contains(*c)).count() > NEST_MAX)
@@ -237,7 +243,7 @@ fn nests_too_deep(source: &str) -> bool {
 
 pub fn markdown_preview(source: String, truncated: bool) -> Preview {
     // linhas de separação ("-----") são longas e legítimas
-    let deep = nests_too_deep(&source.lines().filter(|l| !l.trim().chars().all(|c| "-* ".contains(c))).collect::<Vec<_>>().join("\n"));
+    let deep = nests_too_deep(&source.lines().filter(|l| !is_rule(l)).collect::<Vec<_>>().join("\n"));
     if deep {
         return Preview::Text { content: source, truncated };
     }
