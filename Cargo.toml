@@ -39,7 +39,7 @@ ureq = "3"
 serde_json = { version = "1", features = ["preserve_order"] }
 # prévia de fontes (amostra desenhada), plist binário e compactados de um arquivo só; já vinham por iced e arbor-core
 resvg = { version = "0.45", default-features = false }
-ttf-parser = "0.25"
+skrifa = "0.37"
 plist = "1"
 flate2 = "1"
 bzip2 = "0.6"

@@ -3,10 +3,14 @@
 use super::{picture, read_whole, row, size_row};
 use crate::media::Preview;
 use resvg::{tiny_skia, usvg};
+use skrifa::instance::{LocationRef, Size};
+use skrifa::outline::{DrawSettings, OutlinePen};
+use skrifa::raw::FileRef;
+use skrifa::string::StringId;
+use skrifa::{FontRef, GlyphId, MetadataProvider};
 use std::fmt::Write;
 use std::io::Read;
 use std::path::Path;
-use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 const WIDTH: u32 = 960;
 const HEIGHT: u32 = 540;
@@ -25,7 +29,7 @@ const LINES: &[(&str, f32)] = &[
 #[derive(Default)]
 struct Svg(String);
 
-impl OutlineBuilder for Svg {
+impl OutlinePen for Svg {
     fn move_to(&mut self, x: f32, y: f32) {
         let _ = write!(self.0, "M{x} {y}");
     }
@@ -79,26 +83,39 @@ fn from_woff(data: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn name(face: &Face, id: u16) -> Option<String> {
-    face.names().into_iter().filter(|n| n.name_id == id).find_map(|n| n.to_string()).filter(|s| !s.is_empty())
+fn name(font: &FontRef, id: StringId) -> Option<String> {
+    let text: String = font.localized_strings(id).english_or_first()?.chars().take(80).collect();
+    (!text.is_empty()).then_some(text)
+}
+
+/// Quantas fontes há no arquivo (coleções `ttc`/`otc` têm várias).
+fn count(data: &[u8]) -> u32 {
+    match FileRef::new(data) {
+        Ok(FileRef::Collection(c)) => c.len(),
+        _ => 1,
+    }
 }
 
 /// A amostra como SVG; linhas largas demais encolhem para caber.
-fn sample(face: &Face, color: &str) -> String {
-    let em = f32::from(face.units_per_em().max(1));
+fn sample(font: &FontRef, color: &str) -> String {
+    let (size_units, location) = (Size::unscaled(), LocationRef::default());
+    let em = f32::from(font.metrics(size_units, location).units_per_em.max(1));
+    let metrics = font.glyph_metrics(size_units, location);
+    let (charmap, outlines) = (font.charmap(), font.outline_glyphs());
     let mut svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}">"#);
     let mut y = MARGIN;
     for &(text, size) in LINES {
-        let glyphs: Vec<GlyphId> = text.chars().map(|c| face.glyph_index(c).unwrap_or(GlyphId(0))).collect();
-        let advance = |g: &GlyphId| f32::from(face.glyph_hor_advance(*g).unwrap_or(0));
-        let wide: f32 = glyphs.iter().map(advance).sum::<f32>() * size / em;
+        let glyphs: Vec<GlyphId> = text.chars().map(|c| charmap.map(c).unwrap_or(GlyphId::new(0))).collect();
+        let advance = |g: GlyphId| metrics.advance_width(g).unwrap_or(0.0);
+        let wide: f32 = glyphs.iter().map(|&g| advance(g)).sum::<f32>() * size / em;
         let size = size * ((WIDTH as f32 - 2.0 * MARGIN) / wide.max(1.0)).min(1.0);
         let scale = size / em;
         y += size;
         let mut x = MARGIN;
-        for g in &glyphs {
+        for &g in &glyphs {
             let mut path = Svg::default();
-            if face.outline_glyph(*g, &mut path).is_some() && !path.0.is_empty() {
+            let drawn = outlines.get(g).is_some_and(|o| o.draw(DrawSettings::unhinted(size_units, location), &mut path).is_ok());
+            if drawn && !path.0.is_empty() {
                 // a fonte cresce para cima; o SVG, para baixo
                 let _ = write!(svg, r#"<path fill="{color}" transform="matrix({scale} 0 0 {} {x} {y})" d="{}"/>"#, -scale, path.0);
             }
@@ -128,23 +145,29 @@ pub fn preview(path: &Path) -> Option<Preview> {
     if data.starts_with(b"wOFF") {
         data = from_woff(&data)?;
     }
-    let faces = ttf_parser::fonts_in_collection(&data).unwrap_or(1);
-    let face = Face::parse(&data, 0).ok()?;
+    let faces = count(&data);
+    let font = FontRef::from_index(&data, 0).ok()?;
     let ink = crate::theme::now().ink;
     let byte = |v: f32| (v * 255.0).round() as u8;
     let color = format!("#{:02x}{:02x}{:02x}", byte(ink.r), byte(ink.g), byte(ink.b));
     let mut info = Vec::new();
-    for (id, label) in [(1, "Família"), (2, "Estilo"), (5, "Versão"), (9, "Autor")] {
-        if let Some(v) = name(&face, id) {
-            info.push(row(label, v.chars().take(80).collect::<String>()));
+    let ids = [
+        (StringId::FAMILY_NAME, "Família"),
+        (StringId::SUBFAMILY_NAME, "Estilo"),
+        (StringId::VERSION_STRING, "Versão"),
+        (StringId::DESIGNER, "Autor"),
+    ];
+    for (id, label) in ids {
+        if let Some(v) = name(&font, id) {
+            info.push(row(label, v));
         }
     }
-    info.push(row("Glifos", face.number_of_glyphs().to_string()));
+    info.push(row("Glifos", font.glyph_metrics(Size::unscaled(), LocationRef::default()).glyph_count().to_string()));
     if faces > 1 {
         info.push(row("Fontes no arquivo", faces.to_string()));
     }
     info.push(size_row(path));
-    Some(picture(WIDTH, HEIGHT, rasterize(&sample(&face, &color))?, info))
+    Some(picture(WIDTH, HEIGHT, rasterize(&sample(&font, &color))?, info))
 }
 
 #[cfg(test)]
@@ -159,7 +182,7 @@ mod tests {
         assert_eq!((width, height), (WIDTH, HEIGHT));
         assert!(info.iter().any(|(k, _)| k == "Família"), "{info:?}");
         let data = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap();
-        assert!(Face::parse(&data, 0).is_err());
+        assert!(FontRef::from_index(&data, 0).is_err());
         assert!(from_woff(b"wOFF").is_none(), "cortado não entra em pânico");
     }
 }
