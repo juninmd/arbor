@@ -13,7 +13,7 @@ pub fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Me
     for i in 0..tab.view.len() {
         let e = tab.entry_at(i).expect("índice válido");
         if e.is_dir {
-            quick = quick.push(computer_view::tile(tab, i, e, None, pane_active));
+            quick = quick.push(computer_view::tile(app, tab, i, e, None, pane_active));
             has_quick = true;
         } else {
             recent = recent.push(list_row(app, tab, i, pane_active));

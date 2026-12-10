@@ -108,6 +108,8 @@ pub struct App {
     menu_target: Option<PathBuf>,
     pub suggest: address::Suggest,
     pub details_on: bool,
+    /// Item sob o mouse (aba, índice), para o realce.
+    pub hover: Option<(u64, usize)>,
     /// Preview em modo bruto (tecla R).
     preview_raw: bool,
     pub details: Option<Details>,
@@ -653,6 +655,12 @@ pub enum Message {
         tab: u64,
         index: usize,
     },
+    /// O mouse entrou (`over`) ou saiu de um item da lista, da grade ou de um bloco.
+    Hover {
+        tab: u64,
+        index: usize,
+        over: bool,
+    },
     Activate {
         tab: u64,
         index: usize,
@@ -856,6 +864,7 @@ impl App {
             menu_target: None,
             suggest: Default::default(),
             details_on: false,
+            hover: None,
             preview_raw: false,
             details: None,
             details_w: details::saved_width(),
@@ -2948,6 +2957,15 @@ impl App {
                 Task::none()
             }
             Message::Click { tab, index } => self.click(tab, index),
+            Message::Hover { tab, index, over } => {
+                // a saída de um item pode chegar depois da entrada no vizinho: só apaga o que ainda é o dela
+                if over {
+                    self.hover = Some((tab, index));
+                } else if self.hover == Some((tab, index)) {
+                    self.hover = None;
+                }
+                Task::none()
+            }
             Message::Activate { tab, index } => {
                 let Some(pane) = self.pane_of(tab) else { return Task::none() };
                 let entry = self.find_tab(tab).and_then(|t| t.entry_at(index).cloned());
@@ -2957,6 +2975,8 @@ impl App {
                 }
             }
             Message::Scrolled { tab, viewport } => {
+                // rolando, o item sob o mouse muda sem que ele se mexa: melhor apagar que realçar o errado
+                self.hover = None;
                 if let Some(t) = self.find_tab(tab) {
                     t.scroll_y = viewport.absolute_offset().y;
                     t.viewport_h = viewport.bounds().height;
