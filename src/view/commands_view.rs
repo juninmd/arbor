@@ -42,6 +42,12 @@ pub fn icon_of(cmd: Cmd) -> Option<Icon> {
         Cmd::NewMenu => Icon::Plus,
         Cmd::SortMenu => Icon::Sort,
         Cmd::ViewMenu => Icon::Eye,
+        Cmd::ThemeMenu => Icon::Palette,
+        Cmd::ShortcutList => Icon::Keyboard,
+        Cmd::Settings => Icon::Gear,
+        Cmd::NewTab => Icon::Plus,
+        Cmd::NewWindow => Icon::WinMax,
+        Cmd::CheckUpdates => Icon::Download,
         _ => return None,
     })
 }
@@ -65,6 +71,10 @@ pub fn bar(app: &App) -> Element<'_, Message> {
         let mut content = row![icon(ic, 14.0, theme::now().ink2)].spacing(6).align_y(Alignment::Center);
         if !compact {
             content = content.push(text(label).size(theme::TEXT_BODY).wrapping(Wrapping::None));
+        }
+        // como no Explorer: a setinha avisa que o botão abre um menu
+        if matches!(msg, Some(Message::OpenMenu(_))) && !compact {
+            content = content.push(icon(Icon::Down, 10.0, theme::now().ink3));
         }
         let b = button(content).padding([5, 9]).on_press_maybe(msg).style(theme::ghost);
         if compact {
@@ -163,7 +173,7 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
         let hot = m.selected == Some(i);
         let danger = is_danger(cmd);
         let ic: Element<_> = match icon_of(cmd) {
-            None if app.checked(cmd) => text("✓").size(theme::TEXT_BODY).width(14).style(theme::accent).into(),
+            _ if app.checked(cmd) => text("✓").size(theme::TEXT_BODY).width(14).style(theme::accent).into(),
             Some(ic) => {
                 let c = if !on {
                     theme::alpha(theme::now().ink3, 0.5)
@@ -185,7 +195,7 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
                 text::Style { color: Some(theme::tokens(t).ink) }
             }
         });
-        let submenu = matches!(cmd, Cmd::NewMenu | Cmd::SortMenu | Cmd::ViewMenu);
+        let submenu = matches!(cmd, Cmd::NewMenu | Cmd::SortMenu | Cmd::ViewMenu | Cmd::ThemeMenu);
         let sc = if submenu {
             text("›").size(theme::TEXT_TITLE).style(theme::ink3)
         } else {

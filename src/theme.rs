@@ -607,6 +607,9 @@ pub enum Icon {
     WinMin,
     WinMax,
     WinClose,
+    Gear,
+    Palette,
+    Keyboard,
     Logo,
 }
 
@@ -675,6 +678,15 @@ impl Icon {
             Icon::WinMin => r#"<path d="M4 12h16"/>"#,
             Icon::WinMax => r#"<rect x="4" y="4" width="16" height="16" rx="2"/>"#,
             Icon::WinClose => r#"<path d="M5 5l14 14M19 5 5 19"/>"#,
+            Icon::Gear => {
+                r#"<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/><circle cx="12" cy="12" r="6.5"/>"#
+            }
+            Icon::Palette => {
+                r#"<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.3-1-1.5-1-2.6 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><path d="M7.5 12h.01M9.5 8h.01M14 7.5h.01" stroke-width="2.6"/>"#
+            }
+            Icon::Keyboard => {
+                r#"<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>"#
+            }
             Icon::Logo => "",
         }
     }
