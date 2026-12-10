@@ -594,6 +594,7 @@ pub enum Message {
     SubmenuHover(usize),
     /// Fim da tolerância antes de trocar ou fechar um submenu.
     MenuIntent(u64),
+    EditorOpened(Result<(), String>),
     Suggested {
         generation: u64,
         items: Vec<PathBuf>,
@@ -1781,6 +1782,30 @@ impl App {
                 Task::none()
             }
             Cmd::NewMenu => self.open_menu(MenuKind::New, None),
+            Cmd::CopyAsMenu => self.open_menu(MenuKind::CopyAs, None),
+            Cmd::CopyQuoted | Cmd::CopyName | Cmd::CopyStem | Cmd::CopyDir | Cmd::CopyRelative | Cmd::CopyUrl => {
+                let mut paths = self.tab().targets();
+                if paths.is_empty() {
+                    paths.push(self.tab().path.clone());
+                }
+                let root = self.tab().git.as_ref().map(|g| g.root.as_path());
+                let text = crate::dev::clip_text(cmd, &paths, root);
+                Task::batch([iced::clipboard::write(text), self.notify("Copiado", false)])
+            }
+            Cmd::OpenInEditor => {
+                // sobre um item: ele (ou a seleção que o contém); fora disso, a pasta aberta
+                let paths = match self.menu_target.clone() {
+                    Some(p) if self.tab().selected.contains(&p) => self.tab().targets(),
+                    Some(p) => vec![p],
+                    None => vec![self.tab().path.clone()],
+                };
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || crate::dev::open_in_editor(paths)).await.unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    Message::EditorOpened,
+                )
+            }
             Cmd::SortMenu => self.open_menu(MenuKind::Sort, None),
             Cmd::ViewMenu => self.open_menu(MenuKind::View, None),
             Cmd::ThemeMenu => self.open_menu(MenuKind::Themes, None),
@@ -2957,6 +2982,10 @@ impl App {
             Message::MenuHover(i) => self.menu_hover(i),
             Message::SubmenuHover(i) => self.submenu_hover(i),
             Message::MenuIntent(intent) => self.menu_intent(intent),
+            Message::EditorOpened(result) => match result {
+                Ok(()) => Task::none(),
+                Err(e) => self.notify(e, true),
+            },
             Message::Click { tab, index } => self.click(tab, index),
             Message::Activate { tab, index } => {
                 let Some(pane) = self.pane_of(tab) else { return Task::none() };

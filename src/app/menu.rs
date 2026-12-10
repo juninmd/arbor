@@ -27,6 +27,8 @@ pub enum MenuKind {
     Window,
     /// Submenu "Tema".
     Themes,
+    /// Submenu "Copiar como".
+    CopyAs,
     /// Botão direito numa aba.
     Tab,
 }
@@ -60,6 +62,7 @@ pub fn submenu_of(cmd: Cmd) -> Option<MenuKind> {
         Cmd::SortMenu => MenuKind::Sort,
         Cmd::ViewMenu => MenuKind::View,
         Cmd::ThemeMenu => MenuKind::Themes,
+        Cmd::CopyAsMenu => MenuKind::CopyAs,
         _ => return None,
     })
 }
@@ -76,7 +79,7 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             v.extend([Some(OpenDefault), Some(OpenWith), Some(RunAsAdmin), Some(Preview), None]);
             v.extend([Some(Cut), Some(Copy), Some(Rename), None, Some(Trash), Some(DeleteNow), None]);
             v.extend([Some(Compress), Some(Extract), None]);
-            v.extend([Some(CopyPath), Some(CreateShortcut), Some(AddToShelf)]);
+            v.extend([Some(CopyPath), Some(CopyAsMenu), Some(OpenInEditor), Some(CreateShortcut), Some(AddToShelf)]);
             if dir {
                 v.extend([Some(Pin), Some(Terminal)]);
             }
@@ -99,8 +102,8 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             Some(Refresh),
             None,
             Some(Terminal),
-            Some(CopyPath),
-            Some(CopyListing),
+            Some(OpenInEditor),
+            Some(CopyAsMenu),
             Some(Pin),
             Some(MapDrive),
             None,
@@ -181,6 +184,20 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             None,
             Some(Settings),
         ],
+        MenuKind::CopyAs => {
+            vec![
+                Some(CopyPath),
+                Some(CopyName),
+                Some(CopyStem),
+                None,
+                Some(CopyQuoted),
+                Some(CopyDir),
+                Some(CopyRelative),
+                Some(CopyUrl),
+                None,
+                Some(CopyListing),
+            ]
+        }
         MenuKind::Columns => vec![Some(ColKind), Some(ColSize), Some(ColModified), Some(ColCreated), Some(ColDims)],
     };
     // Em "Este Computador" não há pasta real para fixar, colar ou abrir terminal.
@@ -188,7 +205,9 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
         // Mapear unidade é do Windows e, como no Explorer, aparece em "Este Computador".
         (*c == Cmd::MapDrive && (!cfg!(windows) || !here_virtual))
             || (*c == Cmd::RunAsAdmin && !cfg!(windows))
-            || here_virtual && matches!(kind, MenuKind::Background) && matches!(c, Cmd::Pin | Cmd::Terminal | Cmd::CopyPath)
+            || here_virtual
+                && matches!(kind, MenuKind::Background)
+                && matches!(c, Cmd::Pin | Cmd::Terminal | Cmd::CopyPath | Cmd::CopyAsMenu | Cmd::OpenInEditor)
     };
     let mut out: Vec<Option<Cmd>> = Vec::new();
     for c in v.into_iter().filter(|c| !c.as_ref().is_some_and(hide)) {
@@ -234,6 +253,7 @@ impl App {
             // A área do sistema pode ter arquivos de outro app; lê-la a cada quadro custaria caro.
             Cmd::Paste => !here,
             Cmd::MapDrive => cfg!(windows),
+            Cmd::CopyRelative => self.tab().git.is_some(),
             Cmd::OpenRemote => self.tab().git.as_ref().is_some_and(|g| g.remote.is_some()),
             Cmd::Undo => !self.undo.is_empty(),
             Cmd::Restore | Cmd::Purge => in_trash && has_target,
@@ -460,7 +480,7 @@ mod submenu_tests {
 
     #[test]
     fn every_submenu_command_opens_a_list_with_items() {
-        for cmd in [Cmd::NewMenu, Cmd::SortMenu, Cmd::ViewMenu, Cmd::ThemeMenu] {
+        for cmd in [Cmd::NewMenu, Cmd::SortMenu, Cmd::ViewMenu, Cmd::ThemeMenu, Cmd::CopyAsMenu] {
             let kind = submenu_of(cmd).expect("tem submenu");
             assert!(items(kind, false).iter().any(Option::is_some), "{cmd:?}");
         }

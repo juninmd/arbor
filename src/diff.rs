@@ -42,7 +42,7 @@ fn read_full(f: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
 const KNOWN: &[(&str, &[&str])] =
     &[("meld", &[]), ("kdiff3", &[]), ("kompare", &[]), ("WinMergeU", &[]), ("bcompare", &[]), ("opendiff", &[]), ("code", &["--diff"])];
 
-fn in_path(program: &str) -> Option<PathBuf> {
+pub fn in_path(program: &str) -> Option<PathBuf> {
     let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ""] } else { &[""] };
     std::env::split_paths(&std::env::var_os("PATH")?)
         .flat_map(|dir| exts.iter().map(move |e| dir.join(format!("{program}{e}"))))

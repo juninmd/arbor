@@ -41,6 +41,8 @@ impl Change {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GitInfo {
+    /// Raiz do repositório, no mesmo "jeito" da pasta aberta (para caminhos relativos).
+    pub root: PathBuf,
     /// Nome da branch, ou "HEAD @abc1234" quando desanexado.
     pub branch: String,
     /// Nome do worktree vinculado (a pasta dele), quando não é o clone principal.
@@ -96,6 +98,9 @@ pub fn read(dir: &Path) -> Option<GitInfo> {
     // o git devolve caminhos reais; a pasta aberta pode ter chegado por um link (/tmp no macOS)
     let real = if cfg!(unix) { std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf()) } else { dir.to_path_buf() };
     let mut info = parse_status(&status, &top, &real);
+    // sobe da pasta aberta o mesmo número de níveis que ela está abaixo do topo: vale também atrás de um link
+    let depth = real.strip_prefix(&top).ok().map(|rest| rest.components().count());
+    info.root = depth.and_then(|n| dir.ancestors().nth(n)).map_or_else(|| top.clone(), Path::to_path_buf);
     if real != dir {
         info.children = info.children.into_iter().filter_map(|(k, v)| Some((dir.join(k.strip_prefix(&real).ok()?), v))).collect();
     }
