@@ -293,4 +293,11 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Tema para o sistema claro", "系统浅色模式使用的主题"),
     ("Tema para o sistema escuro", "系统深色模式使用的主题"),
     ("Usado quando o tema automático está ligado", "开启自动主题时使用"),
+    ("Prévia", "预览"),
+    ("Tamanho lido de arquivos de texto", "文本文件读取量"),
+    ("Quanto do começo do arquivo a prévia carrega; o resto vem cortado", "预览加载的文件开头部分大小，其余部分会被截断"),
+    ("Bytes mostrados em hexadecimal", "以十六进制显示的字节数"),
+    ("Para arquivos binários sem outra prévia", "用于没有其他预览的二进制文件"),
+    ("Itens listados de um pacote", "压缩包列出的条目数"),
+    ("Linhas da lista de zip, tar e outros pacotes", "zip、tar 等压缩包列表的行数"),
 ];

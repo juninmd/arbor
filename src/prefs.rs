@@ -8,11 +8,12 @@ use crate::session::{set_setting, setting};
 pub enum Tab {
     Appearance,
     Behavior,
+    Preview,
     Performance,
     Shortcuts,
 }
 
-pub const TABS: [Tab; 4] = [Tab::Appearance, Tab::Behavior, Tab::Performance, Tab::Shortcuts];
+pub const TABS: [Tab; 5] = [Tab::Appearance, Tab::Behavior, Tab::Preview, Tab::Performance, Tab::Shortcuts];
 
 impl Tab {
     /// Rótulo em português: também a chave da tradução.
@@ -20,6 +21,7 @@ impl Tab {
         match self {
             Tab::Appearance => "Aparência",
             Tab::Behavior => "Comportamento",
+            Tab::Preview => "Prévia",
             Tab::Performance => "Desempenho",
             Tab::Shortcuts => "Atalhos",
         }
@@ -145,6 +147,27 @@ pub const PREFS: &[Pref] = &[
         kind: Kind::Bool { default: true },
     },
     Pref {
+        key: "preview_text_kb",
+        tab: Tab::Preview,
+        label: "Tamanho lido de arquivos de texto",
+        hint: "Quanto do começo do arquivo a prévia carrega; o resto vem cortado",
+        kind: Kind::Choice { options: &[("16", "16 KB"), ("64", "64 KB"), ("256", "256 KB"), ("1024", "1 MB")], default: "64" },
+    },
+    Pref {
+        key: "preview_hex_bytes",
+        tab: Tab::Preview,
+        label: "Bytes mostrados em hexadecimal",
+        hint: "Para arquivos binários sem outra prévia",
+        kind: Kind::Choice { options: &[("512", "512 B"), ("2048", "2 KB"), ("8192", "8 KB")], default: "2048" },
+    },
+    Pref {
+        key: "preview_list_limit",
+        tab: Tab::Preview,
+        label: "Itens listados de um pacote",
+        hint: "Linhas da lista de zip, tar e outros pacotes",
+        kind: Kind::Choice { options: &[("100", "100"), ("500", "500"), ("2000", "2000")], default: "500" },
+    },
+    Pref {
         key: "copy_verify",
         tab: Tab::Performance,
         label: "Conferir cópias byte a byte",
@@ -219,6 +242,11 @@ impl Pref {
     }
 }
 
+/// Valor numérico de uma preferência de opções (já validado contra o catálogo); 0 para chave desconhecida.
+pub fn number(key: &str) -> usize {
+    find(key).and_then(|p| p.get().parse().ok()).unwrap_or(0)
+}
+
 /// Booleano de `settings` pelo catálogo (com o padrão dele); `false` para chave desconhecida.
 pub fn flag(key: &str) -> bool {
     find(key).is_some_and(Pref::get_bool)
@@ -249,14 +277,14 @@ mod tests {
                     missing.push(pt);
                 }
             }
-            // nomes de idioma e de tema são próprios, não se traduzem (só "Automático"); "10 MB/s" é igual em todas
+            // nomes de idioma e de tema são próprios, não se traduzem (só "Automático"); medidas como "10 MB/s" ou "64 KB" são iguais em todas
             if let (Kind::Choice { options, .. }, false) = (&p.kind, p.key.starts_with("theme_")) {
                 missing.extend(
                     options
                         .iter()
                         .filter(|(v, _)| p.key != "lang" || *v == crate::i18n::AUTO)
                         .map(|(_, l)| *l)
-                        .filter(|l| !crate::i18n::translated(l) && l.chars().any(|c| c.is_alphabetic() && !l.contains("MB/s"))),
+                        .filter(|l| !crate::i18n::translated(l) && !l.starts_with(|c: char| c.is_ascii_digit())),
                 );
             }
         }

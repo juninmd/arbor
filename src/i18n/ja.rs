@@ -293,4 +293,11 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Tema para o sistema claro", "システムがライトのときのテーマ"),
     ("Tema para o sistema escuro", "システムがダークのときのテーマ"),
     ("Usado quando o tema automático está ligado", "自動テーマがオンのときに使われます"),
+    ("Prévia", "プレビュー"),
+    ("Tamanho lido de arquivos de texto", "テキストファイルの読み込み量"),
+    ("Quanto do começo do arquivo a prévia carrega; o resto vem cortado", "プレビューが読み込むファイル先頭の量。残りは省略されます"),
+    ("Bytes mostrados em hexadecimal", "16進表示するバイト数"),
+    ("Para arquivos binários sem outra prévia", "ほかにプレビューがないバイナリファイル用"),
+    ("Itens listados de um pacote", "アーカイブの表示項目数"),
+    ("Linhas da lista de zip, tar e outros pacotes", "zip、tar などのアーカイブ一覧の行数"),
 ];

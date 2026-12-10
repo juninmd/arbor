@@ -293,4 +293,11 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Tema para o sistema claro", "시스템 라이트 모드용 테마"),
     ("Tema para o sistema escuro", "시스템 다크 모드용 테마"),
     ("Usado quando o tema automático está ligado", "자동 테마를 켰을 때 사용됩니다"),
+    ("Prévia", "미리보기"),
+    ("Tamanho lido de arquivos de texto", "텍스트 파일 읽기 크기"),
+    ("Quanto do começo do arquivo a prévia carrega; o resto vem cortado", "미리보기가 불러오는 파일 앞부분의 양이며 나머지는 잘립니다"),
+    ("Bytes mostrados em hexadecimal", "16진수로 표시할 바이트 수"),
+    ("Para arquivos binários sem outra prévia", "다른 미리보기가 없는 바이너리 파일용"),
+    ("Itens listados de um pacote", "압축 파일 목록 항목 수"),
+    ("Linhas da lista de zip, tar e outros pacotes", "zip, tar 등 압축 파일 목록의 줄 수"),
 ];

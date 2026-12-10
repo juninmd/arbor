@@ -10,8 +10,6 @@ use std::path::Path;
 
 /// Lado maior da capa ou página mostrada no preview (o máximo que o cache de miniaturas aceita).
 const RENDER: u32 = 1024;
-const LIST_LIMIT: usize = 500;
-const HEX_BYTES: usize = 2048;
 /// ZIPs com outro nome que não têm capa mas têm um conteúdo que vale listar.
 const ZIPLIKE: &[&str] =
     &["jar", "war", "ear", "apk", "aab", "whl", "egg", "nupkg", "vsix", "xpi", "crx", "aar", "zipx", "appx", "msix", "ipa"];
@@ -129,22 +127,24 @@ pub fn listing(path: &Path) -> Option<Preview> {
         return None;
     };
     items.sort();
+    let list_limit = crate::prefs::number("preview_list_limit");
     let total: u64 = items.iter().map(|i| i.1).sum();
     let mut out = format!("{} itens · {}\n\n", items.len(), human_size(total));
-    for (name, size, dir) in items.iter().take(LIST_LIMIT) {
+    for (name, size, dir) in items.iter().take(list_limit) {
         let size = if *dir || *size == 0 { String::new() } else { human_size(*size) };
         let _ = writeln!(out, "{size:>10}  {name}{}", if *dir && !name.ends_with('/') { "/" } else { "" });
     }
-    if items.len() > LIST_LIMIT {
-        let _ = write!(out, "\n… e mais {}", items.len() - LIST_LIMIT);
+    if items.len() > list_limit {
+        let _ = write!(out, "\n… e mais {}", items.len() - list_limit);
     }
     Some(Preview::Text { content: out, truncated: false })
 }
 
 /// Últimos recurso: os primeiros bytes em hexadecimal, no formato `offset  bytes  |texto|`.
 pub fn hex(path: &Path, len: u64) -> Option<Preview> {
-    let mut buf = Vec::with_capacity(HEX_BYTES);
-    std::fs::File::open(path).ok()?.take(HEX_BYTES as u64).read_to_end(&mut buf).ok()?;
+    let hex_bytes = crate::prefs::number("preview_hex_bytes");
+    let mut buf = Vec::with_capacity(hex_bytes);
+    std::fs::File::open(path).ok()?.take(hex_bytes as u64).read_to_end(&mut buf).ok()?;
     if buf.is_empty() {
         return None;
     }

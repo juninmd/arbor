@@ -5,7 +5,10 @@ use super::Preview;
 use std::io::Read;
 use std::path::Path;
 
-pub const LIMIT: usize = 64 * 1024;
+/// Quanto do começo do arquivo a prévia lê (Configurações > Prévia).
+pub fn limit() -> usize {
+    crate::prefs::number("preview_text_kb") * 1024
+}
 
 /// Extensões que são texto mesmo quando a codificação não é UTF-8 (código, configuração, marcação, dados).
 const KNOWN: &[&str] = &[
@@ -364,25 +367,26 @@ fn decode(bytes: &[u8], cut: bool, known: bool) -> Decoded {
     }
 }
 
-fn pretty_json(path: &Path, text: &str, truncated: bool) -> Option<String> {
+fn pretty_json(path: &Path, text: &str, truncated: bool, limit: usize) -> Option<String> {
     let ext = path.extension()?.to_str()?;
     if truncated || !(ext.eq_ignore_ascii_case("json") || ext.eq_ignore_ascii_case("geojson")) {
         return None;
     }
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
-    serde_json::to_string_pretty(&value).ok().filter(|p| p.len() <= LIMIT * 2)
+    serde_json::to_string_pretty(&value).ok().filter(|p| p.len() <= limit * 2)
 }
 
 pub fn load(path: &Path) -> Option<Preview> {
-    let mut buf = Vec::with_capacity(LIMIT + 1);
-    std::fs::File::open(path).ok()?.take(LIMIT as u64 + 1).read_to_end(&mut buf).ok()?;
+    let limit = limit();
+    let mut buf = Vec::with_capacity(limit + 1);
+    std::fs::File::open(path).ok()?.take(limit as u64 + 1).read_to_end(&mut buf).ok()?;
     if buf.is_empty() {
         return None;
     }
-    let truncated = buf.len() > LIMIT;
-    buf.truncate(LIMIT);
+    let truncated = buf.len() > limit;
+    buf.truncate(limit);
     let Decoded::Text(text) = decode(&buf, truncated, is_known(path)) else { return None };
-    let text = pretty_json(path, &text, truncated).unwrap_or(text);
+    let text = pretty_json(path, &text, truncated, limit).unwrap_or(text);
     Some(Preview::Text { content: text.replace('\t', "    ").replace('\r', ""), truncated })
 }
 
@@ -440,6 +444,6 @@ mod tests {
         std::fs::write(&p, "linha\r\n".repeat(20_000)).unwrap();
         let Some(Preview::Text { content, truncated }) = load(&p) else { panic!("texto") };
         assert!(truncated);
-        assert!(content.len() <= LIMIT && !content.contains('\r'));
+        assert!(content.len() <= limit() && !content.contains('\r'));
     }
 }

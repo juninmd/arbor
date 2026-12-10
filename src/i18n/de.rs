@@ -293,4 +293,11 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Tema para o sistema claro", "Design für den hellen Systemmodus"),
     ("Tema para o sistema escuro", "Design für den dunklen Systemmodus"),
     ("Usado quando o tema automático está ligado", "Wird verwendet, wenn das automatische Design aktiv ist"),
+    ("Prévia", "Vorschau"),
+    ("Tamanho lido de arquivos de texto", "Aus Textdateien gelesene Menge"),
+    ("Quanto do começo do arquivo a prévia carrega; o resto vem cortado", "Wie viel vom Dateianfang die Vorschau lädt; der Rest wird abgeschnitten"),
+    ("Bytes mostrados em hexadecimal", "Als Hex angezeigte Bytes"),
+    ("Para arquivos binários sem outra prévia", "Für Binärdateien ohne andere Vorschau"),
+    ("Itens listados de um pacote", "Aufgelistete Einträge eines Archivs"),
+    ("Linhas da lista de zip, tar e outros pacotes", "Zeilen der Liste von zip, tar und anderen Archiven"),
 ];
