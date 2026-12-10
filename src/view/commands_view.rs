@@ -2,7 +2,7 @@
 //! menu flutuante usado pelo botão direito e pelos botões da barra.
 
 use super::{separator, separator_v};
-use crate::app::{App, Jump, Menu, MenuKind, Message};
+use crate::app::{submenu_of, App, Jump, Menu, MenuKind, Message, Sub};
 use crate::commands::Cmd;
 use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
@@ -13,6 +13,7 @@ use iced::{Alignment, Element, Fill, Padding, Theme};
 const MENU_W: f32 = 300.0;
 const ITEM_H: f32 = 30.0;
 const SEP_H: f32 = 9.0;
+const CARD_PAD: f32 = 6.0;
 
 pub fn icon_of(cmd: Cmd) -> Option<Icon> {
     Some(match cmd {
@@ -147,22 +148,38 @@ fn quick_row<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
     container(r).padding([2, 0]).into()
 }
 
-pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
+/// Nome no menu. Os temas ficam sob "Tema", então o prefixo "Tema:" de cada um é redundante ali
+/// (na paleta de comandos ele continua, para a busca).
+fn menu_label(cmd: Cmd) -> &'static str {
+    let label = cmd.label();
+    if !format!("{cmd:?}").starts_with("Theme") {
+        return label;
+    }
+    label.split_once([':', '：']).map_or(label, |(_, name)| name.trim_start())
+}
+
+/// Cartão de um menu (o principal ou o submenu): o conteúdo e a altura, e onde cada item começa.
+fn menu_card<'a>(app: &'a App, m: &'a Menu, sub: Option<&'a Sub>) -> (Element<'a, Message>, f32, Vec<(usize, f32)>) {
+    let (list, selected) = match sub {
+        Some(s) => (&s.items, s.selected),
+        None => (&m.items, m.selected),
+    };
+    let hover = if sub.is_some() { Message::SubmenuHover } else { Message::MenuHover };
     let mut col = Column::new().spacing(0);
+    let mut offsets = Vec::new();
     // O menu de item ganha a fileira de ícones; nos outros os comandos ficam na lista.
-    let quick = m.items.iter().flatten().filter(|c| QUICK.contains(c)).count() >= 3;
-    let (mut rows, mut seps) = (0.0_f32, 0.0_f32);
+    let quick = sub.is_none() && list.iter().flatten().filter(|c| QUICK.contains(c)).count() >= 3;
+    let mut h = 0.0_f32;
     let mut after_sep = true;
     if quick {
         col = col.push(quick_row(app, m)).push(container(separator()).padding([4, 6]));
-        seps += 1.0;
-        rows += QUICK_H / ITEM_H;
+        h += QUICK_H + SEP_H;
     }
-    for (i, item) in m.items.iter().enumerate() {
+    for (i, item) in list.iter().enumerate() {
         let Some(cmd) = *item else {
             if !after_sep {
                 col = col.push(container(separator()).padding([4, 6]));
-                seps += 1.0;
+                h += SEP_H;
                 after_sep = true;
             }
             continue;
@@ -171,9 +188,10 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
             continue;
         }
         after_sep = false;
-        rows += 1.0;
+        offsets.push((i, h));
+        h += ITEM_H;
         let on = app.enabled(cmd);
-        let hot = m.selected == Some(i);
+        let hot = selected == Some(i);
         let danger = is_danger(cmd);
         let ic: Element<_> = match icon_of(cmd) {
             _ if app.checked(cmd) => text("✓").size(theme::TEXT_BODY).width(14).style(theme::accent).into(),
@@ -189,7 +207,7 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
             }
             None => space().width(14).into(),
         };
-        let label = text(cmd.label()).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None).style(move |t: &Theme| {
+        let label = text(menu_label(cmd)).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None).style(move |t: &Theme| {
             if !on {
                 theme::ink3(t)
             } else if danger {
@@ -198,11 +216,10 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
                 text::Style { color: Some(theme::tokens(t).ink) }
             }
         });
-        let submenu = matches!(cmd, Cmd::NewMenu | Cmd::SortMenu | Cmd::ViewMenu | Cmd::ThemeMenu);
-        let sc = if submenu {
-            text("›").size(theme::TEXT_TITLE).style(theme::ink3)
+        let sc: Element<_> = if submenu_of(cmd).is_some() {
+            icon(Icon::Right, 11.0, theme::now().ink3)
         } else {
-            text(cmd.shortcut()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3)
+            text(cmd.shortcut()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3).into()
         };
         let content = row![ic, label, sc].spacing(10).align_y(Alignment::Center);
         let b = button(content)
@@ -211,20 +228,34 @@ pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
             .padding([6, 10])
             .on_press_maybe(on.then_some(Message::MenuRun(cmd)))
             .style(move |t: &Theme, s| theme::place(t, if hot { button::Status::Hovered } else { s }, false));
-        col = col.push(mouse_area(b).on_enter(Message::MenuHover(i)));
+        col = col.push(mouse_area(b).on_enter(hover(i)));
     }
-    let h = rows * ITEM_H + seps * SEP_H + 12.0;
-    floating(app, col.into(), m.at, h)
+    (col.into(), h + 2.0 * CARD_PAD, offsets)
 }
 
-/// Cartão flutuante na posição do mouse, sem passar da borda da janela; clique fora fecha.
-fn floating<'a>(app: &App, content: Element<'a, Message>, at: iced::Point, h: f32) -> Element<'a, Message> {
-    // abre desdobrando: altura e posição chegam ao lugar com a mesma curva dos diálogos
-    let t = app.motion.overlay(std::time::Instant::now());
-    let mut card = container(content).width(MENU_W).padding(5).style(theme::tooltip);
-    if t < 1.0 {
-        card = card.height(h * (0.82 + 0.18 * t)).clip(true);
+pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
+    let (content, h, offsets) = menu_card(app, m, None);
+    let (x, y) = place(app, m.at, h);
+    let mut layers = stack![catcher(), card(app, content, x, y, h)];
+    if let Some(sub) = &m.sub {
+        let (content, sub_h, _) = menu_card(app, m, Some(sub));
+        let row = offsets.iter().find(|(i, _)| *i == sub.parent).map_or(0.0, |(_, top)| *top);
+        // à direita do pai; sem espaço, à esquerda. Alinhado com o item, sem sair pela base da janela
+        let right = x + MENU_W - 4.0;
+        let sub_x = if right + MENU_W + 8.0 <= app.window.width { right } else { (x - MENU_W + 4.0).max(0.0) };
+        let sub_y = (y + row).min(app.window.height - 8.0 - sub_h).max(0.0);
+        layers = layers.push(card(app, content, sub_x, sub_y, sub_h));
     }
+    layers.into()
+}
+
+/// Clique fora fecha.
+fn catcher<'a>() -> Element<'a, Message> {
+    mouse_area(container(space()).width(Fill).height(Fill)).on_press(Message::CloseOverlay).on_right_press(Message::CloseOverlay).into()
+}
+
+/// Canto do cartão a partir do clique, sem passar da borda da janela.
+fn place(app: &App, at: iced::Point, h: f32) -> (f32, f32) {
     let x = at.x.min(app.window.width - MENU_W - 8.0).max(0.0);
     let room = app.window.height - 8.0;
     // sem espaço abaixo nem acima do clique, encosta no rodapé em vez de colar no topo
@@ -235,10 +266,26 @@ fn floating<'a>(app: &App, content: Element<'a, Message>, at: iced::Point, h: f3
     } else {
         (room - h).max(0.0)
     };
-    let y = y + 6.0 * (1.0 - t);
-    let catcher =
-        mouse_area(container(space()).width(Fill).height(Fill)).on_press(Message::CloseOverlay).on_right_press(Message::CloseOverlay);
-    stack![catcher, container(opaque(card)).padding(Padding::new(0.0).left(x).top(y))].into()
+    (x, y)
+}
+
+fn card<'a>(app: &App, content: Element<'a, Message>, x: f32, y: f32, h: f32) -> Element<'a, Message> {
+    // abre desdobrando: altura e posição chegam ao lugar com a mesma curva dos diálogos
+    let t = app.motion.overlay(std::time::Instant::now());
+    // mais alto que a janela (muitos temas numa janela baixa): rola em vez de cortar
+    let room = app.window.height - 8.0;
+    let content: Element<_> =
+        if h > room { scrollable(content).height(room - 2.0 * CARD_PAD).style(theme::scrollbar).into() } else { content };
+    let mut card = container(content).width(MENU_W).padding(CARD_PAD).style(theme::tooltip);
+    if t < 1.0 {
+        card = card.height(h.min(room) * (0.82 + 0.18 * t)).clip(true);
+    }
+    container(opaque(card)).padding(Padding::new(0.0).left(x).top(y + 6.0 * (1.0 - t))).into()
+}
+
+fn floating<'a>(app: &App, content: Element<'a, Message>, at: iced::Point, h: f32) -> Element<'a, Message> {
+    let (x, y) = place(app, at, h);
+    stack![catcher(), card(app, content, x, y, h)].into()
 }
 
 /// Até onde a lista de salto cresce antes de rolar.

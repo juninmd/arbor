@@ -37,6 +37,31 @@ pub struct Menu {
     /// Pasta ou item sobre o qual o menu foi aberto (fixar, abrir em nova aba).
     pub target: Option<PathBuf>,
     pub selected: Option<usize>,
+    /// Submenu aberto ao lado, como no Explorer.
+    pub sub: Option<Sub>,
+    /// Muda a cada movimento sobre o menu: um fechamento agendado só vale se nada aconteceu depois.
+    pub intent: u64,
+}
+
+pub struct Sub {
+    /// Índice, no menu pai, do item que o abriu.
+    pub parent: usize,
+    pub items: Vec<Option<Cmd>>,
+    pub selected: Option<usize>,
+}
+
+/// Tempo para o mouse cruzar os vizinhos a caminho do submenu sem que ele feche.
+const SUB_GRACE: std::time::Duration = std::time::Duration::from_millis(280);
+
+/// Comandos que abrem um submenu, e qual.
+pub fn submenu_of(cmd: Cmd) -> Option<MenuKind> {
+    Some(match cmd {
+        Cmd::NewMenu => MenuKind::New,
+        Cmd::SortMenu => MenuKind::Sort,
+        Cmd::ViewMenu => MenuKind::View,
+        Cmd::ThemeMenu => MenuKind::Themes,
+        _ => return None,
+    })
 }
 
 pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
@@ -240,11 +265,71 @@ impl App {
         };
         let items =
             items.into_iter().filter(|c| !matches!(c, Some(Cmd::Eject | Cmd::Extract)) || c.is_some_and(|c| self.enabled(c))).collect();
-        self.overlay = Overlay::Menu(Menu { at: pointer::get(), items, target, selected: None });
+        self.overlay = Overlay::Menu(Menu { at: pointer::get(), items, target, selected: None, sub: None, intent: 0 });
+        Task::none()
+    }
+
+    /// Abre o submenu do item `index` (ou fecha o aberto, se o item não tiver um).
+    fn show_submenu(&mut self, index: usize) {
+        let here = computer::is_virtual(&self.tab().path);
+        let Overlay::Menu(m) = &self.overlay else { return };
+        let kind = m.items.get(index).copied().flatten().filter(|c| self.enabled(*c)).and_then(submenu_of);
+        let sub = kind.map(|k| Sub { parent: index, items: items(k, here), selected: None });
+        if let Overlay::Menu(m) = &mut self.overlay {
+            m.sub = sub;
+        }
+    }
+
+    /// O mouse passou sobre o item `i` do menu.
+    pub(super) fn menu_hover(&mut self, i: usize) -> Task<Message> {
+        let Overlay::Menu(m) = &mut self.overlay else { return Task::none() };
+        m.selected = Some(i);
+        m.intent += 1;
+        match &m.sub {
+            // nada aberto: o submenu abre na hora
+            None => self.show_submenu(i),
+            Some(sub) if sub.parent == i => {}
+            // outro submenu aberto: espera, porque o mouse pode só estar a caminho dele
+            Some(_) => {
+                let intent = m.intent;
+                // o relógio nasce dentro do futuro, já no executor
+                return Task::perform(async { tokio::time::sleep(SUB_GRACE).await }, move |()| Message::MenuIntent(intent));
+            }
+        }
+        Task::none()
+    }
+
+    /// O mouse entrou no submenu: cancela o fechamento e mantém o item pai aceso.
+    pub(super) fn submenu_hover(&mut self, i: usize) -> Task<Message> {
+        if let Overlay::Menu(m) = &mut self.overlay {
+            m.intent += 1;
+            if let Some(sub) = &mut m.sub {
+                sub.selected = Some(i);
+                m.selected = Some(sub.parent);
+            }
+        }
+        Task::none()
+    }
+
+    /// Passou o tempo de tolerância e o mouse continua em outro item.
+    pub(super) fn menu_intent(&mut self, intent: u64) -> Task<Message> {
+        let Overlay::Menu(m) = &self.overlay else { return Task::none() };
+        if let (true, Some(i)) = (m.intent == intent, m.selected) {
+            self.show_submenu(i);
+        }
         Task::none()
     }
 
     pub(super) fn run_from_menu(&mut self, cmd: Cmd) -> Task<Message> {
+        // clicar num item com submenu só o abre: o menu continua onde está
+        if submenu_of(cmd).is_some() {
+            if let Overlay::Menu(m) = &self.overlay {
+                if let Some(i) = m.items.iter().position(|c| *c == Some(cmd)) {
+                    self.show_submenu(i);
+                    return Task::none();
+                }
+            }
+        }
         let target = match std::mem::replace(&mut self.overlay, Overlay::None) {
             Overlay::Menu(m) => m.target,
             _ => None,
@@ -269,14 +354,18 @@ impl App {
         }
     }
 
-    /// Setas e Enter navegam no menu aberto; Esc fecha.
+    /// Setas e Enter navegam no menu aberto; → entra no submenu, ← e Esc voltam; Esc no menu fecha.
     pub(super) fn menu_key(&mut self, named: Option<Named>) -> Task<Message> {
-        let enabled: Vec<bool> = match &self.overlay {
-            Overlay::Menu(m) => m.items.iter().map(|c| c.is_some_and(|c| self.enabled(c))).collect(),
-            _ => return Task::none(),
+        let Overlay::Menu(m) = &self.overlay else { return Task::none() };
+        // o teclado está no submenu quando algo nele está marcado
+        let inside = m.sub.as_ref().is_some_and(|s| s.selected.is_some());
+        let (list, selected) = match &m.sub {
+            Some(sub) if inside => (&sub.items, sub.selected),
+            _ => (&m.items, m.selected),
         };
-        let Overlay::Menu(m) = &mut self.overlay else { return Task::none() };
-        let n = m.items.len();
+        let enabled: Vec<bool> = list.iter().map(|c| c.is_some_and(|c| self.enabled(c))).collect();
+        let current = selected.and_then(|i| list.get(i).copied().flatten());
+        let n = enabled.len();
         let step = |from: Option<usize>, down: bool| -> Option<usize> {
             let mut i = from.unwrap_or(if down { n - 1 } else { 0 });
             for _ in 0..n {
@@ -287,15 +376,34 @@ impl App {
             }
             None
         };
-        match named {
-            Some(Named::Escape) => self.overlay = Overlay::None,
-            Some(Named::ArrowDown) => m.selected = step(m.selected, true),
-            Some(Named::ArrowUp) => m.selected = step(m.selected, false),
-            Some(Named::Enter) => {
-                if let Some(cmd) = m.selected.and_then(|i| m.items[i]) {
-                    return self.run_from_menu(cmd);
-                }
+        let moved = match named {
+            Some(Named::ArrowDown) => Some(step(selected, true)),
+            Some(Named::ArrowUp) => Some(step(selected, false)),
+            _ => None,
+        };
+        let enter_sub = matches!(named, Some(Named::ArrowRight | Named::Enter)) && !inside && current.and_then(submenu_of).is_some();
+        if let (true, Some(i)) = (enter_sub, selected) {
+            self.show_submenu(i);
+            if let Overlay::Menu(Menu { sub: Some(sub), .. }) = &mut self.overlay {
+                sub.selected = sub.items.iter().position(Option::is_some);
             }
+            return Task::none();
+        }
+        if named == Some(Named::Enter) {
+            return current.map_or_else(Task::none, |cmd| self.run_from_menu(cmd));
+        }
+        let Overlay::Menu(m) = &mut self.overlay else { return Task::none() };
+        m.intent += 1;
+        match (named, moved) {
+            (_, Some(next)) => match &mut m.sub {
+                Some(sub) if inside => sub.selected = next,
+                _ => {
+                    m.selected = next;
+                    m.sub = None;
+                }
+            },
+            (Some(Named::Escape | Named::ArrowLeft), _) if m.sub.is_some() => m.sub = None,
+            (Some(Named::Escape), _) => self.overlay = Overlay::None,
             _ => {}
         }
         Task::none()
@@ -343,5 +451,19 @@ mod tests {
         let file = items(MenuKind::Item { dir: false }, false);
         assert!(file.contains(&Some(Cmd::Compress)) && file.contains(&Some(Cmd::Extract)));
         assert_eq!(file.contains(&Some(Cmd::RunAsAdmin)), cfg!(windows));
+    }
+}
+
+#[cfg(test)]
+mod submenu_tests {
+    use super::*;
+
+    #[test]
+    fn every_submenu_command_opens_a_list_with_items() {
+        for cmd in [Cmd::NewMenu, Cmd::SortMenu, Cmd::ViewMenu, Cmd::ThemeMenu] {
+            let kind = submenu_of(cmd).expect("tem submenu");
+            assert!(items(kind, false).iter().any(Option::is_some), "{cmd:?}");
+        }
+        assert!(submenu_of(Cmd::Copy).is_none());
     }
 }

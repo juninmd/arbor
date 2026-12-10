@@ -28,7 +28,7 @@ mod tree;
 pub use details::Details;
 pub use drag::{valid_target as drag_valid, Gesture};
 pub use jump::{Jump, JumpKind};
-pub use menu::{Menu, MenuKind};
+pub use menu::{submenu_of, Menu, MenuKind, Sub};
 
 use crate::computer::{self, Drive};
 use crate::media::{self, Preview};
@@ -590,6 +590,10 @@ pub enum Message {
     JumpPick(usize),
     JumpHover(usize),
     MenuHover(usize),
+    /// O mouse passou sobre um item do submenu.
+    SubmenuHover(usize),
+    /// Fim da tolerância antes de trocar ou fechar um submenu.
+    MenuIntent(u64),
     Suggested {
         generation: u64,
         items: Vec<PathBuf>,
@@ -2950,12 +2954,9 @@ impl App {
                 }
                 Task::none()
             }
-            Message::MenuHover(i) => {
-                if let Overlay::Menu(m) = &mut self.overlay {
-                    m.selected = Some(i);
-                }
-                Task::none()
-            }
+            Message::MenuHover(i) => self.menu_hover(i),
+            Message::SubmenuHover(i) => self.submenu_hover(i),
+            Message::MenuIntent(intent) => self.menu_intent(intent),
             Message::Click { tab, index } => self.click(tab, index),
             Message::Activate { tab, index } => {
                 let Some(pane) = self.pane_of(tab) else { return Task::none() };
