@@ -19,7 +19,7 @@ pub fn icon_of(cmd: Cmd) -> Option<Icon> {
         Cmd::NewFolder => Icon::Folder,
         Cmd::NewTextFile => Icon::Doc,
         Cmd::NewZip => Icon::Archive,
-        Cmd::CreateShortcut => Icon::Right,
+        Cmd::CreateShortcut => Icon::Link,
         Cmd::RunAsAdmin => Icon::Bolt,
         Cmd::Cut => Icon::Cut,
         Cmd::Copy | Cmd::CopyPath => Icon::Copy,
@@ -53,7 +53,7 @@ pub fn bar(app: &App) -> Element<'_, Message> {
     let action = |cmd: Cmd| -> Element<'_, Message> {
         let ic = icon_of(cmd).expect("ícone do comando");
         let on = app.enabled(cmd);
-        let color = if on { theme::now().ink2 } else { theme::alpha(theme::now().ink3, 0.3) };
+        let color = if on { theme::now().ink2 } else { theme::alpha(theme::now().ink3, 0.5) };
         let b = button(icon(ic, 15.0, color)).padding([5, 8]).on_press_maybe(on.then_some(Message::Run(cmd))).style(theme::ghost);
         let sc = cmd.shortcut();
         let tip = if sc.is_empty() { cmd.label().to_string() } else { format!("{}  {sc}", cmd.label()) };
@@ -106,7 +106,7 @@ fn quick_row<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
         let hot = m.selected == Some(i);
         let k = theme::now();
         let color = match (on, is_danger(cmd)) {
-            (false, _) => theme::alpha(k.ink3, 0.4),
+            (false, _) => theme::alpha(k.ink3, 0.6),
             (true, true) => k.danger,
             (true, false) => k.ink,
         };

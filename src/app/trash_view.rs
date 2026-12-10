@@ -22,6 +22,11 @@ pub enum Irreversible {
 }
 
 impl Irreversible {
+    /// Apaga dados (o botão de confirmar vai na cor de perigo).
+    pub fn destroys(&self) -> bool {
+        !matches!(self, Irreversible::Sync { .. })
+    }
+
     /// Texto do botão de confirmar.
     pub fn verb(&self) -> &'static str {
         match self {

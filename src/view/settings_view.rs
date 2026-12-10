@@ -20,8 +20,8 @@ const SWATCH_W: f32 = 118.0;
 pub fn sheet<'a>(tab: usize, window: iced::Size) -> Element<'a, Message> {
     let window_w = window.width;
     let narrow = window_w < NARROW;
-    // o corpo acompanha a altura da janela (cabeçalho, abas e rodapé ocupam uns 270 px)
-    let body_h = (window.height - 270.0).clamp(160.0, 600.0);
+    // o corpo acompanha a altura da janela (margens, cabeçalho, abas e rodapé ocupam uns 330 px)
+    let body_h = (window.height - 330.0).clamp(160.0, 600.0);
     let current = TABS[tab.min(TABS.len() - 1)];
     let tabs: Row<_> = TABS.iter().enumerate().fold(Row::new().spacing(2), |r, (i, t)| {
         let label = text(tr(t.label())).size(if narrow { theme::TEXT_SM } else { theme::TEXT_BODY }).wrapping(Wrapping::None);
@@ -88,7 +88,9 @@ fn pref_row<'a>(p: &'static Pref, narrow: bool) -> Element<'a, Message> {
         button(text("↺").size(theme::TEXT_BODY)).padding([4, 8]).on_press(Message::PrefReset(p.key)).style(theme::ghost).into()
     };
     let control = control(p);
-    let line: Element<_> = if narrow || p.key == "lang" {
+    // com muitas opções a linha não cabe ao lado do rótulo: vão para baixo e quebram
+    let many = matches!(&p.kind, Kind::Choice { options, .. } if options.len() > 3);
+    let line: Element<_> = if narrow || many {
         column![label, row![control, reset].spacing(6).align_y(Alignment::Center)].spacing(8).into()
     } else {
         row![label, control, reset].spacing(10).align_y(Alignment::Center).into()
@@ -101,15 +103,16 @@ fn control<'a>(p: &'static Pref) -> Element<'a, Message> {
     match &p.kind {
         Kind::Bool { .. } => {
             let on = now == "true";
-            let (mark, color) = if on { (tr("Ligado"), theme::now().accent) } else { (tr("Desligado"), theme::now().ink3) };
-            button(text(mark).size(theme::TEXT_SM).color(color).wrapping(Wrapping::None))
+            let mark = if on { tr("Ligado") } else { tr("Desligado") };
+            button(text(mark).size(theme::TEXT_SM).wrapping(Wrapping::None))
                 .padding([5, 12])
                 .on_press(Message::Pref { key: p.key, value: Some((!on).to_string()) })
-                .style(move |t, s| theme::tab(t, s, on, true))
+                .style(move |t, s| theme::toggle(t, s, on))
                 .into()
         }
         Kind::Choice { options, .. } => {
-            let mut r = Row::new().spacing(2).width(Fill);
+            // até três opções ficam ao lado do rótulo; mais que isso, a fileira ocupa a largura e quebra
+            let mut r = Row::new().spacing(2);
             for (value, label) in options.iter() {
                 let picked = now == *value;
                 // nomes de idioma ficam na própria língua
@@ -125,9 +128,8 @@ fn control<'a>(p: &'static Pref) -> Element<'a, Message> {
                         .style(move |t, s| theme::tab(t, s, picked, true)),
                 );
             }
-            // são onze idiomas: a linha quebra em vez de estourar a janela
-            if p.key == "lang" {
-                r.wrap().vertical_spacing(2).into()
+            if options.len() > 3 {
+                r.width(Fill).wrap().vertical_spacing(2).into()
             } else {
                 r.into()
             }
