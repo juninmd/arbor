@@ -15,6 +15,7 @@ const LINE_MAX: usize = 2000;
 const ROWS_MAX: usize = 300;
 const COLS_MAX: usize = 24;
 const CELL_MAX: usize = 120;
+const NEST_MAX: usize = 32;
 
 const MARKDOWN: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn", "mdwn", "mdx", "rmd", "qmd"];
 const TABLES: &[&str] = &["csv", "tsv", "tab", "psv"];
@@ -229,7 +230,17 @@ pub fn table(mut rows: Vec<Vec<String>>, skipped: usize, truncated: bool) -> Opt
     Some(Preview::Table { header, rows, more, truncated })
 }
 
+/// Citações e listas aninhadas viram widgets aninhados: milhares num arquivo forjado estourariam a pilha.
+fn nests_too_deep(source: &str) -> bool {
+    source.lines().any(|l| l.chars().take_while(|c| " >-*+.0123456789".contains(*c)).filter(|c| ">-*+.".contains(*c)).count() > NEST_MAX)
+}
+
 pub fn markdown_preview(source: String, truncated: bool) -> Preview {
+    // linhas de separação ("-----") são longas e legítimas
+    let deep = nests_too_deep(&source.lines().filter(|l| !l.trim().chars().all(|c| "-* ".contains(c))).collect::<Vec<_>>().join("\n"));
+    if deep {
+        return Preview::Text { content: source, truncated };
+    }
     let items = markdown::parse(&source).collect();
     Preview::Markdown { items, source, truncated }
 }
@@ -273,6 +284,14 @@ mod tests {
             let Some(Preview::Markdown { items, .. }) = run(name, "# Título\n\n- um\n- dois\n") else { panic!("{name}") };
             assert_eq!(items.len(), 2, "{name}");
         }
+    }
+
+    #[test]
+    fn aninhamento_forjado_vira_texto_simples() {
+        let quotes = format!("{} x", ">".repeat(5000));
+        assert!(matches!(run("a.md", &quotes), Some(Preview::Text { .. })));
+        assert!(matches!(run("a.md", &"* - ".repeat(40)), Some(Preview::Text { .. })));
+        assert!(matches!(run("a.md", &format!("a\n\n{}\n", "-".repeat(80))), Some(Preview::Markdown { .. })));
     }
 
     #[test]
