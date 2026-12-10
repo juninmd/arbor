@@ -303,4 +303,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "Pour les fichiers binaires sans autre aperçu"),
     ("Itens listados de um pacote", "Éléments listés d'une archive"),
     ("Linhas da lista de zip, tar e outros pacotes", "Lignes de la liste des zip, tar et autres archives"),
+    ("Minimizar janela", "Réduire la fenêtre"),
+    ("Maximizar ou restaurar", "Agrandir ou restaurer"),
+    ("Fechar janela", "Fermer la fenêtre"),
+    ("Arraste para mover a janela · duplo clique maximiza", "Faites glisser pour déplacer la fenêtre · double-clic pour agrandir"),
 ];

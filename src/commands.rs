@@ -144,6 +144,9 @@ pub enum Cmd {
     ViewMenu,
     ThemeMenu,
     ShortcutList,
+    WindowMinimize,
+    WindowMaximize,
+    WindowClose,
 }
 
 pub const ALL: &[Cmd] = &[
@@ -284,6 +287,9 @@ pub const ALL: &[Cmd] = &[
     Cmd::OpenLayout,
     Cmd::ThemeMenu,
     Cmd::ShortcutList,
+    Cmd::WindowMinimize,
+    Cmd::WindowMaximize,
+    Cmd::WindowClose,
 ];
 
 impl Cmd {
@@ -449,6 +455,9 @@ impl Cmd {
             Cmd::ViewMenu => "Visualizar",
             Cmd::ThemeMenu => "Tema",
             Cmd::ShortcutList => "Atalhos do teclado",
+            Cmd::WindowMinimize => "Minimizar janela",
+            Cmd::WindowMaximize => "Maximizar ou restaurar",
+            Cmd::WindowClose => "Fechar janela",
         }
     }
 
@@ -613,6 +622,7 @@ impl Cmd {
             | Cmd::ReloadColors => String::new(),
             Cmd::Palette => format!("{m}+Shift+P"),
             Cmd::NewMenu | Cmd::SortMenu | Cmd::ViewMenu | Cmd::ThemeMenu | Cmd::ShortcutList => String::new(),
+            Cmd::WindowMinimize | Cmd::WindowMaximize | Cmd::WindowClose => String::new(),
         }
     }
 }

@@ -303,4 +303,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "用于没有其他预览的二进制文件"),
     ("Itens listados de um pacote", "压缩包列出的条目数"),
     ("Linhas da lista de zip, tar e outros pacotes", "zip、tar 等压缩包列表的行数"),
+    ("Minimizar janela", "最小化窗口"),
+    ("Maximizar ou restaurar", "最大化或还原"),
+    ("Fechar janela", "关闭窗口"),
+    ("Arraste para mover a janela · duplo clique maximiza", "拖动可移动窗口 · 双击最大化"),
 ];

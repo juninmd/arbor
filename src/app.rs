@@ -1780,6 +1780,9 @@ impl App {
             Cmd::SortMenu => self.open_menu(MenuKind::Sort, None),
             Cmd::ViewMenu => self.open_menu(MenuKind::View, None),
             Cmd::ThemeMenu => self.open_menu(MenuKind::Themes, None),
+            Cmd::WindowMinimize => self.update(Message::Window(WindowAction::Minimize)),
+            Cmd::WindowMaximize => self.update(Message::Window(WindowAction::ToggleMaximize)),
+            Cmd::WindowClose => self.update(Message::Window(WindowAction::Close)),
             Cmd::ShortcutList => {
                 let tab = crate::prefs::TABS.iter().position(|t| *t == crate::prefs::Tab::Shortcuts).unwrap_or(0);
                 self.overlay = Overlay::Settings { tab };

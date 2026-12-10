@@ -36,6 +36,13 @@ pub fn ghost<'a>(title: &str, frac: f32, full: f32, h: f32) -> Element<'a, Messa
 pub const TITLE_H: f32 = 40.0;
 const TAB_W: f32 = 210.0;
 const EDGE: f32 = 5.0;
+/// Menor largura de uma aba antes de a faixa passar a rolar.
+const TAB_MIN: f32 = 96.0;
+/// Abaixo disto só a aba ativa mantém o botão de fechar.
+const TAB_CLOSE_MIN: f32 = 130.0;
+const ADD_W: f32 = 38.0;
+/// Trecho da barra sempre livre para arrastar a janela.
+const DRAG_W: f32 = 96.0;
 /// Botão do menu do arbor: logo e setinha.
 const LOGO_W: f32 = 54.0;
 
@@ -59,34 +66,53 @@ fn tab_icon<'a>(p: &Pane, i: usize) -> Element<'a, Message> {
     icon(ic, 16.0, theme::now().hues.ice)
 }
 
+/// Largura de cada aba: todas encolhem juntas para caber, como nos navegadores.
+fn tab_width(room: f32, count: usize) -> f32 {
+    // 1 px do filete entre abas
+    (room / count.max(1) as f32 - 1.0).clamp(TAB_MIN, TAB_W)
+}
+
+/// Espaço das abas: o que sobra do logo, do "+", da área de arrasto, da busca e dos botões da janela.
+fn tabs_room(app: &App) -> f32 {
+    let custom = crate::window_chrome::custom();
+    let caption = match (custom, crate::platform::mac()) {
+        (false, _) => 0.0,
+        (true, false) => 138.0,
+        (true, true) => 74.0,
+    };
+    (app.window.width - LOGO_W - ADD_W - DRAG_W - 44.0 - caption).max(TAB_MIN)
+}
+
 /// Abas na barra de título: a ativa tem a cor da faixa de baixo e se funde com ela.
 fn title_tabs(app: &App) -> Element<'_, Message> {
     let pane = app.active;
     let p = &app.panes[pane];
     let mut r = Row::new().align_y(Alignment::End);
     let now = Instant::now();
+    let room = tabs_room(app);
+    let width = tab_width(room, p.tabs.len());
     for (i, tab) in p.tabs.iter().enumerate() {
         for (title, frac) in app.motion.closing_at(pane, i, now) {
-            r = r.push(ghost(title, frac, TAB_W, 34.0));
+            r = r.push(ghost(title, frac, width, 34.0));
         }
         let selected = i == p.active;
         let close = button(icon(Icon::WinClose, 12.0, theme::now().ink2))
             .padding(6)
             .on_press(Message::CloseTabAt { pane, index: i })
             .style(theme::ghost);
-        let label =
-            row![tab_icon(p, i), text(shorten(&tab.title(), 26)).size(theme::TEXT_BODY).width(Fill).wrapping(Wrapping::None), close]
-                .spacing(9)
-                .align_y(Alignment::Center);
-        let b = button(label)
-            .width(TAB_W)
+        let name = container(text(shorten(&tab.title(), 26)).size(theme::TEXT_BODY).wrapping(Wrapping::None)).width(Fill).clip(true);
+        let close = (selected || width >= TAB_CLOSE_MIN).then_some(close);
+        let label = row![tab_icon(p, i), name, close].spacing(9).align_y(Alignment::Center);
+        // sem o "×" a linha fica mais baixa: o contêiner mantém o texto no meio da aba
+        let b = button(container(label).center_y(Fill))
+            .width(width)
             .height(34)
             .padding(Padding::from([0, 4]).left(12.0))
             .on_press(Message::SelectTab { pane, index: i })
             .style(move |t: &Theme, s| theme::win_tab(t, s, selected));
         let item =
             mouse_area(b).on_middle_press(Message::CloseTabAt { pane, index: i }).on_right_press(Message::TabMenu { pane, index: i });
-        r = r.push(reveal(item, app.motion.tab_open(tab.id, Instant::now()), TAB_W, true));
+        r = r.push(reveal(item, app.motion.tab_open(tab.id, Instant::now()), width, true));
         // filete entre abas inativas, como no Explorer
         let next_selected = i + 1 == p.active;
         if !selected && !next_selected {
@@ -102,10 +128,24 @@ fn title_tabs(app: &App) -> Element<'_, Message> {
         .on_press(Message::NewTabIn(pane))
         .style(theme::ghost);
     for (title, frac) in app.motion.closing_at(pane, p.tabs.len(), now) {
-        r = r.push(ghost(title, frac, TAB_W, 34.0));
+        r = r.push(ghost(title, frac, width, 34.0));
     }
-    r = r.push(container(add).padding(Padding::new(0.0).left(6.0).bottom(3.0)));
-    scrollable(r).direction(super::thin_horizontal()).style(theme::scrollbar).into()
+    // o "+" fica fora da rolagem: continua à mão com qualquer número de abas
+    let tabs = container(scrollable(r).direction(super::thin_horizontal()).style(theme::scrollbar)).max_width(room);
+    row![tabs, container(add).padding(Padding::new(0.0).left(6.0).bottom(3.0))].align_y(Alignment::End).into()
+}
+
+/// Alça de pontos junto à busca: mostra onde pegar a janela. O arrasto é da barra toda.
+fn drag_handle<'a>() -> Element<'a, Message> {
+    let dots = container(icon(Icon::Grip, 14.0, theme::now().ink3)).center_x(28).center_y(26).style(|t: &Theme| container::Style {
+        background: Some(theme::alpha(theme::tokens(t).ink, 0.05).into()),
+        border: iced::border::rounded(6),
+        ..Default::default()
+    });
+    tooltip(dots, text(tr("Arraste para mover a janela · duplo clique maximiza")).size(theme::TEXT_SM), tooltip::Position::Bottom)
+        .padding(8)
+        .style(theme::tooltip)
+        .into()
 }
 
 fn chrome_button<'a>(ic: Icon, msg: Message, tip: &'a str) -> Element<'a, Message> {
@@ -154,7 +194,7 @@ pub fn merged(app: &App) -> bool {
 }
 
 /// Espaço que logo, busca e botões da janela tiram do endereço quando ele mora na barra de título.
-pub const MERGED_CHROME_W: f32 = 238.0;
+pub const MERGED_CHROME_W: f32 = 336.0;
 
 pub fn titlebar(app: &App) -> Element<'_, Message> {
     // o logo abre o menu de tema e abas; arrastar a janela fica com o vão livre
@@ -181,8 +221,9 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
         container(title_tabs(app)).height(TITLE_H).align_bottom(TITLE_H).into()
     };
     // a barra inteira arrasta a janela (o mouse_area de fora só recebe o clique que nenhum botão ou campo tratou); duplo clique maximiza
-    let grip_w = if merged(app) { Length::Fixed(28.0) } else { Fill };
-    let grip = container(space()).width(grip_w).height(TITLE_H);
+    let grip_w = if merged(app) { Length::Fixed(DRAG_W) } else { Fill };
+    let handle = crate::window_chrome::custom().then(drag_handle);
+    let grip = container(row![handle].padding(Padding::new(0.0).right(6.0))).width(grip_w).align_right(grip_w).center_y(TITLE_H);
     let tabs_w = if merged(app) { Length::Fill } else { Length::Shrink };
     let mut bar = Row::new();
     if mac && crate::window_chrome::custom() {
@@ -190,7 +231,7 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
     }
     bar = bar.push(logo);
     let mut bar = bar
-        .push(container(tabs).width(tabs_w).max_width(app.window.width - 330.0))
+        .push(container(tabs).width(tabs_w))
         .push(grip)
         .align_y(Alignment::Center)
         .push(chrome_button(Icon::Search, Message::Run(Cmd::Palette), tr("Comandos  Ctrl+Shift+P")))
@@ -202,7 +243,13 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
             .push(window_button(Icon::WinClose, WindowAction::Close, true));
     }
     let bar = container(bar).height(TITLE_H).width(Fill).style(theme::titlebar);
-    mouse_area(bar).on_press(Message::Window(WindowAction::Drag)).on_double_click(Message::Window(WindowAction::ToggleMaximize)).into()
+    // cursor de mão no vazio da barra e botão direito com o menu da janela, como no Windows
+    mouse_area(bar)
+        .interaction(Interaction::Grab)
+        .on_press(Message::Window(WindowAction::Drag))
+        .on_double_click(Message::Window(WindowAction::ToggleMaximize))
+        .on_right_press(Message::OpenMenu(MenuKind::Window))
+        .into()
 }
 
 /// Abas verticais: uma linha por aba do painel ativo, como nos navegadores; `full` mostra o título e o fechar.
@@ -302,4 +349,17 @@ pub fn resize_edges<'a>() -> Element<'a, Message> {
         ],
     ]
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{tab_width, TAB_MIN, TAB_W};
+
+    #[test]
+    fn tabs_shrink_together_and_stop_at_the_minimum() {
+        assert_eq!(tab_width(800.0, 1), TAB_W);
+        assert_eq!(tab_width(800.0, 5), 159.0);
+        assert_eq!(tab_width(800.0, 30), TAB_MIN);
+        assert_eq!(tab_width(800.0, 0), TAB_W);
+    }
 }
