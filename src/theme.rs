@@ -682,3 +682,30 @@ pub fn icon<'a, M: 'a>(i: Icon, size: f32, color: Color) -> iced::Element<'a, M>
         s.style(move |_, _| svg::Style { color: Some(color) }).into()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::FONTS;
+
+    /// Leitura mínima da tabela `cmap` (formato 4) de uma fonte: o código `cp` tem glifo?
+    fn covers(font: &[u8], cp: u16) -> bool {
+        let u16_at = |o: usize| u16::from_be_bytes([font[o], font[o + 1]]);
+        let u32_at = |o: usize| u32::from_be_bytes([font[o], font[o + 1], font[o + 2], font[o + 3]]) as usize;
+        let cmap =
+            (0..u16_at(4) as usize).map(|i| 12 + i * 16).find(|&o| &font[o..o + 4] == b"cmap").map(|o| u32_at(o + 8)).expect("tabela cmap");
+        (0..u16_at(cmap + 2) as usize).map(|i| cmap + u32_at(cmap + 8 + i * 8)).filter(|&t| u16_at(t) == 4).any(|t| {
+            let doubled = u16_at(t + 6) as usize;
+            (0..doubled).step_by(2).any(|k| (u16_at(t + 16 + doubled + k)..=u16_at(t + 14 + k)).contains(&cp))
+        })
+    }
+
+    #[test]
+    fn interface_fonts_have_the_russian_alphabet() {
+        // as duas primeiras são o Manrope (médio e negrito), a fonte de toda a interface
+        for font in &FONTS[..2] {
+            for c in ('А'..='я').chain(['Ё', 'ё', '№']) {
+                assert!(covers(font, c as u16), "falta {c}");
+            }
+        }
+    }
+}
