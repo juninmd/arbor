@@ -15,6 +15,7 @@ pub mod groups;
 mod jump;
 mod menu;
 mod motion;
+mod playback;
 mod properties;
 pub mod rate;
 mod repos;
@@ -29,6 +30,7 @@ pub use details::Details;
 pub use drag::{valid_target as drag_valid, Gesture};
 pub use jump::{Jump, JumpKind};
 pub use menu::{submenu_of, Menu, MenuKind, Sub};
+pub use playback::Playing;
 
 use crate::computer::{self, Drive};
 use crate::media::{self, Preview};
@@ -108,6 +110,11 @@ pub struct App {
     menu_target: Option<PathBuf>,
     pub suggest: address::Suggest,
     pub details_on: bool,
+    /// Áudio ou vídeo da prévia, tocando ou pausado.
+    pub playing: Option<Playing>,
+    play_seq: u64,
+    /// Arrastando a posição: se voltava a tocar ao soltar.
+    scrubbing: Option<bool>,
     /// Item sob o mouse (aba, índice), para o realce.
     pub hover: Option<(u64, usize)>,
     /// Preview em modo bruto (tecla R).
@@ -725,6 +732,12 @@ pub enum Message {
     PickTheme(crate::palettes::Palette),
     /// Alternar Formatado/Bruto no preview.
     PreviewRaw(bool),
+    /// Tocar ou pausar a mídia da prévia.
+    PlayToggle,
+    /// Arrastando a barra de posição, e o fim do arrasto.
+    PlayScrub(f64),
+    PlayScrubEnd,
+    PlayerEvent(u64, crate::media::player::Event),
     /// Link clicado num Markdown do preview.
     PreviewLink(String),
     PreviewLoaded {
@@ -871,6 +884,9 @@ impl App {
             details_on: false,
             hover: None,
             preview_raw: false,
+            playing: None,
+            play_seq: 0,
+            scrubbing: None,
             details: None,
             details_w: details::saved_width(),
             motion: Default::default(),
@@ -2684,6 +2700,14 @@ impl App {
                         self.overlay = Overlay::None;
                         self.run(Cmd::Open)
                     }
+                    // tocar e saltar, como nos players: P (ou K), J e L
+                    None if mods.command() || mods.alt() => Task::none(),
+                    None => match &key {
+                        Key::Character(c) if c.eq_ignore_ascii_case("p") || c.eq_ignore_ascii_case("k") => self.play_toggle(),
+                        Key::Character(c) if c.eq_ignore_ascii_case("j") => self.play_skip(-10.0),
+                        Key::Character(c) if c.eq_ignore_ascii_case("l") => self.play_skip(10.0),
+                        _ => Task::none(),
+                    },
                     _ => Task::none(),
                 };
             }
@@ -2892,6 +2916,7 @@ impl App {
         if structural {
             self.persist();
         }
+        self.stop_orphan_player();
         self.observe_motion(before);
         Task::batch([task, self.refresh_details()])
     }
@@ -3214,6 +3239,10 @@ impl App {
                 Task::none()
             }
             Message::PreviewRaw(raw) => self.set_preview_raw(raw),
+            Message::PlayToggle => self.play_toggle(),
+            Message::PlayScrub(to) => self.play_scrub(to),
+            Message::PlayScrubEnd => self.play_scrub_end(),
+            Message::PlayerEvent(id, event) => self.player_event(id, event),
             Message::PreviewLink(url) => {
                 // o documento não é confiável: só endereços de rede e e-mail, nunca arquivos ou programas
                 if ["https://", "http://", "mailto:"].iter().any(|p| url.starts_with(p)) {
@@ -3227,6 +3256,7 @@ impl App {
                 if let Overlay::Preview { path: p, content, raw: shown } = &mut self.overlay {
                     if *p == path && *shown == raw {
                         *content = Some(loaded);
+                        return self.autoplay();
                     }
                 }
                 Task::none()

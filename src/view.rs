@@ -1373,7 +1373,7 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>, raw: 
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let max_h = (app.window.height - 160.0).max(200.0);
     let max_w = (app.window.width - 160.0).clamp(300.0, 1400.0);
-    let body = preview_view::body(content, max_h - 70.0, &theme(app));
+    let body = preview_view::body(content, max_h - 70.0, &theme(app), app.playing.as_ref());
     sheet(column![preview_view::title(name, raw, content), body].spacing(14), max_w)
 }
 

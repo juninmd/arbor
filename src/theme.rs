@@ -590,6 +590,8 @@ pub enum Icon {
     Up,
     Down,
     Plus,
+    Play,
+    Pause,
     List,
     Grid,
     Drive,
@@ -645,6 +647,8 @@ impl Icon {
             Icon::Right => r#"<path d="m9 6 6 6-6 6"/>"#,
             Icon::Up => r#"<path d="m6 15 6-6 6 6"/>"#,
             Icon::Down => r#"<path d="m6 9 6 6 6-6"/>"#,
+            Icon::Play => r#"<path d="M7 5v14l11-7z"/>"#,
+            Icon::Pause => r#"<path d="M8 5v14M16 5v14"/>"#,
             Icon::Plus => r#"<path d="M12 5v14M5 12h14"/>"#,
             Icon::List => r#"<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>"#,
             Icon::Grid => {

@@ -33,7 +33,7 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
     let is_dir = matches!(preview, Some(Preview::Folder { .. })) || kind == "Pasta";
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let hero: Element<_> = match preview {
-        Some(Preview::Image { handle, .. }) => {
+        Some(Preview::Media { poster: Some(handle), .. }) | Some(Preview::Image { handle, .. }) => {
             image(handle.clone()).width(56).height(56).content_fit(ContentFit::Cover).border_radius(12).into()
         }
         _ => entry_chip(kind_for(is_dir, &ext, path), 56.0, false, has("Repositório git")),

@@ -70,6 +70,11 @@ pub fn is_av(path: &Path) -> bool {
     matches!(source(path), Some(Source::Cover | Source::CoverFfmpeg | Source::Video))
 }
 
+/// Roda um programa externo com prazo e devolve o que ele escreveu.
+pub fn run(cmd: std::process::Command) -> Result<Vec<u8>, String> {
+    external::run_default(cmd)
+}
+
 /// JSON do ffprobe para `path`; erro se o ffprobe não estiver instalado.
 pub fn probe(path: &Path) -> Result<Vec<u8>, String> {
     external::probe(path)

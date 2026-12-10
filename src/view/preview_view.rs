@@ -1,12 +1,12 @@
 //! Preview (Espaço): título com a troca Formatado/Bruto e o corpo de cada tipo de conteúdo.
 
-use crate::app::Message;
+use crate::app::{Message, Playing};
 use crate::i18n::tr;
 use crate::media::Preview;
 use crate::theme;
 use arbor_core::human_size;
 use iced::widget::text::{Span, Wrapping};
-use iced::widget::{button, center, column, container, image, markdown, rich_text, row, scrollable, span, table, text, Column};
+use iced::widget::{button, center, column, container, image, markdown, rich_text, row, scrollable, slider, span, table, text, Column};
 use iced::{Alignment, ContentFit, Element, Fill, Length, Padding, Theme};
 
 use super::kbd;
@@ -76,9 +76,43 @@ fn grid<'a>(header: &'a [String], rows: &'a [Vec<String>], more: usize) -> Eleme
     c.into()
 }
 
+const WAVE_H: f32 = 84.0;
+const CONTROLS_H: f32 = 44.0;
+
+/// Áudio, vídeo ou GIF: quadro ou capa, forma de onda, dados e os controles.
+fn media<'a>(content: &'a Preview, height: f32, playing: Option<&'a Playing>) -> Element<'a, Message> {
+    let Preview::Media { poster, wave, info, duration, looping, .. } = content else { return column![].into() };
+    let running = playing.is_some_and(Playing::is_running);
+    let position = playing.map_or(0.0, |p| p.position);
+    let controls_h = if *looping { 0.0 } else { CONTROLS_H };
+    let wave_h = if wave.is_some() { WAVE_H } else { 0.0 };
+    let stage_h = (height - controls_h - wave_h).max(80.0);
+    let stage: Element<_> = match playing.and_then(|p| p.frame.as_ref()).or(poster.as_ref()) {
+        Some(frame) => image(frame.clone()).content_fit(ContentFit::Contain).width(Fill).height(stage_h).border_radius(12).into(),
+        None => center(icon(Icon::Audio, 72.0, theme::now().hues.ice)).width(Fill).height(stage_h).into(),
+    };
+    let mut left = Column::new().spacing(8).width(Fill).push(stage);
+    if let Some(wave) = wave {
+        left = left.push(image(wave.clone()).content_fit(ContentFit::Fill).width(Fill).height(WAVE_H - 8.0));
+    }
+    if !*looping {
+        let toggle = button(icon(if running { Icon::Pause } else { Icon::Play }, 16.0, theme::now().ink))
+            .padding([8, 12])
+            .on_press(Message::PlayToggle)
+            .style(theme::pill(theme::now().accent, running));
+        let total = if *duration > 0.0 { crate::media::clock(*duration) } else { "--:--".into() };
+        let time = text(format!("{} / {total}", crate::media::clock(position.max(0.0)))).font(theme::MONO).size(theme::TEXT_SM);
+        let seek = slider(0.0..=duration.max(1.0), position.min(*duration), Message::PlayScrub).step(0.1).on_release(Message::PlayScrubEnd);
+        left =
+            left.push(row![toggle, seek, time, kbd("P".into()), kbd("J".into()), kbd("L".into())].spacing(10).align_y(Alignment::Center));
+    }
+    row![left, info_table(info)].spacing(18).into()
+}
+
 /// O conteúdo; `height` é a altura disponível e `look`, o tema ativo.
-pub fn body<'a>(content: Option<&'a Preview>, height: f32, look: &Theme) -> Element<'a, Message> {
+pub fn body<'a>(content: Option<&'a Preview>, height: f32, look: &Theme, playing: Option<&'a Playing>) -> Element<'a, Message> {
     match content {
+        Some(content @ Preview::Media { .. }) => media(content, height, playing),
         None => center(text(tr("Carregando…")).style(theme::ink3)).height(240).into(),
         Some(Preview::Image { handle, info, .. }) => row![
             image(handle.clone()).content_fit(ContentFit::ScaleDown).width(Fill).height(Length::Fixed(height)).border_radius(12),
