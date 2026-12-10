@@ -12,6 +12,7 @@ use vislo_core::{decode, exif_info, formats, resize};
 pub const THUMB_SIZE: u32 = 256;
 const PREVIEW_MAX: u32 = 2048;
 
+mod binary;
 mod document;
 mod format;
 mod markup;
@@ -167,6 +168,10 @@ pub fn load_preview(path: &Path) -> Preview {
     }
     // O conteúdo de documentos vem antes da capa.
     if let Some(p) = document::package(path) {
+        return p;
+    }
+    // Formatos binários com leitor próprio (fontes, SQLite, 3D...).
+    if let Some(p) = binary::load(path) {
         return p;
     }
     // Capa ou página renderizada, depois texto, depois o conteúdo de compactados, e por último os bytes crus.

@@ -37,6 +37,15 @@ fast_image_resize = "6"
 # atualização automática (src/update): HTTPS só para as releases deste repositório, SHA-256 conferido
 ureq = "3"
 serde_json = { version = "1", features = ["preserve_order"] }
+# prévia de fontes (amostra desenhada), plist binário e compactados de um arquivo só; já vinham por iced e arbor-core
+resvg = { version = "0.45", default-features = false }
+skrifa = "0.37"
+plist = "1"
+flate2 = "1"
+bzip2 = "0.6"
+zstd = "0.14"
+lzma-rs = "0.3"
+tar = "0.4"
 sha2 = "0.10"
 self-replace = "1"
 

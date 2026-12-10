@@ -152,6 +152,8 @@ Spacedrive: nada de nuvem, sincronização ou tags.
   M4A, OGG, Opus...), vídeo, PDF e documentos, com cache em disco limitado a 512 MB. Vídeo, PDF e capas de áudio
   usam o Quick Look no macOS e, no Linux e no Windows, o `ffmpeg` e o `pdftoppm` (Poppler) se estiverem no PATH;
   sem eles, fica o ícone do tipo.
+* **Mais tipos no preview:** fontes (amostra desenhada), esquema de SQLite, executáveis (sistema e arquitetura),
+  modelos STL/OBJ, torrents, plist binário e arquivos comprimidos sozinhos (`.gz`, `.bz2`, `.zst`, `.xz`).
 * **Tocar dentro do preview:** áudio (com forma de onda), vídeo e GIF animado, com `P` para tocar ou pausar, `J`/`L`
   para saltar 10 s e barra de posição. Precisa do `ffmpeg` (com o `ffplay`, para o som) no PATH.
 * **Copiar listagem** (menu da área vazia ou paleta): os itens visíveis, ou só os selecionados, como tabela

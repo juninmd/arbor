@@ -179,18 +179,25 @@ version = "0.49.0"
 dependencies = [
  "arboard",
  "arbor-core",
+ "bzip2",
  "dirs",
  "fast_image_resize",
+ "flate2",
  "iced",
  "image",
  "libc",
  "log",
+ "lzma-rs",
  "mimalloc",
  "notify",
  "open",
+ "plist",
+ "resvg",
  "self-replace",
  "serde_json",
  "sha2 0.10.9",
+ "skrifa 0.37.0",
+ "tar",
  "tempfile",
  "tokio",
  "trash",
@@ -200,6 +207,7 @@ dependencies = [
  "windows-sys 0.61.2",
  "winresource",
  "zip",
+ "zstd",
 ]
 
 [[package]]
