@@ -362,7 +362,8 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
 fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     let id = tab.id;
     let disks = computer::is(&tab.path);
-    let cols = &app.columns;
+    let fitted = app.columns.fitted(app.list_width());
+    let cols = &fitted;
     let col = |label: &'static str, key: Option<SortKey>, width: Length, right: bool| -> Element<'a, Message> {
         let arrow = match (key.is_some_and(|k| tab.sort.key == k), tab.sort.desc) {
             (true, true) => " ↓",
@@ -492,7 +493,8 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         }
         _ => name.into(),
     };
-    let cols = &app.columns;
+    let fitted = app.columns.fitted(app.list_width());
+    let cols = &fitted;
     let repo = e.is_dir && tab.repos.contains(&e.path);
     let mut line = row![entry_chip(entry_kind(e, drive), 24.0, dim, repo), name, git_view::marker(tab, &e.path, e.is_dir)]
         .spacing(10)

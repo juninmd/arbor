@@ -2,7 +2,7 @@
 //! coluna só. Com "ocultar automaticamente" ela vira uma faixa de ícones e abre por cima ao passar o mouse.
 
 use super::{chrome_view, place_icon, sidebar_view};
-use crate::app::{App, Message, RAIL_W, SIDEBAR_W};
+use crate::app::{App, Message, RAIL_W};
 use crate::commands::Cmd;
 use crate::computer;
 use crate::i18n::tr;
@@ -63,7 +63,7 @@ fn full(app: &App) -> Element<'_, Message> {
         sidebar_view::tree(app),
     ]
     .spacing(4);
-    container(scrollable(content).height(Fill).style(theme::scrollbar)).padding([10, 6]).width(SIDEBAR_W).height(Fill).into()
+    container(scrollable(content).height(Fill).style(theme::scrollbar)).padding([10, 6]).width(app.open_side_w()).height(Fill).into()
 }
 
 fn rail(app: &App) -> Element<'_, Message> {
@@ -98,12 +98,13 @@ pub fn flyout(app: &App) -> Option<Element<'_, Message>> {
         return None;
     }
     // abre revelando da esquerda para a direita, com o conteúdo já na largura final (sem refluxo)
-    let card = container(super::chrome_view::reveal(full(app), open, SIDEBAR_W, true)).height(Fill).clip(true).style(|t: &Theme| {
-        let mut s = theme::glass(t, false);
-        s.background = Some(theme::tokens(t).void.into());
-        s.shadow = Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.45), offset: Vector::new(6.0, 0.0), blur_radius: 18.0 };
-        s
-    });
+    let card =
+        container(super::chrome_view::reveal(full(app), open, app.open_side_w(), true)).height(Fill).clip(true).style(|t: &Theme| {
+            let mut s = theme::glass(t, false);
+            s.background = Some(theme::tokens(t).void.into());
+            s.shadow = Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.45), offset: Vector::new(6.0, 0.0), blur_radius: 18.0 };
+            s
+        });
     // só a parte visível recebe o mouse; enquanto fecha, sair já não reabre
     Some(mouse_area(card).on_exit(Message::SidebarHover(false)).into())
 }

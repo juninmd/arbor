@@ -56,6 +56,9 @@ const THUMBS_KEPT: usize = 5000;
 const EXTRAS_KEPT: usize = 5000;
 pub const ROW_H: f32 = 34.0;
 pub const SIDEBAR_W: f32 = 236.0;
+/// Barra lateral estreita para janelas abaixo de `COMPACT_W`.
+pub const SIDEBAR_COMPACT_W: f32 = 184.0;
+pub const COMPACT_W: f32 = 860.0;
 /// Coluna das abas verticais.
 /// Faixa de ícones da barra lateral recolhida.
 pub const RAIL_W: f32 = 52.0;
@@ -977,8 +980,22 @@ impl App {
         if self.vertical_tabs && self.sidebar_hide {
             RAIL_W
         } else {
+            self.open_side_w()
+        }
+    }
+
+    /// Largura da barra lateral aberta: mais estreita em janelas pequenas, para sobrar espaço à lista.
+    pub fn open_side_w(&self) -> f32 {
+        if self.window.width < COMPACT_W {
+            SIDEBAR_COMPACT_W
+        } else {
             SIDEBAR_W
         }
+    }
+
+    /// Largura da lista de um painel (para decidir quais colunas cabem).
+    pub fn list_width(&self) -> f32 {
+        self.grid_width() + 20.0
     }
 
     pub fn grid_cols(&self) -> usize {

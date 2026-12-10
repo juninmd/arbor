@@ -2,7 +2,7 @@
 //! com os discos dentro (e o quanto estão cheios) e a Lixeira. Toda pasta se expande pela seta.
 
 use super::place_icon;
-use crate::app::{App, Message, SIDEBAR_W};
+use crate::app::{App, Message};
 use crate::computer::{self, Drive};
 use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
@@ -96,9 +96,15 @@ fn drive<'a>(col: Column<'a, Message>, app: &'a App, d: &'a Drive) -> Column<'a,
     let Some((free, total)) = d.space.filter(|(_, t)| *t > 0) else { return col };
     let used = 1.0 - free as f32 / total as f32;
     let full = used > 0.9;
+    // barra estreita: o total sai para a linha caber inteira
+    let space_left = if app.open_side_w() < crate::app::SIDEBAR_W {
+        format!("{} livres", human_size(free))
+    } else {
+        format!("{} livres de {}", human_size(free), human_size(total))
+    };
     let usage = column![
         progress_bar(0.0..=1.0, used).length(Fill).girth(3).style(if full { theme::progress_full } else { theme::progress }),
-        text(format!("{} livres de {}", human_size(free), human_size(total))).size(theme::TEXT_XS).style(theme::ink3),
+        text(space_left).size(theme::TEXT_XS).style(theme::ink3).wrapping(iced::widget::text::Wrapping::None),
     ]
     .spacing(3);
     col.push(container(usage).padding(Padding::new(0.0).left(INDENT + 46.0).right(10.0).bottom(4.0)))
@@ -138,5 +144,5 @@ pub fn tree(app: &App) -> Column<'_, Message> {
 
 pub fn sidebar(app: &App) -> Element<'_, Message> {
     let content = scrollable(tree(app)).height(Fill).style(theme::scrollbar);
-    container(content).padding([10, 6]).width(SIDEBAR_W).height(Fill).style(|t| theme::glass(t, false)).into()
+    container(content).padding([10, 6]).width(app.open_side_w()).height(Fill).style(|t| theme::glass(t, false)).into()
 }
