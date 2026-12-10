@@ -317,7 +317,12 @@ mod tests {
             .unwrap();
         assert!(ok.success());
         let (player, mut rx) = Player::start(&p, Spec { video: Some((32, 32)), sound: false, from: 0.0, looping: true });
-        assert!(drain(&mut rx, Duration::from_millis(700)).len() > 8, "o loop passa do fim");
+        // o GIF tem 7 quadros a 24 fps: passar disso prova o loop. Espera os quadros, não um prazo curto
+        let (start, mut frames) = (Instant::now(), 0);
+        while frames <= 12 && start.elapsed() < Duration::from_secs(20) {
+            frames += drain(&mut rx, Duration::from_millis(100)).len();
+        }
+        assert!(frames > 12, "o loop passa do fim: {frames}");
         drop(player);
         let after = drain(&mut rx, Duration::from_secs(2));
         assert!(after.len() <= 3, "parou: {}", after.len());
