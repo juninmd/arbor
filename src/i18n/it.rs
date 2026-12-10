@@ -2,6 +2,8 @@
 
 #[rustfmt::skip]
 pub const TABLE: &[(&str, &str)] = &[
+    ("Formatado", "Formattato"),
+    ("Bruto", "Grezzo"),
     ("Abrir", "Apri"),
     ("Abrir em nova aba", "Apri in una nuova scheda"),
     ("Abrir com o app do sistema", "Apri con l’app di sistema"),

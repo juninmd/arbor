@@ -1,6 +1,8 @@
 //! English catalog: Portuguese text (the source language) -> English.
 
 pub const TABLE: &[(&str, &str)] = &[
+    ("Formatado", "Formatted"),
+    ("Bruto", "Raw"),
     ("Abrir", "Open"),
     ("Abrir em nova aba", "Open in new tab"),
     ("Abrir com o app do sistema", "Open with the system app"),

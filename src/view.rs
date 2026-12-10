@@ -31,6 +31,7 @@ mod details_view;
 mod disk_view;
 mod git_view;
 mod home_view;
+mod preview_view;
 mod sidebar_view;
 mod unified_side;
 
@@ -996,7 +997,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
                 460.0,
             )
         }
-        Overlay::Preview { path, content } => preview(app, path, content.as_ref()),
+        Overlay::Preview { path, content, raw } => preview(app, path, content.as_ref(), *raw),
         Overlay::Conflict { clashes, .. } => conflict_sheet(clashes),
         Overlay::Menu(m) => return Some(commands_view::menu(app, m)),
         Overlay::Jump(j) => return Some(commands_view::jump(app, j)),
@@ -1275,78 +1276,12 @@ fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Mes
     sheet(column![container(input).height(48), separator(), list, separator(), foot].spacing(10), 640.0)
 }
 
-fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>) -> Element<'a, Message> {
+fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>, raw: bool) -> Element<'a, Message> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let max_h = (app.window.height - 160.0).max(200.0);
     let max_w = (app.window.width - 160.0).clamp(300.0, 1400.0);
-    let info_table = |info: &'a [(String, String)]| -> Element<'a, Message> {
-        let mut c = Column::new().spacing(8);
-        for (k, v) in info {
-            c = c.push(
-                row![
-                    text(tr(k.as_str())).size(theme::TEXT_SM).style(theme::ink3).width(Fill),
-                    text(v.as_str()).font(theme::MONO).size(theme::TEXT_SM)
-                ]
-                .spacing(10),
-            );
-        }
-        scrollable(c).width(270).style(theme::scrollbar).into()
-    };
-    let inner: Element<_> = match content {
-        None => center(text(tr("Carregando…")).style(theme::ink3)).height(240).into(),
-        Some(Preview::Image { handle, info, .. }) => row![
-            image(handle.clone()).content_fit(ContentFit::ScaleDown).width(Fill).height(Length::Fixed(max_h - 70.0)).border_radius(12),
-            info_table(info)
-        ]
-        .spacing(18)
-        .into(),
-        Some(Preview::Text { content, truncated }) => {
-            let mut c = column![text(content.as_str()).font(theme::MONO).size(theme::TEXT_BODY)];
-            if *truncated {
-                c = c.push(text(tr("… (mostrando os primeiros 64 KB)")).size(theme::TEXT_XS).style(theme::ink3));
-            }
-            container(scrollable(c.padding(14)).height(Length::Fixed(max_h - 70.0)).width(Fill).style(theme::scrollbar))
-                .style(|t: &Theme| iced::widget::container::Style {
-                    background: Some(theme::alpha(theme::tokens(t).void, 0.45).into()),
-                    border: iced::border::rounded(12),
-                    ..Default::default()
-                })
-                .into()
-        }
-        Some(Preview::Folder { dirs, files, bytes, more }) => {
-            let plus = if *more { "+" } else { "" };
-            center(
-                column![
-                    icon(Icon::Folder, 64.0, theme::now().hues.ice),
-                    text(format!("{dirs}{plus} pastas · {files}{plus} arquivos · {}{plus}", human_size(*bytes)))
-                        .size(theme::TEXT_BODY)
-                        .style(theme::ink2)
-                ]
-                .spacing(14)
-                .align_x(Alignment::Center),
-            )
-            .height(200)
-            .into()
-        }
-        Some(Preview::Other { info }) => {
-            column![center(text(tr("Sem imagem para este tipo")).style(theme::ink3)).height(120), info_table(info)].into()
-        }
-        Some(Preview::Error(e)) => {
-            center(text(tr("Não foi possível mostrar: {}").replace("{}", tr(e))).style(theme::danger)).height(160).into()
-        }
-    };
-    let title = row![
-        text(name).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill).wrapping(Wrapping::None),
-        kbd("↑↓".into()),
-        text(tr("navega")).size(theme::TEXT_XS).style(theme::ink3),
-        kbd("Enter".into()),
-        text(tr("abre")).size(theme::TEXT_XS).style(theme::ink3),
-        kbd("Espaço".into()),
-        text(tr("fecha")).size(theme::TEXT_XS).style(theme::ink3)
-    ]
-    .spacing(6)
-    .align_y(Alignment::Center);
-    sheet(column![title, inner].spacing(14), max_w)
+    let body = preview_view::body(content, max_h - 70.0, &theme(app));
+    sheet(column![preview_view::title(name, raw, content), body].spacing(14), max_w)
 }
 
 fn sheet<'a>(content: impl Into<Element<'a, Message>>, width: f32) -> Element<'a, Message> {

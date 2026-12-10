@@ -1,6 +1,8 @@
 //! Preview (Espaço) e miniaturas, gerados pelo vislo-core fora da thread da interface.
 
 use iced::widget::image::Handle;
+use iced::widget::markdown;
+use iced::Color;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
@@ -10,6 +12,7 @@ use vislo_core::{decode, exif_info, formats, resize};
 pub const THUMB_SIZE: u32 = 256;
 const PREVIEW_MAX: u32 = 2048;
 
+mod format;
 mod rich;
 mod textual;
 
@@ -24,6 +27,24 @@ pub enum Preview {
     },
     Text {
         content: String,
+        truncated: bool,
+    },
+    /// Código ou dados com realce: trechos (texto, cor); `source` é o mesmo texto sem cores.
+    Code {
+        spans: Vec<(String, Color)>,
+        source: String,
+        truncated: bool,
+    },
+    Markdown {
+        items: Vec<markdown::Item>,
+        source: String,
+        truncated: bool,
+    },
+    Table {
+        header: Vec<String>,
+        rows: Vec<Vec<String>>,
+        /// Linhas que não couberam na prévia.
+        more: usize,
         truncated: bool,
     },
     Folder {
@@ -47,8 +68,24 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
     tokio::task::spawn_blocking(f).await.ok()
 }
 
-pub async fn preview(path: PathBuf) -> Preview {
-    blocking(move || load_preview(&path)).await.unwrap_or_else(|| Preview::Error("falhou".into()))
+impl Preview {
+    /// Começo do conteúdo em texto simples, para o painel de detalhes.
+    pub fn head(&self, lines: usize) -> Option<String> {
+        let first = |s: &str| s.lines().take(lines).collect::<Vec<_>>().join("\n");
+        match self {
+            Preview::Text { content, .. } => Some(first(content)),
+            Preview::Code { source, .. } | Preview::Markdown { source, .. } => Some(first(source)),
+            Preview::Table { header, rows, .. } => {
+                Some(std::iter::once(header).chain(rows).take(lines).map(|r| r.join(" | ")).collect::<Vec<_>>().join("\n"))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// `raw` pede o arquivo como está no disco (texto, ou hexadecimal se for binário), sem formatação.
+pub async fn preview(path: PathBuf, raw: bool) -> Preview {
+    blocking(move || if raw { load_raw(&path) } else { load_preview(&path) }).await.unwrap_or_else(|| Preview::Error("falhou".into()))
 }
 
 /// Resultado de um pedido de miniatura.
@@ -119,9 +156,22 @@ pub fn load_preview(path: &Path) -> Preview {
     if let Some(p) = rich::hex(path, meta.len()) {
         return p;
     }
+    bare(&meta)
+}
+
+/// Só tamanho e data: arquivo vazio ou ilegível.
+fn bare(meta: &std::fs::Metadata) -> Preview {
     let mut info = vec![("Tamanho".into(), arbor_core::human_size(meta.len()))];
     info.push(("Modificado".into(), arbor_core::human_time(meta.modified().ok())));
     Preview::Other { info }
+}
+
+pub fn load_raw(path: &Path) -> Preview {
+    let Ok(meta) = std::fs::metadata(path) else { return Preview::Error("não foi possível ler".into()) };
+    if meta.is_dir() {
+        return folder(path);
+    }
+    textual::raw(path).or_else(|| rich::hex(path, meta.len())).unwrap_or_else(|| bare(&meta))
 }
 
 fn image(path: &Path) -> Result<Preview, String> {
@@ -173,7 +223,8 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let t = d.path().join("a.rs");
         std::fs::write(&t, "fn main() {}\n").unwrap();
-        assert!(matches!(load_preview(&t), Preview::Text { .. }));
+        assert!(matches!(load_preview(&t), Preview::Code { .. }), "código vem realçado");
+        assert!(matches!(load_raw(&t), Preview::Text { content, .. } if content == "fn main() {}\n"), "bruto é o arquivo");
         let b = d.path().join("b.bin");
         std::fs::write(&b, [0u8, 1, 2, 3]).unwrap();
         assert!(matches!(load_preview(&b), Preview::Text { content, .. } if content.contains("00 01 02 03")), "binário vira hexadecimal");

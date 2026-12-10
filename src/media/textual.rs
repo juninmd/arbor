@@ -18,6 +18,24 @@ const KNOWN: &[&str] = &[
     "md",
     "markdown",
     "mdx",
+    "mdown",
+    "mkd",
+    "mkdn",
+    "mdwn",
+    "rmd",
+    "qmd",
+    "psv",
+    "opml",
+    "wsdl",
+    "xsd",
+    "webmanifest",
+    "har",
+    "avsc",
+    "gltf",
+    "manifest",
+    "nuspec",
+    "cts",
+    "ino",
     "rst",
     "adoc",
     "asciidoc",
@@ -367,16 +385,8 @@ fn decode(bytes: &[u8], cut: bool, known: bool) -> Decoded {
     }
 }
 
-fn pretty_json(path: &Path, text: &str, truncated: bool, limit: usize) -> Option<String> {
-    let ext = path.extension()?.to_str()?;
-    if truncated || !(ext.eq_ignore_ascii_case("json") || ext.eq_ignore_ascii_case("geojson")) {
-        return None;
-    }
-    let value: serde_json::Value = serde_json::from_str(text).ok()?;
-    serde_json::to_string_pretty(&value).ok().filter(|p| p.len() <= limit * 2)
-}
-
-pub fn load(path: &Path) -> Option<Preview> {
+/// Começo do arquivo decodificado e se ficou de fora um resto; `None` para vazio ou binário.
+fn read(path: &Path) -> Option<(String, bool)> {
     let limit = limit();
     let mut buf = Vec::with_capacity(limit + 1);
     std::fs::File::open(path).ok()?.take(limit as u64 + 1).read_to_end(&mut buf).ok()?;
@@ -386,8 +396,22 @@ pub fn load(path: &Path) -> Option<Preview> {
     let truncated = buf.len() > limit;
     buf.truncate(limit);
     let Decoded::Text(text) = decode(&buf, truncated, is_known(path)) else { return None };
-    let text = pretty_json(path, &text, truncated, limit).unwrap_or(text);
-    Some(Preview::Text { content: text.replace('\t', "    ").replace('\r', ""), truncated })
+    Some((text, truncated))
+}
+
+fn plain(text: &str, truncated: bool) -> Preview {
+    Preview::Text { content: text.replace('\t', "    ").replace('\r', ""), truncated }
+}
+
+/// O texto como está no disco, sem formatação.
+pub fn raw(path: &Path) -> Option<Preview> {
+    read(path).map(|(text, truncated)| plain(&text, truncated))
+}
+
+/// A visão formatada da extensão, ou o texto simples.
+pub fn load(path: &Path) -> Option<Preview> {
+    let (text, truncated) = read(path)?;
+    Some(super::format::render(path, &text, truncated).unwrap_or_else(|| plain(&text, truncated)))
 }
 
 #[cfg(test)]
@@ -425,16 +449,15 @@ mod tests {
     }
 
     #[test]
-    fn json_vem_indentado_e_quebrado_fica_como_esta() {
+    fn json_quebrado_fica_como_esta_e_o_bruto_nao_indenta() {
         let d = tempfile::tempdir().unwrap();
         let ok = d.path().join("a.json");
         std::fs::write(&ok, r#"{"a":1,"b":[1,2]}"#).unwrap();
-        let Some(Preview::Text { content, .. }) = load(&ok) else { panic!("texto") };
-        assert!(content.contains("\n  \"a\": 1"), "{content}");
+        let Some(Preview::Text { content, .. }) = raw(&ok) else { panic!("texto") };
+        assert_eq!(content, r#"{"a":1,"b":[1,2]}"#);
         let bad = d.path().join("b.json");
         std::fs::write(&bad, "{nao").unwrap();
-        let Some(Preview::Text { content, .. }) = load(&bad) else { panic!("texto") };
-        assert_eq!(content, "{nao");
+        assert_eq!(load(&bad).and_then(|p| p.head(1)).as_deref(), Some("{nao"));
     }
 
     #[test]

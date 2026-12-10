@@ -22,7 +22,7 @@ default-run = "arbor"
 log = "0.4"
 arbor-core = { path = "crates/arbor-core" }
 mimalloc = { version = "0.1", default-features = false }
-iced = { version = "0.14", features = ["tokio", "image", "svg", "advanced"] }
+iced = { version = "0.14", features = ["tokio", "image", "svg", "advanced", "markdown", "highlighter"] }
 tokio = { version = "1", features = ["rt", "fs", "sync", "time"] }
 vislo-core = { git = "https://github.com/juninmd/vislo" }
 notify = "8"
@@ -36,7 +36,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 fast_image_resize = "6"
 # atualização automática (src/update): HTTPS só para as releases deste repositório, SHA-256 conferido
 ureq = "3"
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 self-replace = "1"
 

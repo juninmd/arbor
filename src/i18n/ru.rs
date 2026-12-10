@@ -2,6 +2,8 @@
 
 #[rustfmt::skip]
 pub const TABLE: &[(&str, &str)] = &[
+    ("Formatado", "С форматированием"),
+    ("Bruto", "Исходный"),
     ("Abrir", "Открыть"),
     ("Abrir em nova aba", "Открыть в новой вкладке"),
     ("Abrir com o app do sistema", "Открыть в системном приложении"),
