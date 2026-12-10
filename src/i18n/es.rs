@@ -320,4 +320,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "Para archivos binarios sin otra vista previa"),
     ("Itens listados de um pacote", "Elementos listados de un paquete"),
     ("Linhas da lista de zip, tar e outros pacotes", "Líneas de la lista de zip, tar y otros paquetes"),
+    ("Minimizar janela", "Minimizar ventana"),
+    ("Maximizar ou restaurar", "Maximizar o restaurar"),
+    ("Fechar janela", "Cerrar ventana"),
+    ("Arraste para mover a janela · duplo clique maximiza", "Arrastra para mover la ventana · doble clic maximiza"),
 ];

@@ -303,4 +303,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "ほかにプレビューがないバイナリファイル用"),
     ("Itens listados de um pacote", "アーカイブの表示項目数"),
     ("Linhas da lista de zip, tar e outros pacotes", "zip、tar などのアーカイブ一覧の行数"),
+    ("Minimizar janela", "ウィンドウを最小化"),
+    ("Maximizar ou restaurar", "最大化または元に戻す"),
+    ("Fechar janela", "ウィンドウを閉じる"),
+    ("Arraste para mover a janela · duplo clique maximiza", "ドラッグでウィンドウを移動 · ダブルクリックで最大化"),
 ];

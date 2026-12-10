@@ -48,6 +48,9 @@ pub fn icon_of(cmd: Cmd) -> Option<Icon> {
         Cmd::NewTab => Icon::Plus,
         Cmd::NewWindow => Icon::WinMax,
         Cmd::CheckUpdates => Icon::Download,
+        Cmd::WindowMinimize => Icon::WinMin,
+        Cmd::WindowMaximize => Icon::WinMax,
+        Cmd::WindowClose => Icon::WinClose,
         _ => return None,
     })
 }

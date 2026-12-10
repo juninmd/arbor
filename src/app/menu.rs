@@ -23,6 +23,8 @@ pub enum MenuKind {
     Columns,
     /// Logo na barra de título: o menu do aplicativo.
     App,
+    /// Botão direito na barra de título.
+    Window,
     /// Submenu "Tema".
     Themes,
     /// Botão direito numa aba.
@@ -133,6 +135,10 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
                 v.push(Some(p.cmd()));
             }
             v
+        }
+        // o que o menu de sistema do Windows oferece, mais o essencial do arbor
+        MenuKind::Window => {
+            vec![Some(WindowMaximize), Some(WindowMinimize), None, Some(NewTab), Some(Settings), None, Some(WindowClose)]
         }
         // abrir | aparência da janela | ajuda | configurações por último, como no "…" do Explorer
         MenuKind::App => vec![

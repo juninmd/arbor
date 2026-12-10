@@ -303,4 +303,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Para arquivos binários sem outra prévia", "다른 미리보기가 없는 바이너리 파일용"),
     ("Itens listados de um pacote", "압축 파일 목록 항목 수"),
     ("Linhas da lista de zip, tar e outros pacotes", "zip, tar 등 압축 파일 목록의 줄 수"),
+    ("Minimizar janela", "창 최소화"),
+    ("Maximizar ou restaurar", "최대화 또는 복원"),
+    ("Fechar janela", "창 닫기"),
+    ("Arraste para mover a janela · duplo clique maximiza", "끌어서 창 이동 · 두 번 클릭하면 최대화"),
 ];

@@ -610,6 +610,7 @@ pub enum Icon {
     Gear,
     Palette,
     Keyboard,
+    Grip,
     Logo,
 }
 
@@ -687,6 +688,7 @@ impl Icon {
             Icon::Keyboard => {
                 r#"<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>"#
             }
+            Icon::Grip => r#"<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>"#,
             Icon::Logo => "",
         }
     }
