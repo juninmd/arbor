@@ -1,7 +1,7 @@
 //! Preview do que não é imagem nem texto: capa ou página renderizada (PDF, vídeo, áudio, Office, EPUB...), dados de
 //! áudio e vídeo (ffprobe), conteúdo de compactados e, por último, os primeiros bytes em hexadecimal.
 
-use super::Preview;
+use super::{player, Preview};
 use arbor_core::{archive, human_size, zip_peek};
 use iced::widget::image::Handle;
 use std::fmt::Write;
@@ -31,10 +31,18 @@ pub fn media(path: &Path, meta: &std::fs::Metadata) -> Option<Preview> {
         return None;
     }
     let mut info = base_info(path, meta);
+    let mut streams = None;
     if crate::thumbs::is_av(path) {
         if let Ok(json) = crate::thumbs::probe(path) {
             info.extend(probe_rows(&json));
+            streams = Some(Streams::read(&json));
         }
+    }
+    if let Some(s) = streams.filter(|s| s.sound || s.frame.is_some()) {
+        let poster = crate::thumbs::generate(&crate::thumbs::cache_dir(), path, RENDER).ok().and_then(decoded);
+        // decodifica o arquivo inteiro: só para áudio de tamanho razoável
+        let wave = (s.frame.is_none() && meta.len() <= WAVE_MAX).then(|| player::waveform(path)).flatten().and_then(decoded);
+        return Some(Preview::Media { poster, wave, info, duration: s.duration, frame: s.frame, sound: s.sound, looping: false });
     }
     let rendered =
         crate::thumbs::generate(&crate::thumbs::cache_dir(), path, RENDER).ok().and_then(|bytes| image::load_from_memory(&bytes).ok());
@@ -49,7 +57,68 @@ pub fn media(path: &Path, meta: &std::fs::Metadata) -> Option<Preview> {
     })
 }
 
-fn clock(seconds: f64) -> String {
+/// Pixels prontos: decodificar aqui, fora da interface, mostra a imagem já no primeiro quadro.
+fn decoded(bytes: Vec<u8>) -> Option<Handle> {
+    let img = image::load_from_memory(&bytes).ok()?;
+    // acima de 2 MiB o iced envia à placa em segundo plano e a imagem pisca (ver `player::MAX_W`)
+    let img = if img.width() > player::MAX_W || img.height() > player::MAX_H { img.thumbnail(player::MAX_W, player::MAX_H) } else { img };
+    let rgba = img.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    Some(Handle::from_rgba(width, height, rgba.into_raw()))
+}
+
+/// Forma de onda só até este tamanho.
+const WAVE_MAX: u64 = 300 * 1024 * 1024;
+
+/// O que dá para tocar, segundo o ffprobe.
+#[derive(Debug, Default, PartialEq)]
+struct Streams {
+    duration: f64,
+    frame: Option<(u32, u32)>,
+    sound: bool,
+}
+
+impl Streams {
+    fn read(json: &[u8]) -> Self {
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(json) else { return Self::default() };
+        let mut out = Streams { duration: num(&v["format"]["duration"]).unwrap_or(0.0).max(0.0), ..Self::default() };
+        for s in v["streams"].as_array().map_or(&[][..], |a| a.as_slice()) {
+            match s["codec_type"].as_str() {
+                Some("audio") => out.sound = true,
+                // a capa de um MP3 também é um "vídeo": não conta
+                Some("video") if s["disposition"]["attached_pic"] != 1 && out.frame.is_none() => {
+                    let (Some(w), Some(h)) = (s["width"].as_u64(), s["height"].as_u64()) else { continue };
+                    let aspect = s["sample_aspect_ratio"]
+                        .as_str()
+                        .and_then(|r| r.split_once(':'))
+                        .and_then(|(a, b)| Some(a.parse::<f64>().ok()? / b.parse::<f64>().ok()?))
+                        .filter(|r| r.is_finite() && *r > 0.0)
+                        .unwrap_or(1.0);
+                    let turn = s["side_data_list"].as_array().and_then(|l| l.iter().find_map(|d| num(&d["rotation"]))).unwrap_or(0.0);
+                    out.frame = Some(player::frame_size(w, h, aspect, (turn.abs() as u64) % 180 == 90));
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+}
+
+/// GIF e APNG com mais de um quadro: tocam em loop. Sem o ffmpeg, seguem como imagem parada.
+pub fn animation(path: &Path, meta: &std::fs::Metadata) -> Option<Preview> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    if !matches!(ext.as_str(), "gif" | "apng") {
+        return None;
+    }
+    let json = crate::thumbs::probe(path).ok()?;
+    let streams = Streams::read(&json);
+    let frame = streams.frame.filter(|_| streams.duration > 0.1)?;
+    let poster = crate::thumbs::generate(&crate::thumbs::cache_dir(), path, RENDER).ok().and_then(decoded);
+    let info = base_info(path, meta);
+    Some(Preview::Media { poster, wave: None, info, duration: streams.duration, frame: Some(frame), sound: false, looping: true })
+}
+
+pub fn clock(seconds: f64) -> String {
     let s = seconds.round() as u64;
     if s >= 3600 {
         format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
@@ -180,6 +249,18 @@ mod tests {
         assert!(!rows.contains_key("Artista"), "tag vazia não aparece");
         assert!(probe_rows(b"nao json").is_empty());
         assert_eq!(clock(59.6), "1:00");
+    }
+
+    #[test]
+    fn faixas_que_dao_para_tocar() {
+        let json =
+            br#"{"streams":[{"codec_type":"audio"},{"codec_type":"video","width":1920,"height":1080,"disposition":{"attached_pic":0}}],
+            "format":{"duration":"12.5"}}"#;
+        assert_eq!(Streams::read(json), Streams { duration: 12.5, frame: Some((960, 540)), sound: true });
+        let capa =
+            br#"{"streams":[{"codec_type":"audio"},{"codec_type":"video","width":500,"height":500,"disposition":{"attached_pic":1}}]}"#;
+        assert_eq!(Streams::read(capa).frame, None, "capa de MP3 não é vídeo");
+        assert_eq!(Streams::read(b"x"), Streams::default());
     }
 
     #[test]

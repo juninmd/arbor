@@ -23,7 +23,8 @@ pub fn panel(app: &App) -> Element<'_, Message> {
         }
         (Some(e), Some(d)) if d.path == e.path => {
             let hero: Element<_> = match &d.preview {
-                Some(Preview::Image { handle, .. }) => {
+                Some(Preview::Media { poster: Some(handle), .. } | Preview::Media { wave: Some(handle), .. })
+                | Some(Preview::Image { handle, .. }) => {
                     image(handle.clone()).content_fit(ContentFit::Contain).width(Fill).height(180).border_radius(10).into()
                 }
                 Some(p) if p.head(1).is_some() => {
@@ -68,7 +69,7 @@ pub fn panel(app: &App) -> Element<'_, Message> {
                     column![text(k.as_str()).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)].spacing(2),
                 );
             }
-            if let Some(Preview::Image { info, .. } | Preview::Other { info }) = &d.preview {
+            if let Some(Preview::Image { info, .. } | Preview::Media { info, .. } | Preview::Other { info }) = &d.preview {
                 for (k, v) in info.iter().filter(|(k, _)| !d.props.iter().any(|(p, _)| p == k)) {
                     table = table.push(
                         column![text(k.as_str()).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)]

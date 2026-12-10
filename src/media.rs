@@ -15,8 +15,10 @@ const PREVIEW_MAX: u32 = 2048;
 mod document;
 mod format;
 mod markup;
+pub mod player;
 mod rich;
 mod textual;
+pub use rich::clock;
 
 #[derive(Debug, Clone)]
 pub enum Preview {
@@ -54,6 +56,21 @@ pub enum Preview {
         files: usize,
         bytes: u64,
         more: bool,
+    },
+    /// Áudio, vídeo ou GIF que dá para tocar na prévia.
+    Media {
+        /// Capa ou um quadro.
+        poster: Option<Handle>,
+        /// Forma de onda (só áudio).
+        wave: Option<Handle>,
+        info: Vec<(String, String)>,
+        /// Segundos; 0 quando o arquivo não informa.
+        duration: f64,
+        /// Tamanho dos quadros ao tocar; `None` é só áudio.
+        frame: Option<(u32, u32)>,
+        sound: bool,
+        /// GIF: toca sozinho, sem parar.
+        looping: bool,
     },
     Other {
         info: Vec<(String, String)>,
@@ -140,6 +157,9 @@ pub fn load_preview(path: &Path) -> Preview {
         return folder(path);
     }
     if formats::is_image(path) {
+        if let Some(p) = rich::animation(path, &meta) {
+            return p;
+        }
         return match image(path) {
             Ok(p) => p,
             Err(e) => Preview::Error(e),

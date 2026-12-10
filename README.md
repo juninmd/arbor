@@ -163,6 +163,8 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
   (`Ctrl+G`) of images (including PSD and RAW), audio covers (MP3, FLAC, M4A, OGG, Opus…), video, PDF and documents,
   with a disk cache capped at 512 MB. Video, PDF and audio covers use Quick Look on macOS and, on Linux and Windows,
   `ffmpeg` and `pdftoppm` (Poppler) if they are on PATH; without them you get the type icon.
+* **Play inside the preview:** audio (with waveform), video and animated GIF, with `P` to play or pause, `J`/`L` to
+  skip 10 s and a seek bar. Needs `ffmpeg` (including `ffplay` for sound) on PATH.
 * **Formatted preview** by extension: rendered Markdown, CSV/TSV tables, indented JSON and XML, and syntax
   highlighting for code. Office and OpenDocument (docx, xlsx, pptx, odt, ods, odp), EPUB, FB2, HTML, notebooks,
   e-mail (eml), RTF, subtitles, calendars and contacts show their content as text or tables. Press `R` for the raw file.

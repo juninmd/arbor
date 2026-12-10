@@ -75,6 +75,10 @@ fn quicklook(path: &Path, render: u32) -> Result<Vec<u8>, String> {
     result
 }
 
+pub fn run_default(cmd: Command) -> Result<Vec<u8>, String> {
+    run(cmd, TIMEOUT)
+}
+
 /// Saída padrão do programa, ou erro se ele faltar, falhar, não escrever nada ou estourar o prazo.
 fn run(mut cmd: Command, timeout: Duration) -> Result<Vec<u8>, String> {
     let name = cmd.get_program().to_string_lossy().into_owned();
