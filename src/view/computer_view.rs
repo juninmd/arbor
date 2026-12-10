@@ -64,7 +64,14 @@ pub(super) fn tile<'a>(tab: &'a Tab, i: usize, e: &'a Entry, drive: Option<&'a D
         info = info.push(bar).push(meta);
     }
     let content = row![chip(entry_kind(e, drive), 40.0), info].spacing(10).align_y(Alignment::Center);
-    let cell = container(content).width(TILE_W).padding(8).clip(true).style(move |t: &Theme| theme::row(t, selected, cursor, pane_active));
+    // em repouso o bloco é um cartão, como na grade; selecionado, a pílula da lista
+    let cell = container(content).width(TILE_W).padding(10).clip(true).style(move |t: &Theme| {
+        if selected || cursor {
+            theme::row(t, selected, cursor, pane_active)
+        } else {
+            theme::card_rest(t)
+        }
+    });
     mouse_area(cell)
         .on_press(Message::Click { tab: tab.id, index: i })
         .on_double_click(Message::Activate { tab: tab.id, index: i })

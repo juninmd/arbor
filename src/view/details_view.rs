@@ -87,8 +87,8 @@ pub fn panel(app: &App) -> Element<'_, Message> {
                     None => Element::from(
                         button(text(tr("Calcular SHA-256")).size(theme::TEXT_SM))
                             .on_press(Message::HashFile(d.path.clone()))
-                            .padding([6, 0])
-                            .style(theme::ghost),
+                            .padding([6, 12])
+                            .style(theme::pill(theme::now().accent, false)),
                     ),
                 });
             }
