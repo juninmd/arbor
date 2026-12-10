@@ -584,13 +584,17 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         line = line
             .push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3));
     }
-    let cell = container(line)
-        .height(ROW_H)
-        .padding([0, 10])
-        .align_y(Alignment::Center)
-        .clip(true)
-        .style(move |t: &Theme| theme::row(t, selected || drop_here, cursor || drop_here, pane_active));
-    drop_zone(app, tab, e, mouse_area(cell))
+    let hot = app.hover == Some((tab.id, i)) && !selected && !cursor && !drop_here;
+    let cell = container(line).height(ROW_H).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {
+        let s = theme::row(t, selected || drop_here, cursor || drop_here, pane_active);
+        if hot {
+            theme::hovered(t, s)
+        } else {
+            s
+        }
+    });
+    // o arraste troca estes avisos pelos dele (ver `drop_zone`)
+    drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
         .on_double_click(Message::Activate { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
@@ -641,6 +645,11 @@ fn surface<'a>(app: &'a App, tab: &'a Tab, col: Column<'a, Message>, height: f32
     } else {
         area.into()
     }
+}
+
+/// Área do item que avisa quando o mouse entra e sai.
+fn hover_area<'a>(tab: u64, index: usize, content: impl Into<Element<'a, Message>>) -> MouseArea<'a, Message> {
+    mouse_area(content).on_enter(Message::Hover { tab, index, over: true }).on_exit(Message::Hover { tab, index, over: false })
 }
 
 /// Durante um arraste, passar por cima de uma pasta a marca como destino; arquivo vale a pasta atual.
@@ -741,6 +750,7 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
                 .into()
         }
     };
+    let hot = app.hover == Some((tab.id, i)) && !selected && !cursor;
     let (pad, radius) = if mode.shape == Shape::Line { ([2, 6], 9.0) } else { ([6, 6], 15.0) };
     let cell = container(body)
         .width(app.cell_w() - 10.0)
@@ -757,11 +767,14 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
                     s = theme::card_rest(t);
                 }
             }
+            if hot {
+                s = theme::hovered(t, s);
+            }
             s.border.radius = radius.into();
             s
         });
     let cell = container(cell).padding(if mode.shape == Shape::Line { [2, 5] } else { [5, 5] });
-    drop_zone(app, tab, e, mouse_area(cell))
+    drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
         .on_double_click(Message::Activate { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
