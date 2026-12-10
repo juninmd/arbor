@@ -342,15 +342,30 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
     if let Some(err) = tab.error.as_ref().filter(|e| e.as_str() != "Nenhum arquivo duplicado") {
         return center(
             column![
+                emblem(Icon::Lock, theme::now().danger),
                 text(tr("Não foi possível abrir a pasta")).font(theme::DISPLAY).size(theme::TEXT_TITLE),
                 text(err.as_str()).size(theme::TEXT_SM).style(theme::danger)
             ]
-            .spacing(6)
+            .spacing(8)
             .align_x(Alignment::Center),
         )
         .into();
     }
     if tab.view.is_empty() && !crate::home::is(&tab.path) {
+        let hues = theme::now().hues;
+        let (ic, color) = if !tab.filter.is_empty() {
+            (Icon::Search, hues.steel)
+        } else if crate::discovery::is(&tab.path) {
+            (Icon::Network, hues.iris)
+        } else if tab.hidden > 0 && !app.show_hidden {
+            (Icon::Eye, hues.steel)
+        } else if tab.error.is_some() {
+            (Icon::Copy, hues.mint)
+        } else if crate::trashbin::is(&tab.path) {
+            (Icon::Trash, hues.steel)
+        } else {
+            (Icon::Folder, hues.ice)
+        };
         let (title, hint) = if tab.loading {
             ("Lendo a pasta…", "")
         } else if !tab.filter.is_empty() {
@@ -366,12 +381,14 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
         } else {
             ("Pasta vazia", "F7 cria uma nova pasta aqui")
         };
+        // lendo a pasta é passageiro: o desenho só entra quando há o que dizer, para não piscar
         let empty = center(
             column![
-                text(tr(title)).font(theme::DISPLAY).size(theme::TEXT_BODY).style(theme::ink2),
+                (!tab.loading).then(|| emblem(ic, color)),
+                text(tr(title)).font(theme::DISPLAY).size(theme::TEXT_TITLE).style(theme::ink2),
                 text(tr(hint)).size(theme::TEXT_SM).style(theme::ink3)
             ]
-            .spacing(6)
+            .spacing(8)
             .align_x(Alignment::Center),
         );
         return column![if tab.grid { space().into() } else { header(app, tab) }, empty].into();
@@ -385,6 +402,16 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
     } else {
         column![header(app, tab), list(app, tab, pane_active)].into()
     }
+}
+
+/// Desenho dos estados vazios: o ícone num disco tingido.
+fn emblem<'a>(ic: Icon, color: Color) -> Element<'a, Message> {
+    let disc = container(icon(ic, 30.0, color)).center_x(68).center_y(68).style(move |_| container::Style {
+        background: Some(theme::alpha(color, 0.12).into()),
+        border: iced::Border { color: theme::alpha(color, 0.22), width: 1.0, radius: 34.0.into() },
+        ..Default::default()
+    });
+    container(disc).padding(Padding::new(0.0).bottom(6.0)).into()
 }
 
 fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
