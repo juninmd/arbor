@@ -298,6 +298,15 @@ pub fn row(t: &Theme, selected: bool, cursor: bool, pane_active: bool) -> contai
     }
 }
 
+/// Item sob o mouse: o estilo de repouso um pouco mais aceso, sem competir com a seleção.
+pub fn hovered(t: &Theme, mut s: container::Style) -> container::Style {
+    let k = tokens(t);
+    s.background = Some(alpha(k.glass_hi, (k.glass_hi.a * 1.6).min(1.0)).into());
+    s.border.color = alpha(k.stroke_hi, k.stroke_hi.a * 0.7);
+    s.border.width = 1.0;
+    s
+}
+
 /// Cartão da grade em repouso: gradiente mais claro em cima, filete e sombra curta para descolar da aurora.
 pub fn card_rest(t: &Theme) -> container::Style {
     let k = tokens(t);

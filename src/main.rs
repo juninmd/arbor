@@ -15,6 +15,7 @@ mod commands;
 mod complete;
 mod computer;
 mod copy_opts;
+mod dev;
 mod diff;
 mod discovery;
 mod extra_cols;

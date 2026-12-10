@@ -108,6 +108,8 @@ pub struct App {
     menu_target: Option<PathBuf>,
     pub suggest: address::Suggest,
     pub details_on: bool,
+    /// Item sob o mouse (aba, índice), para o realce.
+    pub hover: Option<(u64, usize)>,
     /// Preview em modo bruto (tecla R).
     preview_raw: bool,
     pub details: Option<Details>,
@@ -594,6 +596,7 @@ pub enum Message {
     SubmenuHover(usize),
     /// Fim da tolerância antes de trocar ou fechar um submenu.
     MenuIntent(u64),
+    EditorOpened(Result<(), String>),
     Suggested {
         generation: u64,
         items: Vec<PathBuf>,
@@ -656,6 +659,12 @@ pub enum Message {
     Click {
         tab: u64,
         index: usize,
+    },
+    /// O mouse entrou (`over`) ou saiu de um item da lista, da grade ou de um bloco.
+    Hover {
+        tab: u64,
+        index: usize,
+        over: bool,
     },
     Activate {
         tab: u64,
@@ -860,6 +869,7 @@ impl App {
             menu_target: None,
             suggest: Default::default(),
             details_on: false,
+            hover: None,
             preview_raw: false,
             details: None,
             details_w: details::saved_width(),
@@ -1781,6 +1791,30 @@ impl App {
                 Task::none()
             }
             Cmd::NewMenu => self.open_menu(MenuKind::New, None),
+            Cmd::CopyAsMenu => self.open_menu(MenuKind::CopyAs, None),
+            Cmd::CopyQuoted | Cmd::CopyName | Cmd::CopyStem | Cmd::CopyDir | Cmd::CopyRelative | Cmd::CopyUrl => {
+                let mut paths = self.tab().targets();
+                if paths.is_empty() {
+                    paths.push(self.tab().path.clone());
+                }
+                let root = self.tab().git.as_ref().map(|g| g.root.as_path());
+                let text = crate::dev::clip_text(cmd, &paths, root);
+                Task::batch([iced::clipboard::write(text), self.notify("Copiado", false)])
+            }
+            Cmd::OpenInEditor => {
+                // sobre um item: ele (ou a seleção que o contém); fora disso, a pasta aberta
+                let paths = match self.menu_target.clone() {
+                    Some(p) if self.tab().selected.contains(&p) => self.tab().targets(),
+                    Some(p) => vec![p],
+                    None => vec![self.tab().path.clone()],
+                };
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || crate::dev::open_in_editor(paths)).await.unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    Message::EditorOpened,
+                )
+            }
             Cmd::SortMenu => self.open_menu(MenuKind::Sort, None),
             Cmd::ViewMenu => self.open_menu(MenuKind::View, None),
             Cmd::ThemeMenu => self.open_menu(MenuKind::Themes, None),
@@ -2957,7 +2991,20 @@ impl App {
             Message::MenuHover(i) => self.menu_hover(i),
             Message::SubmenuHover(i) => self.submenu_hover(i),
             Message::MenuIntent(intent) => self.menu_intent(intent),
+            Message::EditorOpened(result) => match result {
+                Ok(()) => Task::none(),
+                Err(e) => self.notify(e, true),
+            },
             Message::Click { tab, index } => self.click(tab, index),
+            Message::Hover { tab, index, over } => {
+                // a saída de um item pode chegar depois da entrada no vizinho: só apaga o que ainda é o dela
+                if over {
+                    self.hover = Some((tab, index));
+                } else if self.hover == Some((tab, index)) {
+                    self.hover = None;
+                }
+                Task::none()
+            }
             Message::Activate { tab, index } => {
                 let Some(pane) = self.pane_of(tab) else { return Task::none() };
                 let entry = self.find_tab(tab).and_then(|t| t.entry_at(index).cloned());
@@ -2967,6 +3014,8 @@ impl App {
                 }
             }
             Message::Scrolled { tab, viewport } => {
+                // rolando, o item sob o mouse muda sem que ele se mexa: melhor apagar que realçar o errado
+                self.hover = None;
                 if let Some(t) = self.find_tab(tab) {
                     t.scroll_y = viewport.absolute_offset().y;
                     t.viewport_h = viewport.bounds().height;
