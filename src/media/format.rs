@@ -265,6 +265,9 @@ pub fn render(path: &Path, text: &str, truncated: bool) -> Option<Preview> {
     if PLAIN.contains(&ext.as_str()) {
         return None;
     }
+    if let Some(p) = super::document::text(&ext, text, truncated) {
+        return Some(p);
+    }
     let token = token(path);
     let pretty = pretty_json(&ext, text, truncated).or_else(|| if token == "xml" { pretty_xml(&clean) } else { None });
     let reformatted = pretty.is_some();

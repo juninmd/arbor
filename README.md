@@ -164,7 +164,8 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
   with a disk cache capped at 512 MB. Video, PDF and audio covers use Quick Look on macOS and, on Linux and Windows,
   `ffmpeg` and `pdftoppm` (Poppler) if they are on PATH; without them you get the type icon.
 * **Formatted preview** by extension: rendered Markdown, CSV/TSV tables, indented JSON and XML, and syntax
-  highlighting for code; press `R` for the raw file.
+  highlighting for code. Office and OpenDocument (docx, xlsx, pptx, odt, ods, odp), EPUB, FB2, HTML, notebooks,
+  e-mail (eml), RTF, subtitles, calendars and contacts show their content as text or tables. Press `R` for the raw file.
 * **Copy listing** (empty-space menu or palette): the visible items, or only the selected ones, as a table (name, type,
   size in bytes, date, path) that pastes straight into a spreadsheet.
 * **Content search** (`Ctrl+Shift+G`): opens a tab with the text files in the folder and subfolders that contain the

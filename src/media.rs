@@ -12,7 +12,9 @@ use vislo_core::{decode, exif_info, formats, resize};
 pub const THUMB_SIZE: u32 = 256;
 const PREVIEW_MAX: u32 = 2048;
 
+mod document;
 mod format;
+mod markup;
 mod rich;
 mod textual;
 
@@ -142,6 +144,10 @@ pub fn load_preview(path: &Path) -> Preview {
             Ok(p) => p,
             Err(e) => Preview::Error(e),
         };
+    }
+    // O conteúdo de documentos vem antes da capa.
+    if let Some(p) = document::package(path) {
+        return p;
     }
     // Capa ou página renderizada, depois texto, depois o conteúdo de compactados, e por último os bytes crus.
     if let Some(p) = rich::media(path, &meta) {
