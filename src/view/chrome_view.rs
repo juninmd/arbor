@@ -36,6 +36,8 @@ pub fn ghost<'a>(title: &str, frac: f32, full: f32, h: f32) -> Element<'a, Messa
 pub const TITLE_H: f32 = 40.0;
 const TAB_W: f32 = 210.0;
 const EDGE: f32 = 5.0;
+/// Botão do menu do arbor: logo e setinha.
+const LOGO_W: f32 = 54.0;
 
 fn tab_icon<'a>(p: &Pane, i: usize) -> Element<'a, Message> {
     let path = &p.tabs[i].path;
@@ -152,17 +154,20 @@ pub fn merged(app: &App) -> bool {
 }
 
 /// Espaço que logo, busca e botões da janela tiram do endereço quando ele mora na barra de título.
-pub const MERGED_CHROME_W: f32 = 230.0;
+pub const MERGED_CHROME_W: f32 = 238.0;
 
 pub fn titlebar(app: &App) -> Element<'_, Message> {
     // o logo abre o menu de tema e abas; arrastar a janela fica com o vão livre
     let mac = crate::platform::mac();
+    let mark = row![icon(Icon::Logo, 20.0, theme::now().hues.ice), icon(Icon::Down, 10.0, theme::now().ink3)]
+        .spacing(3)
+        .align_y(Alignment::Center);
     let logo = tooltip(
-        button(container(icon(Icon::Logo, 20.0, theme::now().hues.ice)).center_x(46).center_y(TITLE_H))
+        button(container(mark).center_x(LOGO_W).center_y(TITLE_H))
             .padding(0)
-            .on_press(Message::OpenMenu(MenuKind::Themes))
+            .on_press(Message::OpenMenu(MenuKind::App))
             .style(theme::ghost),
-        text(tr("Tema e abas")).size(theme::TEXT_SM),
+        text(tr("Menu do arbor")).size(theme::TEXT_SM),
         tooltip::Position::Bottom,
     )
     .padding(8)
