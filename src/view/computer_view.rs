@@ -7,7 +7,7 @@ use crate::i18n::tr;
 use crate::theme;
 use arbor_core::{human_size, Entry};
 use iced::widget::text::Wrapping;
-use iced::widget::{column, container, mouse_area, progress_bar, row, scrollable, space, text, Column, Row};
+use iced::widget::{column, container, progress_bar, row, scrollable, space, text, Column, Row};
 use iced::{Alignment, Element, Fill, Theme};
 
 const TILE_W: f32 = 280.0;
@@ -20,7 +20,7 @@ pub fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Me
     for i in 0..tab.view.len() {
         let e = tab.entry_at(i).expect("índice válido");
         let drive = drive_of(app, tab, e);
-        let t = tile(tab, i, e, drive, pane_active);
+        let t = tile(app, tab, i, e, drive, pane_active);
         if drive.is_some() {
             drives = drives.push(t);
             has_drives = true;
@@ -46,9 +46,17 @@ pub fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Me
         .into()
 }
 
-pub(super) fn tile<'a>(tab: &'a Tab, i: usize, e: &'a Entry, drive: Option<&'a Drive>, pane_active: bool) -> Element<'a, Message> {
+pub(super) fn tile<'a>(
+    app: &'a App,
+    tab: &'a Tab,
+    i: usize,
+    e: &'a Entry,
+    drive: Option<&'a Drive>,
+    pane_active: bool,
+) -> Element<'a, Message> {
     let selected = tab.selected.contains(&e.path);
     let cursor = i == tab.cursor;
+    let hot = app.hover == Some((tab.id, i));
     let name = text(e.name.as_str()).size(theme::TEXT_BODY).wrapping(Wrapping::None).font(if selected || cursor {
         theme::UI_BOLD
     } else {
@@ -68,11 +76,13 @@ pub(super) fn tile<'a>(tab: &'a Tab, i: usize, e: &'a Entry, drive: Option<&'a D
     let cell = container(content).width(TILE_W).padding(10).clip(true).style(move |t: &Theme| {
         if selected || cursor {
             theme::row(t, selected, cursor, pane_active)
+        } else if hot {
+            theme::hovered(t, theme::card_rest(t))
         } else {
             theme::card_rest(t)
         }
     });
-    mouse_area(cell)
+    super::hover_area(tab.id, i, cell)
         .on_press(Message::Click { tab: tab.id, index: i })
         .on_double_click(Message::Activate { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
