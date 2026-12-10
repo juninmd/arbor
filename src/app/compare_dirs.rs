@@ -1,6 +1,6 @@
 //! Comparar e sincronizar as pastas dos dois painéis (Total Commander, Directory Opus, FreeCommander).
 //!
-//! "Comparar pastas" seleciona, em cada lado, o que só existe nele ou é mais novo; daí F5 copia para o outro.
+//! "Comparar pastas" seleciona, em cada lado, o que só existe nele ou é mais novo; daí Shift+F5 copia para o outro.
 //! "Sincronizar com o outro painel" faz isso de uma vez no sentido painel ativo → outro, sem apagar nada,
 //! depois de confirmar (as versões antigas do outro lado são substituídas).
 
@@ -44,7 +44,7 @@ impl App {
         let mut text = if nl + nr + clash == 0 {
             format!("Pastas iguais ({same} itens)")
         } else {
-            format!("Esquerda: {nl} com diferença · Direita: {nr} com diferença · {same} iguais. F5 copia a seleção")
+            format!("Esquerda: {nl} com diferença · Direita: {nr} com diferença · {same} iguais. Shift+F5 copia a seleção")
         };
         if clash > 0 {
             text.push_str(&format!(

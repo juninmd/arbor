@@ -20,8 +20,22 @@
 
 </div>
 
+<table align="center">
+  <tr>
+    <td align="center" width="25%"><h3>0,3 ms</h3>até o primeiro quadro<br><sub>pasta com 100 mil itens</sub></td>
+    <td align="center" width="25%"><h3>~120 ms</h3>listar, ler tamanho e data<br>e ordenar 100 mil arquivos<br><sub>3× o jeito comum</sub></td>
+    <td align="center" width="25%"><h3>~1,5 ms</h3>por tecla no filtro fuzzy<br><sub>100 mil nomes, com ranking</sub></td>
+    <td align="center" width="25%"><h3>0</h3>telemetria, contas<br>ou anúncios<br><sub>MIT, Windows · Linux · macOS</sub></td>
+  </tr>
+</table>
+
 > **Abra uma pasta com 100 mil arquivos e ela já está na tela.** O primeiro quadro sai em menos de 1 ms, a pasta inteira
 > chega ordenada em ~100 ms e o filtro fuzzy responde em ~1 ms por tecla. O número fica na tela, em cada pasta.
+> **F5** atualiza qualquer visualização, e o tema padrão *Arbor* traz vidro, aurora suave e animações com mola.
+
+<div align="center">
+<img src="docs/arbor-tema.png" alt="Tema padrão Arbor: lista de arquivos com vidro, aurora suave e abas na barra de título" width="920" />
+</div>
 
 ---
 
@@ -50,7 +64,7 @@ Spacedrive: nada de nuvem, sincronização ou tags.
   que 50.
 * **Bonito em movimento.** Tema *Glass* com fontes Sora, Manrope e JetBrains Mono embutidas, ícones por tipo
   (pasta, imagem, código, documento, áudio, vídeo, compactado).
-* **Temas:** em três grupos. De vidro, com a aurora atrás: Aurora, Meia-noite, Grafite, Marinho, Crepúsculo, Cristal e Ametista. Escuros sólidos: Floresta, Obsidiana, Drácula e Fluent Escuro. Claros: Alvorada, Menta e Fluent Claro (estilo Windows 11, acento azul). As configurações salvas com os nomes antigos continuam valendo.
+* **Temas:** em três grupos. O padrão é o *Arbor* (grafite-azulado, destaque azul-céu e índigo, aurora contida). De vidro, com a aurora atrás: Arbor, Aurora, Meia-noite, Grafite, Marinho, Crepúsculo, Cristal e Ametista. Escuros sólidos: Floresta, Obsidiana, Drácula e Fluent Escuro. Claros: Alvorada, Menta e Fluent Claro (estilo Windows 11, acento azul). As configurações salvas com os nomes antigos continuam valendo.
   Escolha pelo botão de paleta na barra de título ou pela paleta de comandos ("Tema: …", "Próximo tema"); fica
   salvo em `~/.config/arbor/settings`.
 * **Janela própria**, no jeito do Explorer do Windows 11: abas na barra de título, faixa com endereço e barra de
@@ -79,13 +93,13 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 * **Tamanho das pastas** na coluna Tamanho (paleta: "Ligar/desligar tamanho das pastas"): somado em segundo plano
   depois da listagem, em paralelo, e cancelado ao trocar de pasta; ordenar por tamanho passa a considerar as pastas.
 * **Índice de nomes** opt-in (paleta: "Ligar/desligar índice de nomes"): varre a pasta pessoal numa thread e guarda só os nomes em memória (arrays compactos, ~40 bytes por item); a "Busca no computador" passa a responder dele em qualquer sistema, sem Everything, Spotlight ou plocate. Só em memória: religar reconstrói; itens criados depois da varredura só aparecem ao religar.
-* **Idiomas**: português, English e español (paleta: "Idioma: alternar"); o padrão vem do `LANG` do sistema. Comandos, cabeçalhos e botões comuns já estão traduzidos; o resto da interface migra aos poucos para `i18n::tr`, e os testes barram catálogo incompleto e comando sem tradução.
+* **Idiomas** (*languages*): português, English, español, français, Deutsch, italiano, русский, 简体中文, 日本語 e 한국어. Escolha em Configurações (Ctrl+,) → Aparência → Idioma, com efeito na hora, ou deixe em **Automático** para seguir o `LANG` do sistema (`zh_TW` usa o chinês simplificado; sem catálogo, inglês). A paleta tem "Idioma: alternar". Comandos, cabeçalhos, botões e a janela de Configurações estão traduzidos (as traduções novas não passaram por falante nativo); o resto da interface migra aos poucos para `i18n::tr`, e os testes barram catálogo incompleto e comando sem tradução. As fontes de chinês, japonês e coreano da interface vão embutidas (subconjunto do Noto Sans); nomes de arquivo nesses idiomas usam as fontes do sistema.
 * **Mapa de uso de disco** (paleta: "Mapa de uso de disco desta pasta"): um retângulo por item, com área proporcional ao tamanho (treemap squarified); clique numa pasta para entrar, "Subir" para voltar, "Ir para a pasta" para abri-la na lista. Mede em segundo plano e junta os itens pequenos em "outros".
 * **Abrir com…** (diálogo nativo no Windows, programa digitado no Linux/macOS) e **Ejetar** mídia removível.
 * **Filtro fuzzy** em paralelo (`nucleo`, a engine do Helix): é só digitar. Cada letra a mais filtra só o resultado
   anterior.
 * **Comparar e sincronizar pastas** no painel duplo, como no Total Commander: `Shift+F2` seleciona em cada lado o
-  que só existe nele ou é mais novo (`F5` copia); "Sincronizar com o outro painel" copia tudo isso de uma vez,
+  que só existe nele ou é mais novo (`Shift+F5` copia); "Sincronizar com o outro painel" copia tudo isso de uma vez,
   depois de confirmar, substituindo as versões antigas e sem apagar nada.
 * **Layouts** (paleta: "Salvar layout" / "Abrir layout salvo"): o conjunto de abas e painéis guardado com um
   nome em `~/.config/arbor/layouts/`, para alternar entre "Trabalho", "Fotos"… como no Directory Opus.
@@ -268,7 +282,8 @@ abriu + 4 s / a cada 6 h ──► GET releases/latest ──► tag mais nova? 
 | `F3` / `Tab` | Painel duplo / trocar de painel |
 | `Ctrl+N` | Nova janela |
 | botões laterais do mouse | Voltar / avançar |
-| `F5` / `F6` | Copiar / mover para o outro painel |
+| `F5` (ou `Ctrl+R`) | Atualizar a pasta, em qualquer visualização (lista, grade, Início, Este Computador, busca, Lixeira) |
+| `Shift+F5` / `Shift+F6` | Copiar / mover para o outro painel |
 | `Shift+F2` | Comparar as pastas dos dois painéis (seleciona o que difere) |
 | `F2` / `F7` / `Delete` | Renomear / nova pasta / lixeira |
 | `Shift+Delete` | Excluir permanentemente (pede confirmação) |
@@ -348,5 +363,5 @@ Todo push em `main` vira uma release, sem passos manuais ([`release.yml`](.githu
 
 ## Licença
 
-[MIT](LICENSE). As fontes em `assets/fonts` (Sora, Manrope, JetBrains Mono) são distribuídas sob a
+[MIT](LICENSE). As fontes em `assets/fonts` (Sora, Manrope, JetBrains Mono e subconjuntos de Noto Sans SC/KR para a interface em chinês, japonês e coreano) são distribuídas sob a
 [SIL Open Font License](assets/fonts/OFL.txt).

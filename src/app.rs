@@ -1842,7 +1842,7 @@ impl App {
             Cmd::CopyToOther | Cmd::MoveToOther => {
                 if !self.dual {
                     self.dual = true;
-                    return self.notify("Painel duplo aberto: escolha o destino e aperte F5/F6 de novo", false);
+                    return self.notify("Painel duplo aberto: escolha o destino e aperte Shift+F5/Shift+F6 de novo", false);
                 }
                 let sources = self.tab().targets();
                 let dest = self.panes[self.other_pane()].tab().path.clone();
@@ -2037,7 +2037,8 @@ impl App {
                 self.reveal_cursor(id)
             }
             Cmd::ToggleTheme => self.set_palette(self.palette.next()),
-            Cmd::ThemeAurora
+            Cmd::ThemeArbor
+            | Cmd::ThemeAurora
             | Cmd::ThemeLight
             | Cmd::ThemeMidnight
             | Cmd::ThemeGraphite
@@ -2671,8 +2672,9 @@ impl App {
             Some(Named::F2) if mods.shift() => return self.run(Cmd::CompareDirs),
             Some(Named::F2) => return self.run(Cmd::Rename),
             Some(Named::F3) => return self.run(Cmd::ToggleDual),
-            Some(Named::F5) => return self.run(Cmd::CopyToOther),
-            Some(Named::F6) => return self.run(Cmd::MoveToOther),
+            Some(Named::F5) if mods.shift() => return self.run(Cmd::CopyToOther),
+            Some(Named::F5) => return self.run(Cmd::Refresh),
+            Some(Named::F6) if mods.shift() => return self.run(Cmd::MoveToOther),
             Some(Named::F7) => return self.run(Cmd::NewFolder),
             Some(Named::F4) => return self.run(Cmd::GoTo),
             Some(Named::F8) => return self.run(Cmd::Trash),

@@ -92,3 +92,18 @@ Sem GPU: nada aqui mede quadros.
 A cópia **não reproduziu** o ganho da tabela acima (668 ms contra 1866 ms do `cp -r`): nesta máquina o `cp -r` copiou mais
 rápido que o arbor, e só a exclusão ficou à frente. O resultado depende do sistema de arquivos, então o ganho de cópia
 paralela não deve ser citado sem medir no disco de destino. O workflow `bench` mede a árvore no CI.
+
+## Filtro fuzzy por consulta (`arbor-bench filter-times`)
+
+`arbor-bench filter-times <pasta>`: mediana de 9 rodadas do ranking completo sobre os nomes de uma pasta com 100.064 itens
+(4 núcleos, Linux, 8/12/2026). Mede cinco consultas de formatos diferentes.
+
+| Consulta | Tempo |
+|---|---:|
+| `img` | 2,29 ms |
+| `rep 20` | 1,64 ms |
+| `doc pdf` | 1,95 ms |
+| `^a` | 1,28 ms |
+| `zzz` (sem resultado) | 1,54 ms |
+
+Todas ficam abaixo de um quadro a 120 Hz (8 ms), com a lista inteira ranqueada por pontuação.
