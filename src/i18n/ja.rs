@@ -2,6 +2,8 @@
 
 #[rustfmt::skip]
 pub const TABLE: &[(&str, &str)] = &[
+    ("Formatado", "整形表示"),
+    ("Bruto", "そのまま"),
     ("Abrir", "開く"),
     ("Abrir em nova aba", "新しいタブで開く"),
     ("Abrir com o app do sistema", "システムのアプリで開く"),

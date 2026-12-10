@@ -163,6 +163,8 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
   (`Ctrl+G`) of images (including PSD and RAW), audio covers (MP3, FLAC, M4A, OGG, Opus…), video, PDF and documents,
   with a disk cache capped at 512 MB. Video, PDF and audio covers use Quick Look on macOS and, on Linux and Windows,
   `ffmpeg` and `pdftoppm` (Poppler) if they are on PATH; without them you get the type icon.
+* **Formatted preview** by extension: rendered Markdown, CSV/TSV tables, indented JSON and XML, and syntax
+  highlighting for code; press `R` for the raw file.
 * **Copy listing** (empty-space menu or palette): the visible items, or only the selected ones, as a table (name, type,
   size in bytes, date, path) that pastes straight into a spreadsheet.
 * **Content search** (`Ctrl+Shift+G`): opens a tab with the text files in the folder and subfolders that contain the
@@ -305,7 +307,7 @@ opened + 4 s / every 6 h ──► GET releases/latest ──► newer tag? ─�
 |---|---|
 | `Enter` / double click | Open |
 | `Shift+Enter` | Open with the system app |
-| `Space` | Preview (arrows switch the file) |
+| `Space` | Preview (arrows switch the file, `R` toggles raw) |
 | `Backspace` | Folder up |
 | type | Filter the folder (`Esc` clears); with `*` or `?` it becomes a wildcard (`*.jpg;*.png`) |
 | `Num +` / `Num −` / `Num *` | Select / deselect by mask / invert selection |

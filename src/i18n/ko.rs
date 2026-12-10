@@ -2,6 +2,8 @@
 
 #[rustfmt::skip]
 pub const TABLE: &[(&str, &str)] = &[
+    ("Formatado", "서식 보기"),
+    ("Bruto", "원본"),
     ("Abrir", "열기"),
     ("Abrir em nova aba", "새 탭에서 열기"),
     ("Abrir com o app do sistema", "시스템 앱으로 열기"),

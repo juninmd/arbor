@@ -2,6 +2,8 @@
 
 #[rustfmt::skip]
 pub const TABLE: &[(&str, &str)] = &[
+    ("Formatado", "格式化"),
+    ("Bruto", "原始"),
     ("Abrir", "打开"),
     ("Abrir em nova aba", "在新标签页中打开"),
     ("Abrir com o app do sistema", "用系统应用打开"),

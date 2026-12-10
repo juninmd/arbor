@@ -108,6 +108,8 @@ pub struct App {
     menu_target: Option<PathBuf>,
     pub suggest: address::Suggest,
     pub details_on: bool,
+    /// Preview em modo bruto (tecla R).
+    preview_raw: bool,
     pub details: Option<Details>,
     /// Largura do painel de detalhes, ajustável puxando a borda esquerda (gravada nas configurações).
     pub details_w: f32,
@@ -484,6 +486,8 @@ pub enum Overlay {
     Preview {
         path: PathBuf,
         content: Option<Preview>,
+        /// Mostra o arquivo como está, sem a visão formatada.
+        raw: bool,
     },
     /// "Propriedades" do item: `None` enquanto lê o disco.
     /// Treemap da pasta: `None` enquanto mede.
@@ -706,8 +710,13 @@ pub enum Message {
     },
     PrefReset(&'static str),
     PickTheme(crate::palettes::Palette),
+    /// Alternar Formatado/Bruto no preview.
+    PreviewRaw(bool),
+    /// Link clicado num Markdown do preview.
+    PreviewLink(String),
     PreviewLoaded {
         path: PathBuf,
+        raw: bool,
         content: Preview,
     },
     Thumb {
@@ -847,6 +856,7 @@ impl App {
             menu_target: None,
             suggest: Default::default(),
             details_on: false,
+            preview_raw: false,
             details: None,
             details_w: details::saved_width(),
             motion: Default::default(),
@@ -1493,8 +1503,18 @@ impl App {
     fn open_preview(&mut self) -> Task<Message> {
         let Some(entry) = self.tab().current() else { return Task::none() };
         let path = entry.path.clone();
-        self.overlay = Overlay::Preview { path: path.clone(), content: None };
-        Task::perform(media::preview(path.clone()), move |content| Message::PreviewLoaded { path: path.clone(), content })
+        let raw = self.preview_raw;
+        self.overlay = Overlay::Preview { path: path.clone(), content: None, raw };
+        Task::perform(media::preview(path.clone(), raw), move |content| Message::PreviewLoaded { path: path.clone(), raw, content })
+    }
+
+    /// A escolha vale para os próximos arquivos até fechar o app.
+    fn set_preview_raw(&mut self, raw: bool) -> Task<Message> {
+        self.preview_raw = raw;
+        match &self.overlay {
+            Overlay::Preview { raw: shown, .. } if *shown != raw => self.open_preview(),
+            _ => Task::none(),
+        }
     }
 
     /// Com o preview aberto, mover o cursor troca o arquivo mostrado (como o Quick Look).
@@ -2610,6 +2630,9 @@ impl App {
                     Some(Named::ArrowUp) => self.move_cursor(if self.tab().grid { -100 } else { -1 }, false),
                     Some(Named::ArrowRight) => self.move_cursor(1, false),
                     Some(Named::ArrowLeft) => self.move_cursor(-1, false),
+                    None if matches!(&key, Key::Character(c) if c.eq_ignore_ascii_case("r")) && !mods.command() && !mods.alt() => {
+                        self.set_preview_raw(!self.preview_raw)
+                    }
                     Some(Named::Enter) => {
                         self.overlay = Overlay::None;
                         self.run(Cmd::Open)
@@ -3131,9 +3154,19 @@ impl App {
                 self.overlay = Overlay::None;
                 Task::none()
             }
-            Message::PreviewLoaded { path, content: loaded } => {
-                if let Overlay::Preview { path: p, content } = &mut self.overlay {
-                    if *p == path {
+            Message::PreviewRaw(raw) => self.set_preview_raw(raw),
+            Message::PreviewLink(url) => {
+                // o documento não é confiável: só endereços de rede e e-mail, nunca arquivos ou programas
+                if ["https://", "http://", "mailto:"].iter().any(|p| url.starts_with(p)) {
+                    if let Err(e) = open::that_detached(&url) {
+                        return self.notify(format!("Não abriu o link: {e}"), true);
+                    }
+                }
+                Task::none()
+            }
+            Message::PreviewLoaded { path, raw, content: loaded } => {
+                if let Overlay::Preview { path: p, content, raw: shown } = &mut self.overlay {
+                    if *p == path && *shown == raw {
                         *content = Some(loaded);
                     }
                 }

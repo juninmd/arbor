@@ -1,6 +1,8 @@
 //! Catálogo en español: texto en portugués (idioma de origen) -> español.
 
 pub const TABLE: &[(&str, &str)] = &[
+    ("Formatado", "Con formato"),
+    ("Bruto", "Sin formato"),
     ("Abrir", "Abrir"),
     ("Abrir em nova aba", "Abrir en una pestaña nueva"),
     ("Abrir com o app do sistema", "Abrir con la aplicación del sistema"),

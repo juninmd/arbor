@@ -26,8 +26,8 @@ pub fn panel(app: &App) -> Element<'_, Message> {
                 Some(Preview::Image { handle, .. }) => {
                     image(handle.clone()).content_fit(ContentFit::Contain).width(Fill).height(180).border_radius(10).into()
                 }
-                Some(Preview::Text { content, .. }) => {
-                    let head: String = content.lines().take(14).collect::<Vec<_>>().join("\n");
+                Some(p) if p.head(1).is_some() => {
+                    let head = p.head(14).unwrap_or_default();
                     container(text(head).font(theme::MONO).size(theme::TEXT_XS).wrapping(Wrapping::None))
                         .padding(10)
                         .width(Fill)
