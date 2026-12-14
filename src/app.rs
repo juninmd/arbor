@@ -15,6 +15,7 @@ pub mod groups;
 mod jump;
 mod menu;
 mod motion;
+mod nest;
 mod playback;
 mod properties;
 pub mod rate;
@@ -22,9 +23,11 @@ mod repos;
 mod select;
 mod settings;
 mod sync_nav;
+mod tab_drag;
 mod tabs;
 mod trash_view;
 mod tree;
+mod undo_store;
 
 pub use details::Details;
 pub use drag::{valid_target as drag_valid, Gesture};
@@ -34,6 +37,7 @@ pub use playback::Playing;
 
 use crate::computer::{self, Drive};
 use crate::media::{self, Preview};
+use crate::saved_searches;
 use crate::session::{self, Session};
 use crate::{discovery, home, instance, keymap, launch, listing, network, pins, pointer, shortcut, trashbin, update, watch};
 use arbor_core::frecency::Frecency;
@@ -76,7 +80,8 @@ pub struct App {
     pub jobs: Vec<Job>,
     next_job: u64,
     /// Desfazer: o que reverte cada operação e a própria operação (para o refazer).
-    undo: Vec<(Undo, Op)>,
+    /// Gravado em `~/.config/arbor/undo`: depois de reabrir, `Option<Op>` é `None` (só o desfazer sobrevive, não o refazer).
+    undo: Vec<(Undo, Option<Op>, u64)>,
     /// Operações desfeitas que Ctrl+Y refaz. Uma operação nova limpa a pilha.
     redo: Vec<Op>,
     clip: Option<(bool, Vec<PathBuf>)>,
@@ -104,6 +109,8 @@ pub struct App {
     pub places: Vec<(String, PathBuf)>,
     pub drives: Vec<Drive>,
     pub pins: Vec<PathBuf>,
+    /// Buscas salvas na barra lateral (`saved_searches.rs`).
+    pub searches: Vec<saved_searches::Saved>,
     views: crate::folder_views::FolderViews,
     pub columns: crate::columns::Columns,
     /// Alvo do menu de onde o comando atual veio (fixar ou abrir uma pasta da barra lateral).
@@ -127,6 +134,8 @@ pub struct App {
     /// Índice em `view_modes::MODES`: o modo usado quando a aba está em grade.
     pub zoom: usize,
     pub gesture: Gesture,
+    /// Quando um arrasto de aba terminou: o `SelectTab` do mesmo soltar não pode trocar a aba ativa (`tab_drag.rs`).
+    tab_dropped: Option<Instant>,
     pub tree: tree::Tree,
     /// Caminho-sentinela de "Este Computador", guardado para a barra lateral poder emprestá-lo.
     pub computer: PathBuf,
@@ -269,6 +278,11 @@ pub struct Tab {
     /// Branch do git da pasta, mostrada na barra de status.
     pub branch: Option<String>,
     sizes_stop: Arc<AtomicBool>,
+    /// Pastas abertas dentro da lista em Detalhes (`nest.rs`) e o recuo de cada linha de `view`.
+    pub expanded: HashSet<PathBuf>,
+    pub depth: Vec<u16>,
+    /// `entries` tem itens de subpastas abertas, além dos desta pasta.
+    kids: bool,
     /// Pastas cuja soma ficou incompleta (sem permissão ou erro de leitura): a coluna mostra "?".
     pub unknown_sizes: std::collections::HashSet<PathBuf>,
 }
@@ -310,6 +324,9 @@ impl Tab {
             dir_sizes: false,
             branch: None,
             sizes_stop: Arc::default(),
+            expanded: HashSet::new(),
+            depth: vec![],
+            kids: false,
             unknown_sizes: Default::default(),
         }
     }
@@ -385,7 +402,15 @@ impl Tab {
         let candidates: Vec<usize> = if narrowing {
             std::mem::take(&mut self.view)
         } else {
-            self.entries.iter().enumerate().filter(|(_, e)| show_hidden || !e.hidden).map(|(i, _)| i).collect()
+            let nested = self.nest_ok() && !self.expanded.is_empty();
+            let root = self.path.as_path();
+            // fora do modo árvore, itens de subpastas abertas ficam de fora (grade, busca, agrupar por)
+            self.entries
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| (show_hidden || !e.hidden) && (!self.kids || nested || e.path.parent() == Some(root)))
+                .map(|(i, _)| i)
+                .collect()
         };
         self.view = if self.filter.is_empty() {
             candidates
@@ -400,6 +425,10 @@ impl Tab {
             Some(by) => groups::build(&mut self.view, &self.entries, by),
             None => groups::Grouped::default(),
         };
+        self.depth.clear();
+        if self.kids && self.filter.is_empty() && self.nest_ok() {
+            self.nest_view();
+        }
         self.view_filter.clone_from(&self.filter);
         if !self.filter.is_empty() {
             self.cursor = 0;
@@ -462,7 +491,7 @@ enum JobKind {
     Normal,
     /// Um desfazer; se der certo, `redo` vai para a pilha do Ctrl+Y.
     Undo {
-        redo: Op,
+        redo: Option<Op>,
     },
 }
 
@@ -614,6 +643,21 @@ pub enum Message {
     /// Resultado de uma tarefa em segundo plano para virar aviso (verde) ou erro.
     Notice(Result<String, String>),
     TreeToggle(PathBuf),
+    /// Clique numa busca salva da barra lateral e o "×" que a remove.
+    OpenSearch(usize),
+    /// Seta ao lado de uma pasta na lista em Detalhes: abre ou fecha o conteúdo no lugar.
+    ToggleExpand {
+        tab: u64,
+        path: PathBuf,
+    },
+    /// Conteúdo de uma pasta expandida (`None` se a leitura falhou).
+    Expanded {
+        tab: u64,
+        generation: u64,
+        dir: PathBuf,
+        snap: Option<Snapshot>,
+    },
+    RemoveSearch(usize),
     TrashListed(Result<Vec<Entry>, String>),
     TrashDone(Result<String, String>),
     Confirmed,
@@ -687,6 +731,11 @@ pub enum Message {
         path: PathBuf,
     },
     SelectTab {
+        pane: usize,
+        index: usize,
+    },
+    /// Botão apertado numa aba (o `SelectTab` só chega ao soltar): começa o arrasto.
+    TabPress {
         pane: usize,
         index: usize,
     },
@@ -855,7 +904,7 @@ impl App {
             overlay: Overlay::None,
             jobs: vec![],
             next_job: 0,
-            undo: vec![],
+            undo: undo_store::load(),
             redo: vec![],
             clip: None,
             sysclip: Default::default(),
@@ -877,6 +926,7 @@ impl App {
             places: computer::places(),
             drives: vec![],
             pins: pins::load(pins::file().as_deref()),
+            searches: saved_searches::load(saved_searches::file().as_deref()),
             views: crate::folder_views::FolderViews::load(crate::folder_views::FolderViews::default_file()),
             columns: crate::columns::Columns::load(crate::columns::Columns::file().as_deref()),
             menu_target: None,
@@ -893,6 +943,7 @@ impl App {
             maximized: false,
             zoom: crate::view_modes::DEFAULT,
             gesture: Gesture::None,
+            tab_dropped: None,
             // "Este Computador" começa aberto na barra lateral, mostrando os discos
             tree: tree::Tree { open: [computer::path()].into(), ..Default::default() },
             computer: computer::path(),
@@ -1348,6 +1399,7 @@ impl App {
         // "Este Computador" chega já agrupado (pastas, depois discos); só reordena se pedirem.
         let sort = tab.sort;
         let grouped = computer::is(&tab.path) || home::is(&tab.path);
+        tab.kids = false; // o snapshot novo traz só os itens desta pasta; `reopen_expanded` relê as abertas
         tab.edit_entries(show_hidden, |entries| {
             *entries = snap.entries;
             if !grouped && !entries.is_sorted_by(|a, b| arbor_core::compare(a, b, sort).is_le()) {
@@ -1389,7 +1441,7 @@ impl App {
         }
         let extras = if complete {
             let again = self.pane_of(id).map_or_else(Task::none, |p| self.refresh_dirty(p));
-            Task::batch([self.scan_repos(id), self.measure_dirs(id), self.read_branch(id), again])
+            Task::batch([self.scan_repos(id), self.measure_dirs(id), self.read_branch(id), again, self.reopen_expanded(id)])
         } else {
             Task::none()
         };
@@ -1923,6 +1975,8 @@ impl App {
                     Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
                 }
             }
+            Cmd::MoveTabLeft => self.move_active_tab(-1),
+            Cmd::MoveTabRight => self.move_active_tab(1),
             Cmd::NextTab | Cmd::PrevTab => {
                 let p = &mut self.panes[pane];
                 let n = p.tabs.len();
@@ -1990,7 +2044,8 @@ impl App {
                 }
             }
             Cmd::Undo => match self.undo.pop() {
-                Some((u, op)) => {
+                Some((u, op, _)) => {
+                    undo_store::save(&self.undo);
                     self.cards.forget_undo();
                     self.start_job(Op::Undo(u), JobKind::Undo { redo: op })
                 }
@@ -2069,6 +2124,7 @@ impl App {
                 }
                 self.start(Op::Trash { paths })
             }
+            Cmd::SaveSearch => self.save_search(),
             Cmd::ContentSearch => self.open_prompt(PromptKind::ContentSearch, String::new()),
             Cmd::Filter => {
                 let id = self.tab().filter_id();
@@ -2416,8 +2472,12 @@ impl App {
 
     /// Abre uma aba de resultados no painel ativo, buscando `query` a partir da pasta atual.
     fn start_search(&mut self, query: String) -> Task<Message> {
-        let pane = self.active;
         let root = self.tab().path.clone();
+        self.start_search_in(root, query)
+    }
+
+    fn start_search_in(&mut self, root: PathBuf, query: String) -> Task<Message> {
+        let pane = self.active;
         let _ = self.new_tab(pane);
         let hidden = self.show_hidden;
         let tab = self.panes[pane].tab_mut();
@@ -2427,6 +2487,32 @@ impl App {
         let task = Self::load_tab(tab, root, true);
         tab.refreshing = false;
         task
+    }
+
+    /// Guarda a busca da aba atual na barra lateral.
+    fn save_search(&mut self) -> Task<Message> {
+        let Some((query, _)) = self.tab().search.clone() else {
+            return self.notify("Abra uma busca nesta aba para salvá-la", false);
+        };
+        let saved = saved_searches::Saved { name: saved_searches::default_name(&query), query, root: self.tab().path.clone() };
+        if !saved_searches::add(&mut self.searches, saved) {
+            return self.notify("Esta busca já está salva (ou o limite de buscas foi atingido)", false);
+        }
+        match saved_searches::save(saved_searches::file().as_deref(), &self.searches) {
+            Ok(()) => self.notify("Busca salva na barra lateral", false),
+            Err(e) => self.notify(format!("Não salvou a busca: {e}"), true),
+        }
+    }
+
+    fn remove_search(&mut self, i: usize) -> Task<Message> {
+        if i >= self.searches.len() {
+            return Task::none();
+        }
+        self.searches.remove(i);
+        match saved_searches::save(saved_searches::file().as_deref(), &self.searches) {
+            Ok(()) => Task::none(),
+            Err(e) => self.notify(format!("Não salvou as buscas: {e}"), true),
+        }
     }
 
     fn open_prompt(&mut self, kind: PromptKind, value: String) -> Task<Message> {
@@ -2777,6 +2863,8 @@ impl App {
             Some(Named::ArrowUp) => return self.move_cursor(if grid { -100 } else { -1 }, mods.shift()),
             Some(Named::PageDown) => return self.move_cursor(1000, mods.shift()),
             Some(Named::PageUp) => return self.move_cursor(-1000, mods.shift()),
+            Some(Named::ArrowLeft) if mods.alt() && mods.shift() && !captured => return self.run(Cmd::MoveTabLeft),
+            Some(Named::ArrowRight) if mods.alt() && mods.shift() && !captured => return self.run(Cmd::MoveTabRight),
             Some(Named::Tab) if mods.control() => return self.run(if mods.shift() { Cmd::PrevTab } else { Cmd::NextTab }),
             Some(Named::ContextMenu) => return self.keyboard_menu(),
             Some(Named::F10) if mods.shift() => return self.keyboard_menu(),
@@ -2875,8 +2963,8 @@ impl App {
             Some(Named::ArrowUp) if mods.alt() => return self.go_up(),
             Some(Named::ArrowRight) if grid => return self.move_cursor(1, mods.shift()),
             Some(Named::ArrowLeft) if grid => return self.move_cursor(-1, mods.shift()),
-            Some(Named::ArrowRight) => return self.run(Cmd::Open),
-            Some(Named::ArrowLeft) => return self.go_up(),
+            Some(Named::ArrowRight) => return self.expand_key(true).unwrap_or_else(|| self.run(Cmd::Open)),
+            Some(Named::ArrowLeft) => return self.expand_key(false).unwrap_or_else(|| self.go_up()),
             _ => {}
         }
         // "?" abre a paleta, que lista todos os comandos com o atalho de cada um (os do arquivo `keys` incluídos).
@@ -3058,7 +3146,15 @@ impl App {
             }
             Message::SelectTab { pane, index } => {
                 self.active = pane;
+                // soltar o botão depois de arrastar uma aba também chega aqui, com o índice de antes
+                if self.tab_just_dropped() {
+                    return Task::none();
+                }
                 self.panes[pane].active = index.min(self.panes[pane].tabs.len() - 1);
+                Task::none()
+            }
+            Message::TabPress { pane, index } => {
+                self.tab_press(pane, index);
                 Task::none()
             }
             Message::CloseTabAt { pane, index } => self.close_tab(pane, index),
@@ -3147,6 +3243,13 @@ impl App {
             Message::SuggestPick(i) => self.accept_suggestion(Some(i)),
             Message::Zoom(larger) => self.zoom(larger),
             Message::TreeToggle(path) => self.tree_toggle(path),
+            Message::OpenSearch(i) => match self.searches.get(i).cloned() {
+                Some(s) => self.start_search_in(s.root, s.query),
+                None => Task::none(),
+            },
+            Message::RemoveSearch(i) => self.remove_search(i),
+            Message::ToggleExpand { tab, path } => self.toggle_expand(tab, path),
+            Message::Expanded { tab, generation, dir, snap } => self.on_expanded(tab, generation, dir, snap),
             Message::TrashListed(result) => self.on_trash_listed(result),
             Message::TrashDone(result) => self.on_trash_done(result),
             Message::Confirmed => self.confirmed(),
@@ -3301,12 +3404,13 @@ impl App {
                             let undoable = outcome.undo.is_some() && matches!(job.kind, JobKind::Normal);
                             match (outcome.undo, job.kind) {
                                 (Some(u), JobKind::Normal) => {
-                                    self.undo.push((u, job.op));
+                                    self.undo.push((u, Some(job.op), undo_store::now()));
                                     if self.undo.len() > 100 {
                                         self.undo.remove(0);
                                     }
+                                    undo_store::save(&self.undo);
                                 }
-                                (_, JobKind::Undo { redo }) => self.redo.push(redo),
+                                (_, JobKind::Undo { redo }) => self.redo.extend(redo),
                                 _ => {}
                             }
                             let tab = self.tab_mut();

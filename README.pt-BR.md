@@ -171,6 +171,14 @@ Spacedrive: nada de nuvem, sincronização ou tags.
   formato do `sha256sum`; "Conferir somas" diz quais arquivos mudaram ou sumiram.
 * **Cópia confiável:** grava em `.nome.arbor-part`, confere o tamanho e só então renomeia. Cancelar nunca deixa
   arquivo pela metade. **Desfazer** (`Ctrl+Z`) para copiar, mover, renomear, nova pasta e lixeira.
+* **Arraste as abas** na barra de título para reordená-las (`Alt+Shift+←` / `Alt+Shift+→` pelo teclado); soltar uma
+  abaixo da barra abre a pasta dela numa janela nova.
+* **Pastas abrem no lugar** na lista em Detalhes: a seta ao lado da pasta (ou `→` / `←`) mostra o conteúdo recuado, e o
+  que estava aberto continua aberto ao voltar ou atualizar. `Enter` continua entrando na pasta.
+* **Buscas salvas** (paleta: "Salvar esta busca na barra lateral"): a busca da aba vira um item da barra lateral e um
+  clique a refaz. Só a consulta é gravada, em `~/.config/arbor/searches`.
+* **Desfazer sobrevive ao reiniciar:** as últimas 20 operações (até 7 dias) ficam em `~/.config/arbor/undo`, então o
+  `Ctrl+Z` ainda devolve o que foi para a lixeira antes de fechar o arbor. O refazer vale só na sessão.
 * **Atualiza sozinho** a partir das releases deste repositório, com o SHA-256 conferido antes de trocar o executável.
 * Teclas no estilo Total Commander, arrastar arquivos para a janela, pasta atualizada sozinha quando muda no disco,
   e duplo clique numa imagem abre o Vislo, se estiver instalado.
@@ -284,7 +292,10 @@ abriu + 4 s / a cada 6 h ──► GET releases/latest ──► tag mais nova? 
 * A verificação roda alguns segundos depois da janela abrir, então nunca atrasa a abertura. A paleta tem
   *Procurar atualizações* e *Ligar/desligar atualização automática*; `ARBOR_NO_UPDATE=1` também desliga.
 * Só HTTPS e só links de `github.com/juninmd/arbor/releases/download/`; o binário é comparado com o
-  `SHA256SUMS.txt` da release e descartado se não bater.
+  `SHA256SUMS.txt` da release e descartado se não bater. Com a chave de assinatura configurada
+  (`scripts/update-sign.mjs keygen`, metade pública em `src/update/update-pubkey.hex`, privada no segredo
+  `ARBOR_UPDATE_SIGNING_KEY`), o `SHA256SUMS.txt` também precisa de uma assinatura ed25519 válida
+  (`SHA256SUMS.txt.sig`): uma release adulterada não consegue trocar o binário e a soma juntos.
 * O download mostra o progresso e pode ser cancelado. Os arquivos ficam numa pasta própria com nome imprevisível no
   cache do usuário, apagada ao fim (e as esquecidas, depois de 24 h).
 * A troca usa [`self-replace`](https://crates.io/crates/self-replace), que funciona com o executável aberto também no
@@ -387,7 +398,7 @@ Todo push em `main` vira uma release, sem passos manuais ([`release.yml`](.githu
 | 0. Base | workspace, `arbor-core`, benchmark de 100 mil arquivos no CI, tema do protótipo | ✅ |
 | 1. Velocidade | listagem paralela, ordem natural por bytes, filtro paralelo e incremental, mimalloc | ✅ |
 | 2. Beleza | tema Glass, fontes, ícones por tipo, selo de ms e medidor de fps; vidro nativo no macOS e Linux; Mica no Windows e animações com mola | 🟡 |
-| 3. Poder | fila de operações com pausa, desfazer persistente, navegar em .zip/.7z/.tar, instância única | ⬜ |
+| 3. Poder | fila de operações com pausa, desfazer persistente, navegar em .zip/.7z/.tar, instância única | ✅ |
 | 4. Busca global | índice do sistema (Everything, Spotlight, locate) ✅; índice próprio (MFT/USN) | 🟡 |
 
 ## Licença

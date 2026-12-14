@@ -72,6 +72,11 @@ fn tab_width(room: f32, count: usize) -> f32 {
     (room / count.max(1) as f32 - 1.0).clamp(TAB_MIN, TAB_W)
 }
 
+/// Passo entre o início de duas abas vizinhas (largura + filete), para converter arrasto em posição.
+pub fn tab_step(app: &App, count: usize) -> f32 {
+    tab_width(tabs_room(app), count) + 1.0
+}
+
 /// Espaço das abas: o que sobra do logo, do "+", da área de arrasto, da busca e dos botões da janela.
 fn tabs_room(app: &App) -> f32 {
     let custom = crate::window_chrome::custom();
@@ -104,7 +109,9 @@ fn title_tabs(app: &App) -> Element<'_, Message> {
         let close = (selected || width >= TAB_CLOSE_MIN).then_some(close);
         let label = row![tab_icon(p, i), name, close].spacing(9).align_y(Alignment::Center);
         // sem o "×" a linha fica mais baixa: o contêiner mantém o texto no meio da aba
-        let b = button(container(label).center_y(Fill))
+        // o botão só dispara ao soltar: o `mouse_area` por dentro pega o aperto, que começa o arrasto da aba
+        let label = mouse_area(container(label).center_y(Fill)).on_press(Message::TabPress { pane, index: i });
+        let b = button(label)
             .width(width)
             .height(34)
             .padding(Padding::from([0, 4]).left(12.0))
