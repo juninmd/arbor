@@ -74,28 +74,36 @@ fn hash(path: &Path, limit: Option<usize>) -> Option<u64> {
 
 fn same_bytes(a: &Path, b: &Path) -> bool {
     let (Ok(mut fa), Ok(mut fb)) = (std::fs::File::open(a), std::fs::File::open(b)) else { return false };
-    let (mut ba, mut bb) = (vec![0u8; 64 * 1024], vec![0u8; 64 * 1024]);
-    loop {
-        let (Ok(na), Ok(nb)) = (fa.read(&mut ba), fb.read(&mut bb)) else { return false };
-        // `read` pode devolver menos que o buffer; com arquivos do mesmo tamanho basta comparar o menor pedaço.
-        if na != nb {
-            return read_rest_equal(&ba[..na], &bb[..nb], &mut fa, &mut fb);
-        }
-        if na == 0 {
-            return true;
-        }
-        if ba[..na] != bb[..nb] {
-            return false;
-        }
-    }
+    streams_equal(&mut fa, &mut fb)
 }
 
-fn read_rest_equal(a: &[u8], b: &[u8], fa: &mut std::fs::File, fb: &mut std::fs::File) -> bool {
-    let (mut va, mut vb) = (a.to_vec(), b.to_vec());
-    if fa.read_to_end(&mut va).is_err() || fb.read_to_end(&mut vb).is_err() {
-        return false;
+/// Preenche `buf` até o fim ou até o EOF, insistindo em `read`s curtos (storage lento/rede, FUSE).
+fn fill<R: Read>(r: &mut R, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        match r.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
     }
-    va == vb
+    Ok(filled)
+}
+
+/// Compara dois streams em blocos de memória limitada, sem presumir que `read` encha o buffer.
+fn streams_equal<A: Read, B: Read>(a: &mut A, b: &mut B) -> bool {
+    let (mut ba, mut bb) = (vec![0u8; 64 * 1024], vec![0u8; 64 * 1024]);
+    loop {
+        let (Ok(na), Ok(nb)) = (fill(a, &mut ba), fill(b, &mut bb)) else { return false };
+        if na != nb || ba[..na] != bb[..nb] {
+            return false;
+        }
+        if na < ba.len() {
+            // Os dois chegaram ao EOF no mesmo ponto do bloco.
+            return true;
+        }
+    }
 }
 
 /// Divide `files` em grupos com a mesma chave; descarta grupos de um só.
@@ -168,5 +176,58 @@ mod tests {
         assert_eq!(names, [vec!["x-copia.bin".to_string(), "x.bin".into()], vec!["p2.txt".into(), "p1.txt".into()]]);
         assert_eq!(r.wasted, 200_002);
         assert!(find(d.path(), false, &|| true).is_none());
+    }
+
+    /// `Read` que devolve no máximo `max` bytes por chamada, para expor leituras curtas.
+    struct ShortReader<'a> {
+        data: &'a [u8],
+        pos: usize,
+        max: usize,
+    }
+
+    impl Read for ShortReader<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let n = self.max.min(buf.len()).min(self.data.len() - self.pos);
+            buf[..n].copy_from_slice(&self.data[self.pos..self.pos + n]);
+            self.pos += n;
+            Ok(n)
+        }
+    }
+
+    fn equal(a: &[u8], b: &[u8], max_a: usize, max_b: usize) -> bool {
+        streams_equal(&mut ShortReader { data: a, pos: 0, max: max_a }, &mut ShortReader { data: b, pos: 0, max: max_b })
+    }
+
+    #[test]
+    fn streams_iguais_com_leituras_curtas() {
+        let data: Vec<u8> = (0..10_000u32).map(|i| (i % 251) as u8).collect();
+        for (max_a, max_b) in [(1, 1), (1, 3), (3, 7), (7, 1), (64, 64)] {
+            assert!(equal(&data, &data, max_a, max_b), "max {max_a}/{max_b}");
+        }
+        assert!(equal(&[], &[], 1, 1));
+    }
+
+    #[test]
+    fn streams_diferentes_no_primeiro_meio_e_ultimo_byte() {
+        let data: Vec<u8> = (0..10_000u32).map(|i| (i % 251) as u8).collect();
+        for pos in [0, data.len() / 2, data.len() - 1] {
+            let mut other = data.clone();
+            other[pos] ^= 1;
+            for (max_a, max_b) in [(1, 1), (1, 7), (3, 64)] {
+                assert!(!equal(&data, &other, max_a, max_b), "pos {pos}, max {max_a}/{max_b}");
+                assert!(!equal(&other, &data, max_a, max_b), "pos {pos}, max {max_a}/{max_b}");
+            }
+        }
+    }
+
+    #[test]
+    fn streams_de_comprimentos_diferentes_nao_sao_iguais() {
+        let data: Vec<u8> = (0..1_000u32).map(|i| (i % 251) as u8).collect();
+        for (max_a, max_b) in [(1, 1), (1, 3), (7, 64)] {
+            assert!(!equal(&data, &data[..999], max_a, max_b));
+            assert!(!equal(&data[..999], &data, max_a, max_b));
+            assert!(!equal(&[], &data, max_a, max_b));
+            assert!(!equal(&data, &[], max_a, max_b));
+        }
     }
 }
