@@ -332,4 +332,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Maximizar ou restaurar", "最大化或还原"),
     ("Fechar janela", "关闭窗口"),
     ("Arraste para mover a janela · duplo clique maximiza", "拖动可移动窗口 · 双击最大化"),
+    ("Mover aba para a esquerda", "向左移动标签页"),
+    ("Mover aba para a direita", "向右移动标签页"),
+    ("Salvar esta busca na barra lateral", "将此搜索保存到侧边栏"),
 ];

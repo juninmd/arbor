@@ -130,6 +130,17 @@ jobs:
           find artifacts -path 'artifacts/dist-*' -type f -exec cp {} out/ \;
           (cd out && sha256sum -- * > SHA256SUMS.txt) # nomes puros: o updater compara exatamente (src/update/release.rs)
           cat out/SHA256SUMS.txt
+      # Assinatura ed25519 do SHA256SUMS.txt (src/update/signature.rs): sem ela, quem altera a release troca o binário
+      # e a soma juntos. Enquanto o segredo não existir, a release sai sem assinatura e o app ainda não a exige.
+      - name: Assinar SHA256SUMS
+        env:
+          ARBOR_UPDATE_SIGNING_KEY: ${{ secrets.ARBOR_UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$ARBOR_UPDATE_SIGNING_KEY" ]; then
+            echo "::warning::ARBOR_UPDATE_SIGNING_KEY não definido; release sem assinatura"
+          else
+            node scripts/update-sign.mjs sign out/SHA256SUMS.txt > out/SHA256SUMS.txt.sig
+          fi
       # Proveniência assinada (Sigstore): `gh attestation verify <arquivo> --repo juninmd/arbor`
       - uses: actions/attest-build-provenance@v2
         with:

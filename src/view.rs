@@ -24,6 +24,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::Instant;
 
 mod chrome_view;
+pub use chrome_view::{tab_step, TITLE_H};
 mod commands_view;
 mod computer_view;
 mod crumbs;
@@ -518,6 +519,22 @@ fn folder_size_text(tab: &Tab, e: &arbor_core::Entry) -> String {
     }
 }
 
+/// Recuo da árvore e a seta que abre ou fecha a pasta no lugar (reserva o espaço também nos arquivos, para alinhar).
+fn nest_lead<'a>(tab: &'a Tab, e: &arbor_core::Entry, i: usize) -> Element<'a, Message> {
+    let indent = space().width(tab.depth_of(i) as f32 * 16.0);
+    let arrow: Element<_> = if e.is_dir {
+        let open = tab.is_expanded(&e.path);
+        button(icon(if open { Icon::Down } else { Icon::Right }, 12.0, theme::now().ink3))
+            .padding(3)
+            .on_press(Message::ToggleExpand { tab: tab.id, path: e.path.clone() })
+            .style(theme::ghost)
+            .into()
+    } else {
+        space().width(18).into()
+    };
+    row![indent, arrow].spacing(0).align_y(Alignment::Center).into()
+}
+
 fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Element<'a, Message> {
     let e = tab.entry_at(i).expect("índice válido");
     let drop_here = e.is_dir && app.dragging().is_some_and(|(_, _, over)| over == Some(e.path.as_path()));
@@ -555,9 +572,11 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     let fitted = app.columns.fitted(app.list_width());
     let cols = &fitted;
     let repo = e.is_dir && tab.repos.contains(&e.path);
-    let mut line = row![entry_chip(entry_kind(e, drive), 24.0, dim, repo), name, git_view::marker(tab, &e.path, e.is_dir)]
-        .spacing(10)
-        .align_y(Alignment::Center);
+    let mut line = Row::new().spacing(10).align_y(Alignment::Center);
+    if tab.nest_ok() {
+        line = line.push(nest_lead(tab, e, i));
+    }
+    line = line.push(entry_chip(entry_kind(e, drive), 24.0, dim, repo)).push(name).push(git_view::marker(tab, &e.path, e.is_dir));
     if cols.shown(Col::Kind) {
         let kind = if drive.is_some() { "Disco".into() } else { kind_label(e) };
         line = line.push(text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3));

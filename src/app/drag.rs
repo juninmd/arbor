@@ -30,6 +30,13 @@ pub enum Gesture {
         at: Point,
         over: Option<PathBuf>,
     },
+    /// Arrastando uma aba da barra de título (`tab_drag.rs`): `from_x` é onde a aba está em relação ao mouse.
+    Tab {
+        pane: usize,
+        index: usize,
+        from_x: f32,
+        moved: bool,
+    },
     /// Arrastando a borda de uma coluna do cabeçalho: a largura acompanha o mouse.
     Resize {
         col: Col,
@@ -216,6 +223,7 @@ impl App {
                 self.gesture = Gesture::Drag { paths, at, over: None };
             }
             Gesture::Drag { at: pos, .. } => *pos = at,
+            Gesture::Tab { .. } => return self.tab_dragging(at),
             // A alça fica à esquerda da coluna (alinhadas à direita): puxar para a esquerda alarga.
             Gesture::Resize { col, from_x, start_w } => {
                 let (col, w) = (*col, *start_w + *from_x - at.x);
@@ -255,6 +263,7 @@ impl App {
                 let conflict = Conflict::KeepBoth;
                 self.transfer(if copy { Op::Copy { sources: paths, dest, conflict } } else { Op::Move { sources: paths, dest, conflict } })
             }
+            Gesture::Tab { pane, index, moved, .. } => self.tab_drop(pane, index, moved),
             Gesture::Resize { .. } => self.save_columns(),
             Gesture::DetailsResize { .. } => self.save_details_width(),
             _ => Task::none(),

@@ -7,10 +7,11 @@
 //! ```
 //!
 //! Só HTTPS, só links de `github.com/juninmd/arbor/releases/download/`, e o binário é descartado se não bater
-//! com o `SHA256SUMS.txt` da release. A troca usa `self-replace`, que funciona com o executável aberto também
+//! com o `SHA256SUMS.txt` da release, que por sua vez precisa trazer a assinatura ed25519 (`signature.rs`). A troca usa `self-replace`, que funciona com o executável aberto também
 //! no Windows. Cópias em pastas sem permissão de escrita (pacotes do sistema) só recebem o link da release.
 
 mod release;
+mod signature;
 
 pub use release::Update;
 
@@ -103,6 +104,7 @@ pub fn cancel() {
 pub fn install(update: &Update, report: &mut dyn FnMut(Progress)) -> Result<(), String> {
     CANCEL.store(false, Ordering::SeqCst);
     let sums = get_text(&update.sums_url)?;
+    verify_signature(update, &sums)?;
     let expected = release::expected_hash(&sums, &update.asset_name).ok_or("a release não tem a soma SHA-256 deste binário")?;
     let dir = staging_dir()?;
     let file = dir.join(&update.asset_name);
@@ -119,6 +121,14 @@ pub fn install(update: &Update, report: &mut dyn FnMut(Progress)) -> Result<(), 
     result?;
     report(Progress::Ready);
     Ok(())
+}
+
+/// Com a chave do arbor fixada no binário, o `SHA256SUMS.txt` precisa vir assinado: sem assinatura ou com
+/// assinatura que não bate, a atualização é recusada antes de baixar o binário.
+fn verify_signature(update: &Update, sums: &str) -> Result<(), String> {
+    let Some(key) = signature::pinned()? else { return Ok(()) };
+    let url = update.sig_url.as_ref().ok_or("a release não traz a assinatura do SHA256SUMS; a atualização foi recusada")?;
+    signature::verify(&key, sums, &get_text(url)?)
 }
 
 /// Abre a versão nova com os mesmos argumentos; quem chama encerra o processo atual em seguida.

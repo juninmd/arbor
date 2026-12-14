@@ -185,6 +185,14 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
   `sha256sum` format; "Conferir somas" tells which files changed or disappeared.
 * **Reliable copy:** writes to `.name.arbor-part`, checks the size and only then renames. Canceling never leaves a
   half-written file. **Undo** (`Ctrl+Z`) for copy, move, rename, new folder and trash.
+* **Drag tabs** in the title bar to reorder them (`Alt+Shift+←` / `Alt+Shift+→` from the keyboard); drop one below the
+  bar to open its folder in a new window.
+* **Folders open in place** in the Details list: the arrow beside a folder (or `→` / `←`) shows its contents indented,
+  and what was open stays open when you come back or refresh. `Enter` still enters the folder.
+* **Saved searches** (palette: "Salvar esta busca na barra lateral"): the search of the current tab becomes a sidebar
+  item; one click runs it again. Only the query is saved, in `~/.config/arbor/searches`.
+* **Undo survives a restart:** the last 20 operations (up to 7 days old) are kept in `~/.config/arbor/undo`, so `Ctrl+Z`
+  still brings back what you trashed before closing arbor. Redo is per session.
 * **Updates itself** from this repository's releases, with the SHA-256 checked before swapping the executable.
 * Total Commander-style keys, drag files into the window, folder refreshed on its own when the disk changes, and a
   double click on an image opens Vislo, if installed.
@@ -300,7 +308,10 @@ opened + 4 s / every 6 h ──► GET releases/latest ──► newer tag? ─�
 * The check runs a few seconds after the window opens, so it never delays startup. The palette has *Procurar
   atualizações* and *Ligar/desligar atualização automática*; `ARBOR_NO_UPDATE=1` also turns it off.
 * HTTPS only and only links from `github.com/juninmd/arbor/releases/download/`; the binary is compared with the
-  release's `SHA256SUMS.txt` and discarded if it does not match.
+  release's `SHA256SUMS.txt` and discarded if it does not match. Once the signing key is set up
+  (`scripts/update-sign.mjs keygen`, public half in `src/update/update-pubkey.hex`, private half in the
+  `ARBOR_UPDATE_SIGNING_KEY` secret), `SHA256SUMS.txt` must also carry a valid ed25519 signature
+  (`SHA256SUMS.txt.sig`), so a tampered release cannot swap the binary and its sum together.
 * The download shows progress and can be canceled. Files live in a dedicated folder with an unpredictable name in the
   user cache, deleted at the end (and forgotten ones after 24 h).
 * The swap uses [`self-replace`](https://crates.io/crates/self-replace), which works with the executable open on
@@ -405,7 +416,7 @@ Every push to `main` becomes a release, with no manual steps ([`release.yml`](.g
 | 0. Base | workspace, `arbor-core`, 100k-file benchmark in CI, prototype theme | ✅ |
 | 1. Speed | parallel listing, natural byte order, parallel incremental filter, mimalloc | ✅ |
 | 2. Beauty | Glass theme, fonts, icons by type, ms badge and fps meter; native glass on macOS and Linux; Mica on Windows and spring animations | 🟡 |
-| 3. Power | operation queue with pause, persistent undo, browse .zip/.7z/.tar, single instance | ⬜ |
+| 3. Power | operation queue with pause, persistent undo, browse .zip/.7z/.tar, single instance | ✅ |
 | 4. Global search | system index (Everything, Spotlight, locate) ✅; own index (MFT/USN) | 🟡 |
 
 ## License

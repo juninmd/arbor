@@ -420,10 +420,14 @@ fn rename_all(pairs: &[(PathBuf, PathBuf)], ctx: &mut Ctx) -> io::Result<()> {
         Ok(())
     })();
     if let Err(e) = result {
-        for ((from, _), tmp) in pairs.iter().zip(&temps).take(staged) {
-            let _ = fs::rename(tmp, from);
-        }
-        return Err(e);
+        let stuck: Vec<_> = pairs
+            .iter()
+            .zip(&temps)
+            .take(staged)
+            .filter(|((from, _), tmp)| fs::rename(tmp, from).is_err())
+            .map(|(_, tmp)| tmp.clone())
+            .collect();
+        return Err(with_leftovers(e, &stuck));
     }
     let mut done = 0;
     let result = (|| {
@@ -438,12 +442,27 @@ fn rename_all(pairs: &[(PathBuf, PathBuf)], ctx: &mut Ctx) -> io::Result<()> {
         Ok(())
     })();
     if let Err(e) = result {
-        for (i, ((from, to), tmp)) in pairs.iter().zip(&temps).enumerate() {
-            let _ = if i < done { fs::rename(to, from) } else { fs::rename(tmp, from) };
-        }
-        return Err(e);
+        let stuck: Vec<_> = pairs
+            .iter()
+            .zip(&temps)
+            .enumerate()
+            .filter_map(|(i, ((from, to), tmp))| {
+                let (src, leftover) = if i < done { (to, to) } else { (tmp, tmp) };
+                fs::rename(src, from).is_err().then(|| leftover.clone())
+            })
+            .collect();
+        return Err(with_leftovers(e, &stuck));
     }
     Ok(())
+}
+
+/// Acrescenta ao erro os itens que a reversão não conseguiu devolver, para o usuário saber onde estão.
+fn with_leftovers(e: io::Error, stuck: &[PathBuf]) -> io::Error {
+    if stuck.is_empty() {
+        return e;
+    }
+    let list = stuck.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ");
+    io::Error::new(e.kind(), format!("{e}; a reversão falhou em {} item(ns), que ficaram em: {list}", stuck.len()))
 }
 
 #[cfg(any(windows, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
@@ -575,6 +594,29 @@ mod tests {
         assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
         assert!(a.exists());
         assert!(fs::symlink_metadata(&b).unwrap().file_type().is_symlink());
+    }
+
+    #[test]
+    fn lote_que_falha_volta_ao_estado_inicial() {
+        let d = tempfile::tempdir().unwrap();
+        let (a, b, ocupado) = (d.path().join("a"), d.path().join("b"), d.path().join("ocupado"));
+        for p in [&a, &b, &ocupado] {
+            fs::write(p, "x").unwrap();
+        }
+        let pairs = vec![(a.clone(), d.path().join("a2")), (b.clone(), ocupado)];
+        let err = rename_all(&pairs, &mut ctx()).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert!(!err.to_string().contains("reversão"), "reversão completa não deve alarmar: {err}");
+        assert!(a.exists() && b.exists() && !d.path().join("a2").exists());
+    }
+
+    #[test]
+    fn erro_lista_itens_que_a_reversao_nao_devolveu() {
+        let e = with_leftovers(io::Error::new(io::ErrorKind::PermissionDenied, "negado"), &[PathBuf::from("/x/.arbor-rename-1-0")]);
+        assert_eq!(e.kind(), io::ErrorKind::PermissionDenied);
+        let msg = e.to_string();
+        assert!(msg.contains("negado") && msg.contains("1 item(ns)") && msg.contains(".arbor-rename-1-0"), "{msg}");
+        assert_eq!(with_leftovers(io::Error::other("só"), &[]).to_string(), "só");
     }
 
     #[test]
