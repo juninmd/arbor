@@ -332,4 +332,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Maximizar ou restaurar", "最大化または元に戻す"),
     ("Fechar janela", "ウィンドウを閉じる"),
     ("Arraste para mover a janela · duplo clique maximiza", "ドラッグでウィンドウを移動 · ダブルクリックで最大化"),
+    ("Mover aba para a esquerda", "タブを左へ移動"),
+    ("Mover aba para a direita", "タブを右へ移動"),
+    ("Salvar esta busca na barra lateral", "この検索をサイドバーに保存"),
 ];

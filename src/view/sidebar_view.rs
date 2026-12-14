@@ -51,6 +51,17 @@ fn node<'a>(app: &'a App, label: String, path: &Path, ic: Icon, color: Color, de
     }
 }
 
+/// Busca salva: um clique refaz a consulta numa aba nova; o "×" a tira da lista.
+fn saved_search(i: usize, s: &crate::saved_searches::Saved) -> Element<'_, Message> {
+    let content = row![icon(Icon::Search, 16.0, theme::now().hues.iris), text(&s.name).size(theme::TEXT_BODY).wrapping(Wrapping::None)]
+        .spacing(10)
+        .align_y(Alignment::Center);
+    let open =
+        button(content).on_press(Message::OpenSearch(i)).width(Fill).padding([7, 8]).style(|t: &Theme, st| theme::place(t, st, false));
+    let remove = button(icon(Icon::WinClose, 12.0, theme::now().ink3)).padding(4).on_press(Message::RemoveSearch(i)).style(theme::ghost);
+    row![space().width(3), space().width(18), open, remove].spacing(2).align_y(Alignment::Center).into()
+}
+
 /// Área que aparece durante um arrasto: soltar pastas aqui as fixa.
 fn pin_drop<'a>(hot: bool) -> Element<'a, Message> {
     let content = row![icon(Icon::Pin, 14.0, theme::now().hues.ice), text(tr("Solte para fixar")).size(theme::TEXT_SM)]
@@ -124,6 +135,9 @@ pub fn tree(app: &App) -> Column<'_, Message> {
     for path in &app.pins {
         let label = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
         col = branch(col, app, label, path, Icon::Pin, theme::now().hues.ice, 0);
+    }
+    for (i, s) in app.searches.iter().enumerate() {
+        col = col.push(saved_search(i, s));
     }
     // arrastando uma pasta: alvo para fixá-la logo abaixo dos fixados
     if let Some((_, _, over)) = app.dragging() {

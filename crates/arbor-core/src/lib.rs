@@ -20,6 +20,7 @@ pub mod scan;
 pub mod search;
 pub mod transfer;
 pub mod treemap;
+pub mod undo_log;
 pub mod zip_peek;
 
 pub use entry::{compare, count_of, human_count, human_size, human_time, sort_entries, Entry, Ext, Sort, SortKey};

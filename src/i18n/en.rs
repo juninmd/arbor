@@ -340,4 +340,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Maximizar ou restaurar", "Maximize or restore"),
     ("Fechar janela", "Close window"),
     ("Arraste para mover a janela · duplo clique maximiza", "Drag to move the window · double-click maximizes"),
+    ("Mover aba para a esquerda", "Move tab left"),
+    ("Mover aba para a direita", "Move tab right"),
+    ("Salvar esta busca na barra lateral", "Save this search in the sidebar"),
 ];

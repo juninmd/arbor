@@ -420,8 +420,13 @@ fn rename_all(pairs: &[(PathBuf, PathBuf)], ctx: &mut Ctx) -> io::Result<()> {
         Ok(())
     })();
     if let Err(e) = result {
-        let stuck: Vec<_> =
-            pairs.iter().zip(&temps).take(staged).filter(|((from, _), tmp)| fs::rename(tmp, from).is_err()).map(|(_, tmp)| tmp.clone()).collect();
+        let stuck: Vec<_> = pairs
+            .iter()
+            .zip(&temps)
+            .take(staged)
+            .filter(|((from, _), tmp)| fs::rename(tmp, from).is_err())
+            .map(|(_, tmp)| tmp.clone())
+            .collect();
         return Err(with_leftovers(e, &stuck));
     }
     let mut done = 0;

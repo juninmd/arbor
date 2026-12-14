@@ -332,4 +332,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Maximizar ou restaurar", "최대화 또는 복원"),
     ("Fechar janela", "창 닫기"),
     ("Arraste para mover a janela · duplo clique maximiza", "끌어서 창 이동 · 두 번 클릭하면 최대화"),
+    ("Mover aba para a esquerda", "탭을 왼쪽으로 이동"),
+    ("Mover aba para a direita", "탭을 오른쪽으로 이동"),
+    ("Salvar esta busca na barra lateral", "이 검색을 사이드바에 저장"),
 ];

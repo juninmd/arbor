@@ -42,6 +42,7 @@ mod pointer;
 mod prefs;
 mod proc;
 mod props;
+mod saved_searches;
 mod session;
 mod shelf;
 mod shortcut;
