@@ -11,9 +11,12 @@ pub struct Update {
     pub asset_name: String,
     pub asset_url: String,
     pub sums_url: String,
+    /// Assinatura ed25519 (hex) do `SHA256SUMS.txt`; ausente em releases anteriores à assinatura.
+    pub sig_url: Option<String>,
 }
 
 pub const SUMS_ASSET: &str = "SHA256SUMS.txt";
+pub const SIG_ASSET: &str = "SHA256SUMS.txt.sig";
 
 /// Nome do binário que o workflow de release publica para esta plataforma, por exemplo
 /// `arbor-0.4.0-linux-x86_64` ou `arbor-0.4.0-windows-x86_64.exe`.
@@ -62,6 +65,7 @@ pub fn pick(release: &Value, current: &str, prefix: &str, os: &str, arch: &str) 
         page: release["html_url"].as_str().unwrap_or_default().to_string(),
         asset_url: download_url(release, &asset_name, prefix)?,
         sums_url: download_url(release, SUMS_ASSET, prefix)?,
+        sig_url: download_url(release, SIG_ASSET, prefix),
         asset_name,
         version,
     })
@@ -111,6 +115,15 @@ mod tests {
         assert!(u.asset_url.ends_with("/v0.3.0/arbor-0.3.0-windows-x86_64.exe"));
         assert!(pick(&r, "0.2.0", PREFIX, "macos", "aarch64").is_none(), "sem binário para a plataforma");
         assert!(pick(&r, "0.3.0", PREFIX, "linux", "x86_64").is_none(), "já atualizado");
+    }
+
+    #[test]
+    fn assinatura_e_opcional_na_release() {
+        let r = release("v0.3.0", &["arbor-0.3.0-linux-x86_64", SUMS_ASSET]);
+        assert_eq!(pick(&r, "0.2.0", PREFIX, "linux", "x86_64").unwrap().sig_url, None);
+        let r = release("v0.3.0", &["arbor-0.3.0-linux-x86_64", SUMS_ASSET, SIG_ASSET]);
+        let sig = pick(&r, "0.2.0", PREFIX, "linux", "x86_64").unwrap().sig_url.unwrap();
+        assert!(sig.ends_with("/v0.3.0/SHA256SUMS.txt.sig"));
     }
 
     #[test]

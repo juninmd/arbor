@@ -47,6 +47,8 @@ zstd = "0.14"
 lzma-rs = "0.3"
 tar = "0.4"
 sha2 = "0.10"
+# assinatura ed25519 do SHA256SUMS.txt, com a chave pública fixada no binário (src/update/signature.rs)
+ed25519-dalek = { version = "2", default-features = false }
 self-replace = "1"
 
 [target.'cfg(unix)'.dependencies]
