@@ -269,7 +269,7 @@ Cada release traz também os binários puros (`arbor-<versão>-<so>-<arq>`), que
 baixa, e o `SHA256SUMS.txt`. A proveniência de cada binário é assinada no CI:
 
 ```sh
-gh attestation verify arbor-0.2.0-linux-x86_64 --repo juninmd/arbor
+gh attestation verify arbor-<versão>-linux-x86_64 --repo juninmd/arbor
 ```
 
 No Linux, o sistema precisa das bibliotecas de janela de sempre (`libxkbcommon-x11`, Vulkan ou OpenGL). Para compilar:
@@ -345,21 +345,24 @@ No macOS, `Ctrl` vira `⌘`. Para trocar qualquer atalho, use *Editar atalhos* n
 Um workspace em camadas. A regra: a interface só recebe snapshots prontos para desenhar.
 
 ```
-crates/arbor-core    sem interface, testável: listagem paralela, ordem natural, filtro fuzzy, operações e desfazer
-crates/arbor-bench   benchmarks reproduzíveis (gen, suite --check, list, filter)
+crates/arbor-core    sem interface, testável: listagem, ordem natural, busca fuzzy, operações/desfazer, arquivos compactados, duplicados, treemap
+crates/arbor-bench   benchmarks reproduzíveis (gen, suite --check, list, filter, dupes, copy, extract, churn)
 src/                 o app iced
-  app.rs             estado e update: navegação, seleção, atalhos, tarefas, atualização
-  view.rs            interface: lista virtualizada, grade de miniaturas, paleta, preview, doca
+  main.rs            entrada da CLI, janela e encaminhamento de instância única
+  cli.rs             listagem legível por máquina `--json ls`
+  app.rs / app/      estado e update: navegação, seleção, atalhos, tarefas, configurações (módulos por área)
+  view.rs / view/    interface: lista virtualizada, grade de miniaturas, paleta, preview, doca (views por área)
   theme.rs           tokens do protótipo Glass: cores, fontes, raios, estilos e ícones
   aurora.rs          a aurora do protótipo (manchas gelo, íris, rosa e menta) pintada numa textura
   glass.rs           vidro nativo: vibrancy no macOS, transparência no Linux
   listing.rs         ponte entre a listagem do arbor-core e o iced
-  update/            atualização automática (GitHub Releases + SHA-256 + self-replace)
-  media.rs           preview via vislo-core
+  update/            atualização automática (GitHub Releases, SHA-256, assinatura ed25519, self-replace)
+  media.rs / media/  pipeline de preview: texto, documentos, imagens, áudio/vídeo/PDF, fontes, SQLite, compactados
   thumbs/            miniaturas: imagens (vislo-core), capa de áudio, vídeo e PDF (ffmpeg, pdftoppm, Quick Look)
   watch.rs           pasta atualizada sozinha (notify)
-  launch.rs          abrir arquivos, achar o Vislo, terminal
+  launch.rs          abrir arquivos/apps, terminal, registro como explorer padrão
   commands.rs        catálogo de comandos e atalhos
+  session.rs, layouts.rs, pins.rs, folder_views.rs, saved_searches.rs  estado persistido da interface
 ```
 
 Decisões tomadas a partir do plano: **ficar no iced** (o GPUI só entra se a meta de 120 fps falhar), **as três
@@ -371,10 +374,11 @@ A versão do Rust está fixada em [`rust-toolchain.toml`](rust-toolchain.toml): 
 na sua máquina, e um lint novo do Clippy só chega quando ela sobe num commit próprio.
 
 ```sh
-cargo test --workspace                                  # núcleo, app e updater
-cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked                         # núcleo, app e updater
 cargo deny check                                        # vulnerabilidades, licenças e origens (deny.toml)
-node --test scripts/*.test.mjs                          # planejador de versão
+node --test scripts/*.test.mjs                          # planejador de release e assinatura da atualização
 cargo run --release -p arbor-bench -- suite /tmp/bench-100k --check
 scripts/bench-compare.sh /tmp/bench-100k                # contra ls, eza, find, fd, fzf
 ```

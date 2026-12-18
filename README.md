@@ -285,7 +285,7 @@ Each release also ships the bare binaries (`arbor-<version>-<os>-<arch>`), which
 `SHA256SUMS.txt`. Each binary's provenance is signed in CI:
 
 ```sh
-gh attestation verify arbor-0.2.0-linux-x86_64 --repo juninmd/arbor
+gh attestation verify arbor-<version>-linux-x86_64 --repo juninmd/arbor
 ```
 
 On Linux, the system needs the usual windowing libraries (`libxkbcommon-x11`, Vulkan or OpenGL). To build:
@@ -363,21 +363,24 @@ Settings › Shortcuts.
 A layered workspace. The rule: the interface only receives snapshots ready to draw.
 
 ```
-crates/arbor-core    no UI, testable: parallel listing, natural order, fuzzy filter, operations and undo
-crates/arbor-bench   reproducible benchmarks (gen, suite --check, list, filter, filter-times)
+crates/arbor-core    no UI, testable: listing, natural order, fuzzy search, operations/undo, archives, duplicates, treemap
+crates/arbor-bench   reproducible benchmarks (gen, suite --check, list, filter, dupes, copy, extract, churn)
 src/                 the iced app
-  app.rs             state and update: navigation, selection, shortcuts, tasks, updating
-  view.rs            interface: virtualized list, thumbnail grid, palette, preview, dock
+  main.rs            CLI entry, window setup, single-instance forwarding
+  cli.rs             `--json ls` machine-readable listing
+  app.rs / app/      state and update: navigation, selection, shortcuts, tasks, settings (per-area modules)
+  view.rs / view/    interface: virtualized list, thumbnail grid, palette, preview, dock (per-area views)
   theme.rs           the Glass prototype tokens: colors, fonts, radii, styles and icons
   aurora.rs          the prototype's aurora (ice, iris, pink and mint blobs) painted into a texture
   glass.rs           native glass: vibrancy on macOS, transparency on Linux
   listing.rs         bridge between arbor-core's listing and iced
-  update/            auto update (GitHub Releases + SHA-256 + self-replace)
-  media.rs           preview via vislo-core
+  update/            auto update (GitHub Releases, SHA-256, ed25519 signature, self-replace)
+  media.rs / media/  preview pipeline: text, documents, images, audio/video/PDF, fonts, SQLite, archives
   thumbs/            thumbnails: images (vislo-core), audio cover, video and PDF (ffmpeg, pdftoppm, Quick Look)
   watch.rs           folder refreshed on its own (notify)
-  launch.rs          open files, find Vislo, terminal
+  launch.rs          open files/apps, terminal, default-explorer registration
   commands.rs        command and shortcut catalog
+  session.rs, layouts.rs, pins.rs, folder_views.rs, saved_searches.rs  persisted UI state
 ```
 
 Decisions taken from the plan: **stay on iced** (GPUI only comes in if the 120 fps goal fails), **the three platforms
@@ -389,10 +392,11 @@ The Rust version is pinned in [`rust-toolchain.toml`](rust-toolchain.toml): `rus
 your machine, and a new Clippy lint only arrives when it goes up in a commit of its own.
 
 ```sh
-cargo test --workspace                                  # core, app and updater
-cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked                         # core, app and updater
 cargo deny check                                        # vulnerabilities, licenses and sources (deny.toml)
-node --test scripts/*.test.mjs                          # version planner
+node --test scripts/*.test.mjs                          # release planner and update signing
 cargo run --release -p arbor-bench -- suite /tmp/bench-100k --check
 scripts/bench-compare.sh /tmp/bench-100k                # against ls, eza, find, fd, fzf
 ```
