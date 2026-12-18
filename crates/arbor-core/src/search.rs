@@ -76,7 +76,8 @@ impl Query {
     /// Casa o item da varredura: pelo nome, ou, na busca de conteúdo, pelo texto dentro do arquivo.
     fn hits(&self, path: &Path, name: &str, ft: std::fs::FileType) -> bool {
         match self {
-            Query::Files => !ft.is_dir(),
+            // Link para pasta não é arquivo: fica de fora da visão plana (e não é seguido na varredura).
+            Query::Files => !ft.is_dir() && !(ft.is_symlink() && path.is_dir()),
             Query::Content(m) => ft.is_file() && file_contains(m, path),
             other => other.matches(name),
         }
@@ -264,6 +265,26 @@ mod tests {
         });
         names.sort();
         assert_eq!(names, ["fundo.txt", "raiz.md"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn visao_plana_nao_lista_link_para_pasta() {
+        let d = tempfile::tempdir().unwrap();
+        fs::create_dir(d.path().join("real")).unwrap();
+        fs::write(d.path().join("real/fundo.txt"), "").unwrap();
+        fs::write(d.path().join("nota.txt"), "").unwrap();
+        std::os::unix::fs::symlink(d.path().join("real"), d.path().join("atalho-pasta")).unwrap();
+        std::os::unix::fs::symlink(d.path().join("nota.txt"), d.path().join("atalho-arquivo")).unwrap();
+        let mut names = vec![];
+        search(d.path(), FLAT, Sort::default(), false, |s| {
+            if s.complete {
+                names = s.entries.iter().map(|e| e.name.clone()).collect();
+            }
+            true
+        });
+        names.sort();
+        assert_eq!(names, ["atalho-arquivo", "fundo.txt", "nota.txt"]);
     }
 
     #[test]

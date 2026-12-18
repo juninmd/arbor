@@ -28,7 +28,7 @@ pub fn crc32(data: &[u8]) -> u32 {
 }
 
 fn esc(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n")
+    s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r")
 }
 
 fn unesc(s: &str) -> String {
@@ -42,8 +42,9 @@ fn unesc(s: &str) -> String {
         match it.next() {
             Some('t') => out.push('\t'),
             Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
             Some(o) => out.push(o),
-            None => {}
+            None => out.push('\\'),
         }
     }
     out
@@ -189,6 +190,19 @@ mod tests {
         assert_eq!(p.done, HashSet::from([0]), "nada depois da linha ruim é confiado");
         let torn = &good[..good.len() - 4];
         assert!(parse(Path::new("x"), torn).files.is_empty());
+    }
+
+    #[test]
+    fn caminho_com_retorno_de_carro_volta_igual() {
+        let d = tempfile::tempdir().unwrap();
+        let files = vec![(PathBuf::from("/a/x\ry"), PathBuf::from("/b/fim\r")), (PathBuf::from("/a/z"), PathBuf::from("/b/z"))];
+        let mut j = Journal::create(d.path(), &[], &files).unwrap();
+        j.mark_done(0);
+        drop(j);
+        let found = interrupted(d.path());
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].files, files);
+        assert_eq!(found[0].done, HashSet::from([0]));
     }
 
     #[test]
