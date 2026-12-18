@@ -198,10 +198,10 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 ## Desempenho
 
 As metas do [plano](https://claude.ai/artifact/6pz11DwuP4WwtAohDcULDT) são testes: o workflow
-[`bench`](.github/workflows/bench.yml) roda o `arbor-bench suite --check` em Windows, Linux e macOS a cada PR e falha
-se uma meta for estourada. Os números abaixo foram medidos em 6/12/2026 (v0.42.0), num Linux de 4 núcleos (Xeon 2,3 GHz,
-VM de nuvem, `/tmp`), numa pasta com 100.064 itens gerada pelo próprio `arbor-bench gen`. Faixa de 4 execuções do `suite`
-e mediana:
+[`bench`](.github/workflows/bench.yml) roda o `arbor-bench suite --check` em Linux a cada PR (e em Windows, Linux e macOS
+a cada push em `main` e em execução manual) e falha se uma meta for estourada. Os números abaixo foram medidos em
+6/12/2026 (v0.42.0), num Linux de 4 núcleos (Xeon 2,3 GHz, VM de nuvem, `/tmp`), numa pasta com 100.064 itens gerada pelo
+próprio `arbor-bench gen`. Faixa de 4 execuções do `suite` e mediana:
 
 | Medida | arbor (mediana, faixa) | Meta |
 |---|---:|---:|
