@@ -435,7 +435,9 @@ pub fn compress_zip(sources: &[PathBuf], dest: &Path, mut progress: impl FnMut(u
             collect(s, &name(s), &mut files)?;
         }
         let total: u64 = files.iter().filter(|f| !f.2).filter_map(|f| fs::metadata(&f.0).ok()).map(|m| m.len()).sum();
-        let mut zip = zip::ZipWriter::new(File::create(&part)?);
+        let _ = fs::remove_file(&part);
+        let file = fs::OpenOptions::new().write(true).create_new(true).open(&part)?;
+        let mut zip = zip::ZipWriter::new(file);
         let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(true);
         let mut done = 0;
         let mut buf = vec![0u8; 1 << 20];

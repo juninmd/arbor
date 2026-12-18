@@ -323,12 +323,23 @@ fn resolve(dest: &Path, src: &Path, conflict: Conflict) -> io::Result<Option<Pat
     match conflict {
         Conflict::KeepBoth => Ok(Some(unique_dest(dest, &name(src)))),
         Conflict::Skip => Ok(None),
-        // Colar na própria pasta: "substituir" apagaria a origem antes da cópia.
-        Conflict::Replace if target == src => Ok(Some(unique_dest(dest, &name(src)))),
+        // Colar na própria pasta (inclusive por link/..): "substituir" apagaria a origem antes da cópia.
+        Conflict::Replace if same_file(&target, src) => Ok(Some(unique_dest(dest, &name(src)))),
         Conflict::Replace => {
             trash::delete(&target).map_err(io::Error::other)?;
             Ok(Some(target))
         }
+    }
+}
+
+/// Caminhos distintos que apontam para o mesmo arquivo físico (links no caminho, `..`, bind mounts).
+fn same_file(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
     }
 }
 
@@ -385,7 +396,7 @@ fn run_undo(undo: Undo, ctx: &mut Ctx) -> io::Result<Outcome> {
         Undo::Moved(pairs) => {
             let mut back = Vec::new();
             for (from, to) in pairs.iter().rev() {
-                if from.exists() && !same_file_ignoring_case(from, to) {
+                if fs::symlink_metadata(from).is_ok() && !same_file_ignoring_case(from, to) {
                     return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} já existe no lugar original", name(from))));
                 }
                 move_item(to, from, ctx)?;
@@ -583,6 +594,20 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn desfazer_nao_sobrescreve_link_quebrado_no_lugar_original() {
+        let d = tempfile::tempdir().unwrap();
+        let from = d.path().join("origem");
+        let to = d.path().join("movido");
+        std::os::unix::fs::symlink(d.path().join("nao-existe"), &from).unwrap();
+        fs::write(&to, "conteudo").unwrap();
+        let err = run(Op::Undo(Undo::Moved(vec![(from.clone(), to.clone())])), &mut ctx()).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert!(fs::symlink_metadata(&from).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read_to_string(&to).unwrap(), "conteudo");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn renomear_nao_sobrescreve_link_quebrado() {
         // exists() dá false para link quebrado: o rename trocava o link sem avisar.
         let d = tempfile::tempdir().unwrap();
@@ -594,6 +619,22 @@ mod tests {
         assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
         assert!(a.exists());
         assert!(fs::symlink_metadata(&b).unwrap().file_type().is_symlink());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn substituir_por_caminho_alias_nao_apaga_a_origem() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path().join("d");
+        fs::create_dir(&dir).unwrap();
+        let src = dir.join("f.txt");
+        fs::write(&src, "original").unwrap();
+        let alias = d.path().join("link");
+        std::os::unix::fs::symlink(&dir, &alias).unwrap();
+        let mut c = ctx();
+        run(Op::Copy { sources: vec![src.clone()], dest: alias.clone(), conflict: Conflict::Replace }, &mut c).unwrap();
+        assert_eq!(fs::read_to_string(&src).unwrap(), "original");
+        assert_eq!(fs::read_to_string(alias.join("f (2).txt")).unwrap(), "original");
     }
 
     #[test]
