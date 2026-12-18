@@ -55,10 +55,13 @@ fn collect(dir: &Path, show_hidden: bool, out: &Mutex<Vec<Entry>>, stop: &(dyn F
     subdirs.par_iter().for_each(|d| collect(d, show_hidden, out, stop));
 }
 
+const HASH_BUF: usize = 256 * 1024;
+
 fn hash(path: &Path, limit: Option<usize>) -> Option<u64> {
     let mut f = std::fs::File::open(path).ok()?;
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    let mut buf = vec![0u8; 256 * 1024];
+    let size = limit.unwrap_or(HASH_BUF).clamp(1, HASH_BUF);
+    let mut buf = vec![0u8; size];
     let mut left = limit.unwrap_or(usize::MAX);
     while left > 0 {
         let want = buf.len().min(left);
@@ -72,9 +75,9 @@ fn hash(path: &Path, limit: Option<usize>) -> Option<u64> {
     Some(h.finish())
 }
 
-fn same_bytes(a: &Path, b: &Path) -> bool {
+fn same_bytes(a: &Path, b: &Path, ba: &mut [u8], bb: &mut [u8]) -> bool {
     let (Ok(mut fa), Ok(mut fb)) = (std::fs::File::open(a), std::fs::File::open(b)) else { return false };
-    streams_equal(&mut fa, &mut fb)
+    streams_equal_with(&mut fa, &mut fb, ba, bb)
 }
 
 /// Preenche `buf` até o fim ou até o EOF, insistindo em `read`s curtos (storage lento/rede, FUSE).
@@ -91,11 +94,10 @@ fn fill<R: Read>(r: &mut R, buf: &mut [u8]) -> std::io::Result<usize> {
     Ok(filled)
 }
 
-/// Compara dois streams em blocos de memória limitada, sem presumir que `read` encha o buffer.
-fn streams_equal<A: Read, B: Read>(a: &mut A, b: &mut B) -> bool {
-    let (mut ba, mut bb) = (vec![0u8; 64 * 1024], vec![0u8; 64 * 1024]);
+/// Compara dois streams com buffers do chamador, sem presumir que `read` encha o buffer.
+fn streams_equal_with<A: Read, B: Read>(a: &mut A, b: &mut B, ba: &mut [u8], bb: &mut [u8]) -> bool {
     loop {
-        let (Ok(na), Ok(nb)) = (fill(a, &mut ba), fill(b, &mut bb)) else { return false };
+        let (Ok(na), Ok(nb)) = (fill(a, ba), fill(b, bb)) else { return false };
         if na != nb || ba[..na] != bb[..nb] {
             return false;
         }
@@ -104,6 +106,13 @@ fn streams_equal<A: Read, B: Read>(a: &mut A, b: &mut B) -> bool {
             return true;
         }
     }
+}
+
+/// Compara dois streams em blocos de memória limitada.
+#[cfg(test)]
+fn streams_equal<A: Read, B: Read>(a: &mut A, b: &mut B) -> bool {
+    let (mut ba, mut bb) = (vec![0u8; 64 * 1024], vec![0u8; 64 * 1024]);
+    streams_equal_with(a, b, &mut ba, &mut bb)
 }
 
 /// Divide `files` em grupos com a mesma chave; descarta grupos de um só.
@@ -126,6 +135,7 @@ pub fn find(root: &Path, show_hidden: bool, stop: &(dyn Fn() -> bool + Sync)) ->
     let truncated = all.len() >= MAX_FILES;
     let by_size = split(all, |e| Some(e.size));
     let mut groups = vec![];
+    let (mut ba, mut bb) = (vec![0u8; 64 * 1024], vec![0u8; 64 * 1024]);
     for g in by_size {
         if stop() {
             return None;
@@ -136,7 +146,8 @@ pub fn find(root: &Path, show_hidden: bool, stop: &(dyn Fn() -> bool + Sync)) ->
             let full = if direct { vec![g] } else { split(g, |e| hash(&e.path, None)) };
             for g in full {
                 let first: PathBuf = g[0].path.clone();
-                let confirmed: Vec<Entry> = g.into_iter().filter(|e| e.path == first || same_bytes(&first, &e.path)).collect();
+                let confirmed: Vec<Entry> =
+                    g.into_iter().filter(|e| e.path == first || same_bytes(&first, &e.path, &mut ba, &mut bb)).collect();
                 if confirmed.len() > 1 {
                     groups.push(confirmed);
                 }
