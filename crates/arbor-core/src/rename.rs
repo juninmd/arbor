@@ -109,6 +109,9 @@ fn render(pattern: &str, item: &Item, name: &str, n: usize) -> Result<String, St
             "n" => out.push_str(&n.to_string()),
             t if t.starts_with("n:") => {
                 let w: usize = t[2..].parse().map_err(|_| format!("{{{t}}}: use um número, como {{n:3}}"))?;
+                if w > 32 {
+                    return Err(format!("{{{t}}}: use no máximo 32 dígitos"));
+                }
                 out.push_str(&format!("{n:0w$}"));
             }
             other => {
@@ -196,6 +199,7 @@ mod tests {
         assert!(plan("c", &it[..1]).unwrap_err().contains("já existe"));
         assert!(plan("{oops}", &it).is_err());
         assert!(plan("a/b {n}", &it).is_err());
+        assert!(plan("{n:999999999}", &it).unwrap_err().contains("32"));
     }
 
     #[test]

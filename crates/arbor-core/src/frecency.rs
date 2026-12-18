@@ -17,20 +17,44 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
+fn esc(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r")
+}
+
+fn unesc(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match it.next() {
+            Some('t') => out.push('\t'),
+            Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
+            Some(o) => out.push(o),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
 impl Frecency {
     pub fn visit(&mut self, path: &Path) {
         self.visit_at(path, now());
     }
 
     fn visit_at(&mut self, path: &Path, at: u64) {
-        let e = self.entries.entry(path.to_path_buf()).or_insert((0.0, at));
-        e.0 += 1.0;
-        e.1 = at;
+        // Envelhece antes de somar a visita nova: ela nunca é descartada pelo próprio envelhecimento.
         let total: f64 = self.entries.values().map(|e| e.0).sum();
-        if total > MAX_TOTAL {
+        if total + 1.0 > MAX_TOTAL {
             self.entries.values_mut().for_each(|e| e.0 *= 0.9);
             self.entries.retain(|_, e| e.0 >= 1.0);
         }
+        let e = self.entries.entry(path.to_path_buf()).or_insert((0.0, at));
+        e.0 += 1.0;
+        e.1 = at;
     }
 
     fn score(rank: f64, last: u64, at: u64) -> f64 {
@@ -67,7 +91,7 @@ impl Frecency {
     }
 
     pub fn to_text(&self) -> String {
-        self.entries.iter().map(|(p, (rank, last))| format!("{rank:.3}\t{last}\t{}\n", p.display())).collect()
+        self.entries.iter().map(|(p, (rank, last))| format!("{rank:.3}\t{last}\t{}\n", esc(&p.to_string_lossy()))).collect()
     }
 
     pub fn from_text(text: &str) -> Frecency {
@@ -77,7 +101,7 @@ impl Frecency {
                 let mut parts = l.splitn(3, '\t');
                 let rank = parts.next()?.parse().ok()?;
                 let last = parts.next()?.parse().ok()?;
-                Some((PathBuf::from(parts.next()?), (rank, last)))
+                Some((PathBuf::from(unesc(parts.next()?)), (rank, last)))
             })
             .collect();
         Frecency { entries }
@@ -107,6 +131,32 @@ mod tests {
         assert!(f.query_at("arbor", 5, t, |_| false).is_empty());
         let back = Frecency::from_text(&f.to_text());
         assert_eq!(back.query_at("", 5, t, |_| true).len(), 3);
+    }
+
+    #[test]
+    fn nomes_com_tab_quebra_e_barra_sobrevivem_ao_arquivo() {
+        let mut f = Frecency::default();
+        let a = Path::new("/home/a/com\ttab");
+        let b = Path::new("/home/a/com\nquebra\\n");
+        f.visit_at(a, 100);
+        f.visit_at(b, 101);
+        let back = Frecency::from_text(&f.to_text());
+        assert_eq!(back.query_at("", 5, 200, |_| true).len(), 2);
+        assert!(back.entries.contains_key(a) && back.entries.contains_key(b));
+        assert_eq!(f.to_text().lines().count(), 2);
+    }
+
+    #[test]
+    fn visita_nova_sobrevive_ao_envelhecimento() {
+        let mut f = Frecency::default();
+        for i in 0..MAX_TOTAL as usize {
+            f.visit_at(Path::new(&format!("/pasta-{i}")), i as u64);
+        }
+        let new = Path::new("/nova");
+        f.visit_at(new, 3_000);
+        let back = f.query_at("nova", 5, 3_000, |_| true);
+        assert_eq!(back, [new.to_path_buf()]);
+        assert!(!f.entries.is_empty());
     }
 
     #[test]

@@ -24,7 +24,7 @@ pub fn branch_of(dir: &Path) -> Option<String> {
     let head = head.trim();
     match head.strip_prefix("ref:") {
         Some(r) => Some(r.trim().trim_start_matches("refs/heads/").to_string()),
-        None => (head.len() >= 7).then(|| head[..7].to_string()),
+        None => (head.len() >= 7).then(|| head.chars().take(7).collect()),
     }
 }
 
@@ -48,5 +48,8 @@ mod tests {
         fs::write(wt.join(".git"), "gitdir: ../repo/.git/worktrees/wt\n").unwrap();
         assert_eq!(branch_of(&wt).as_deref(), Some("0123456"));
         assert_eq!(branch_of(d.path()), None);
+        // HEAD corrompido com UTF-8 multibyte não pode cortar no meio de um caractere.
+        fs::write(repo.join(".git/HEAD"), "abcdefé\n").unwrap();
+        assert_eq!(branch_of(&repo).as_deref(), Some("abcdefé"));
     }
 }

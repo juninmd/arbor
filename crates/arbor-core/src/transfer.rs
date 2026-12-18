@@ -238,21 +238,21 @@ fn copy_file(src: &Path, dst: &Path, env: &Env, advance: &mut dyn FnMut(u64)) ->
         if cancelled(env.cancel, env.pause) {
             return Err(cancelled_err());
         }
+        // Remove sobra antiga sem seguir link; create_new garante que um link criado na corrida não seja seguido.
+        let _ = fs::remove_file(&part);
+        let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&part)?;
         if meta.len() <= SMALL {
-            // Uma chamada só: o kernel copia sem passar os dados pelo programa (copy_file_range, clonefile, CopyFileEx).
-            drop(input);
-            fs::copy(src, &part).map_err(|e| crate::lockers::explain(e, src))?;
+            // O `io::copy` entre arquivos usa copy_file_range/clonefile quando o sistema oferece.
+            let written = io::copy(&mut input, &mut output)?;
             throttle(meta.len());
             advance(meta.len().max(1));
-            let out = fs::OpenOptions::new().write(true).open(&part)?;
-            if out.metadata()?.len() != meta.len() {
+            if written != meta.len() || output.metadata()?.len() != meta.len() {
                 return Err(io::Error::other(format!("{}: tamanho diferente depois de copiar", name(src))));
             }
             if let Ok(modified) = meta.modified() {
-                let _ = out.set_modified(modified);
+                let _ = output.set_modified(modified);
             }
         } else {
-            let mut output = fs::File::create(&part)?;
             let mut buf = vec![0u8; 1 << 20];
             let mut written = 0u64;
             loop {
@@ -275,9 +275,9 @@ fn copy_file(src: &Path, dst: &Path, env: &Env, advance: &mut dyn FnMut(u64)) ->
             if let Ok(modified) = meta.modified() {
                 let _ = output.set_modified(modified);
             }
-            drop(output);
-            fs::set_permissions(&part, meta.permissions())?;
         }
+        fs::set_permissions(&part, meta.permissions())?;
+        drop(output);
         if env.verify && !same_content(src, &part, env)? {
             return Err(io::Error::other(format!("{}: a cópia não confere com o original", name(src))));
         }
@@ -382,6 +382,24 @@ mod tests {
         assert_eq!(fs::metadata(dest.join("src/grande.bin")).unwrap().len(), 9 << 20);
         let leftovers = walk(&dest).into_iter().filter(|p| p.to_string_lossy().ends_with(".arbor-part")).count();
         assert_eq!(leftovers, 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn parte_pre_existente_como_link_nao_sobrescreve_o_alvo() {
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("origem.txt");
+        let dst = d.path().join("destino.txt");
+        let victim = d.path().join("vitima.txt");
+        fs::write(&src, "conteudo novo").unwrap();
+        fs::write(&victim, "nao me toque").unwrap();
+        let part = dst.with_file_name(format!(".{}.arbor-part", crate::ops::name(&dst)));
+        std::os::unix::fs::symlink(&victim, &part).unwrap();
+        let mut ctx = Ctx::new(Arc::new(AtomicBool::new(false)), |_, _, _| {});
+        copy_tree(&src, &dst, &mut ctx).unwrap();
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "nao me toque");
+        assert_eq!(fs::read_to_string(&dst).unwrap(), "conteudo novo");
+        assert!(!fs::symlink_metadata(&dst).unwrap().file_type().is_symlink());
     }
 
     #[test]
