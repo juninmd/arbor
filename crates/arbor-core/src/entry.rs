@@ -82,13 +82,24 @@ pub struct Ext {
 
 impl Ext {
     pub fn new(ext: &str) -> Ext {
-        let lower = ext.to_lowercase();
-        if lower.len() > 7 {
-            return Ext::default();
-        }
         let mut buf = [0u8; 7];
-        buf[..lower.len()].copy_from_slice(lower.as_bytes());
-        Ext { len: lower.len() as u8, buf }
+        let len = if ext.is_ascii() {
+            if ext.len() > 7 {
+                return Ext::default();
+            }
+            for (dst, b) in buf.iter_mut().zip(ext.bytes()) {
+                *dst = b.to_ascii_lowercase();
+            }
+            ext.len()
+        } else {
+            let lower = ext.to_lowercase();
+            if lower.len() > 7 {
+                return Ext::default();
+            }
+            buf[..lower.len()].copy_from_slice(lower.as_bytes());
+            lower.len()
+        };
+        Ext { len: len as u8, buf }
     }
 
     pub fn as_str(&self) -> &str {
@@ -325,6 +336,7 @@ mod tests {
     fn extensao_inline() {
         assert_eq!(Entry::synthetic("Foto.JPEG", false, 0).ext.as_str(), "jpeg");
         assert_eq!(Entry::synthetic("a.torrent", false, 0).ext.as_str(), "torrent");
+        assert_eq!(Entry::synthetic("x.AÇÃO", false, 0).ext.as_str(), "ação");
         assert!(Entry::synthetic("a.muitolonga", false, 0).ext.is_empty());
         assert!(Entry::synthetic("README", false, 0).ext.is_empty());
     }
