@@ -35,6 +35,7 @@ mod media;
 mod name_index;
 mod network;
 mod open_rules;
+mod open_with;
 mod palettes;
 mod persist;
 mod pins;

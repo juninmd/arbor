@@ -60,6 +60,31 @@ pub fn panel(app: &App) -> Element<'_, Message> {
                 );
             }
             let mut table = Column::new().spacing(10);
+            if let Some(link) = &d.link {
+                let mut lcol = column![
+                    text(tr("Destino do link")).size(theme::TEXT_XS).style(theme::ink3),
+                    text(format!("→ {}", link.target.display())).font(theme::MONO).size(theme::TEXT_XS).wrapping(Wrapping::Glyph),
+                ]
+                .spacing(4);
+                if link.broken {
+                    lcol = lcol.push(container(text(tr("Link quebrado")).size(theme::TEXT_XS).style(theme::danger)).padding([2, 7]).style(
+                        |t: &Theme| container::Style {
+                            background: Some(theme::alpha(theme::tokens(t).danger, 0.14).into()),
+                            border: iced::Border { color: theme::alpha(theme::tokens(t).danger, 0.35), width: 1.0, radius: 6.0.into() },
+                            ..Default::default()
+                        },
+                    ));
+                } else {
+                    let target = link.resolved.clone();
+                    lcol = lcol.push(
+                        button(text(tr("Ir para o destino")).size(theme::TEXT_SM))
+                            .on_press(Message::GoToLinkTarget(target))
+                            .padding([4, 10])
+                            .style(theme::pill(theme::now().hues.iris, false)),
+                    );
+                }
+                table = table.push(lcol);
+            }
             if let Some(c) = tab.git.as_ref().and_then(|g| g.children.get(&e.path)) {
                 table = table
                     .push(column![text("Git").size(theme::TEXT_XS).style(theme::ink3), text(c.label()).size(theme::TEXT_BODY)].spacing(2));

@@ -56,6 +56,13 @@ pub struct Branch {
     pub upstream: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangedFile {
+    pub change: Change,
+    pub path: String,
+    pub staged: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GitInfo {
     /// Raiz do repositório, no mesmo "jeito" da pasta aberta (para caminhos relativos).
@@ -80,6 +87,8 @@ pub struct GitInfo {
     pub worktrees: Vec<Worktree>,
     /// Branches locais (`git branch --format`).
     pub branches: Vec<Branch>,
+    /// Arquivos com alterações (relativos à raiz, limitados para manter o painel ágil).
+    pub changes: Vec<ChangedFile>,
     /// Itens diretos da pasta aberta com mudança (pasta: a pior mudança dentro dela).
     pub children: HashMap<PathBuf, Change>,
 }
@@ -218,7 +227,10 @@ fn parse_status(text: &str, top: &Path, dir: &Path) -> GitInfo {
             info.ahead = it.next().and_then(|a| a.trim_start_matches('+').parse().ok()).unwrap_or(0);
             info.behind = it.next().and_then(|b| b.trim_start_matches('-').parse().ok()).unwrap_or(0);
         } else {
-            let Some((change, path)) = entry(line, &mut info) else { continue };
+            let Some((change, path, staged)) = entry(line, &mut info) else { continue };
+            if info.changes.len() < 40 {
+                info.changes.push(ChangedFile { change, path: path.to_string(), staged });
+            }
             if let Some(child) = child_of(dir, &top.join(path)) {
                 let slot = info.children.entry(child).or_insert(change);
                 *slot = (*slot).max(change);
@@ -231,22 +243,23 @@ fn parse_status(text: &str, top: &Path, dir: &Path) -> GitInfo {
     info
 }
 
-/// Uma linha de arquivo do porcelain v2: conta nas somas e devolve a mudança e o caminho relativo.
-fn entry<'a>(line: &'a str, info: &mut GitInfo) -> Option<(Change, &'a str)> {
+/// Uma linha de arquivo do porcelain v2: conta nas somas e devolve a mudança, o caminho relativo e se está staged.
+fn entry<'a>(line: &'a str, info: &mut GitInfo) -> Option<(Change, &'a str, bool)> {
     let kind = line.get(..2)?;
     match kind {
         "? " => {
             info.untracked += 1;
-            Some((Change::Untracked, &line[2..]))
+            Some((Change::Untracked, &line[2..], false))
         }
         "u " => {
             info.conflicts += 1;
-            Some((Change::Conflict, line.splitn(11, ' ').nth(10)?))
+            Some((Change::Conflict, line.splitn(11, ' ').nth(10)?, false))
         }
         "1 " | "2 " => {
             let xy = line.get(2..4)?.as_bytes();
             let (x, y) = (xy[0], xy[1]);
-            if x != b'.' {
+            let staged = x != b'.';
+            if staged {
                 info.staged += 1;
             }
             if y != b'.' {
@@ -259,9 +272,40 @@ fn entry<'a>(line: &'a str, info: &mut GitInfo) -> Option<(Change, &'a str)> {
                 (b'A', _) => Change::Added,
                 _ => Change::Modified,
             };
-            Some((change, path))
+            Some((change, path, staged && y == b'.'))
         }
         _ => None,
+    }
+}
+
+fn git_run(root: &Path, args: &[&str]) -> Result<(), String> {
+    let out = crate::proc::background("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .env("LC_ALL", "C")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if err.is_empty() { format!("git falhou ({})", out.status) } else { err })
+    }
+}
+
+/// Troca para outra branch local (sempre chamado em `spawn_blocking`).
+pub fn switch_branch(root: &Path, branch: &str) -> Result<(), String> {
+    git_run(root, &["switch", "--", branch])
+}
+
+/// Prepara (`git add`) ou remove da preparação (`git restore --staged`) um arquivo.
+pub fn set_staged(root: &Path, rel: &str, stage: bool) -> Result<(), String> {
+    if stage {
+        git_run(root, &["add", "--", rel])
+    } else {
+        git_run(root, &["restore", "--staged", "--", rel])
     }
 }
 

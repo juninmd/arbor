@@ -591,12 +591,26 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     // Na busca no computador e na Cesta o item pode estar em qualquer lugar: vai a pasta inteira.
     let global = tab.search.as_ref().is_some_and(|(q, _)| crate::global_search::query_of(q).is_some() || q == crate::shelf::QUERY);
     let place = e.path.parent().and_then(|p| if global { Some(p) } else { p.strip_prefix(&tab.path).ok() });
-    let name: Element<_> = match (&tab.search, place) {
-        (Some(_), Some(rel)) if !rel.as_os_str().is_empty() => {
-            let rel = rel.to_string_lossy().into_owned();
-            column![name, text(rel).size(theme::TEXT_XS).font(theme::MONO).wrapping(Wrapping::None).style(theme::ink3)].width(Fill).into()
+    let name: Element<_> = if let Some((_, draft)) = app.inline_rename.as_ref().filter(|(p, _)| p == &e.path) {
+        text_input("", draft)
+            .id(crate::app::INLINE_RENAME_INPUT)
+            .on_input(Message::InlineRenameChanged)
+            .on_submit(Message::InlineRenameSubmit)
+            .size(theme::TEXT_BODY)
+            .padding([3, 8])
+            .width(Fill)
+            .style(theme::search_input)
+            .into()
+    } else {
+        match (&tab.search, place) {
+            (Some(_), Some(rel)) if !rel.as_os_str().is_empty() => {
+                let rel = rel.to_string_lossy().into_owned();
+                column![name, text(rel).size(theme::TEXT_XS).font(theme::MONO).wrapping(Wrapping::None).style(theme::ink3)]
+                    .width(Fill)
+                    .into()
+            }
+            _ => name.into(),
         }
-        _ => name.into(),
     };
     // sem quebra de linha o texto passaria por cima das colunas: o recorte o contém
     let name = container(name).width(Fill).clip(true);
@@ -1095,6 +1109,63 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
 
 // ---------- sobreposições ----------
 
+fn open_with_sheet<'a>(file: &'a Path, apps: Option<&'a [crate::open_with::AppEntry]>) -> Element<'a, Message> {
+    let fname = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| file.display().to_string());
+    let head = row![
+        icon(Icon::Link, 16.0, theme::now().accent),
+        column![
+            text(tr("Abrir com…")).font(theme::DISPLAY).size(theme::TEXT_TITLE),
+            text(fname).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3).wrapping(Wrapping::None),
+        ]
+        .spacing(2)
+        .width(Fill),
+        button(icon(Icon::WinClose, 13.0, theme::now().ink2)).padding(6).on_press(Message::CloseOverlay).style(theme::ghost),
+    ]
+    .spacing(10)
+    .align_y(Alignment::Center);
+
+    let list: Element<_> = match apps {
+        None => container(text(tr("Carregando…")).size(theme::TEXT_BODY).style(theme::ink3)).padding([12, 4]).into(),
+        Some([]) => container(text(tr("Nenhum aplicativo encontrado")).size(theme::TEXT_BODY).style(theme::ink3)).padding([12, 4]).into(),
+        Some(items) => {
+            let mut col = Column::new().spacing(2);
+            for a in items {
+                let mut r = row![
+                    icon(Icon::File, 14.0, if a.mime_match { theme::now().accent } else { theme::now().ink2 }),
+                    text(a.name.as_str()).size(theme::TEXT_BODY).wrapping(Wrapping::None).width(Fill),
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center);
+                if a.mime_match {
+                    r = r.push(container(text(tr("Recomendado")).size(theme::TEXT_XS).style(theme::accent)).padding([1, 6]).style(
+                        |t: &Theme| container::Style {
+                            background: Some(theme::alpha(theme::tokens(t).accent, 0.14).into()),
+                            border: iced::border::rounded(5),
+                            ..Default::default()
+                        },
+                    ));
+                }
+                let btn = button(r)
+                    .width(Fill)
+                    .padding([6, 10])
+                    .on_press(Message::OpenWithRun { file: file.to_path_buf(), exec: a.exec.clone() })
+                    .style(|t: &Theme, s| theme::place(t, s, false));
+                col = col.push(btn);
+            }
+            container(scrollable(col).style(theme::scrollbar)).max_height(280.0).into()
+        }
+    };
+
+    let footer = row![
+        button(text(tr("Digitar comando…")).size(theme::TEXT_SM)).on_press(Message::OpenWithManual).padding([6, 12]).style(theme::ghost),
+        space().width(Fill),
+        button(text(tr("Cancelar")).size(theme::TEXT_SM)).on_press(Message::CloseOverlay).padding([6, 12]).style(theme::ghost),
+    ]
+    .align_y(Alignment::Center);
+
+    sheet(column![head, separator(), list, separator(), footer].spacing(12), 480.0)
+}
+
 fn overlay(app: &App) -> Option<Element<'_, Message>> {
     // entrada: o véu escurece e o cartão sobe alguns pixels até o lugar
     let t = app.motion.overlay(Instant::now());
@@ -1113,6 +1184,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         Overlay::Settings { tab } => settings_view::sheet(*tab, app.window),
         Overlay::Properties { path, props, preview } => props_view::sheet(path, props.as_deref(), preview.as_ref()),
         Overlay::Git => git_view::sheet(app),
+        Overlay::OpenWith { file, apps } => open_with_sheet(file, apps.as_deref()),
         Overlay::Prompt { kind, value } => {
             let input = text_input("", value)
                 .id(PROMPT_INPUT)

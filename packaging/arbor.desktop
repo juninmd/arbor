@@ -9,3 +9,14 @@ Terminal=false
 Categories=System;FileTools;FileManager;Utility;
 MimeType=inode/directory;
 StartupWMClass=arbor
+Actions=NewWindow;Home;
+
+[Desktop Action NewWindow]
+Name=New Window
+Name[pt_BR]=Nova janela
+Exec=env ARBOR_MULTI=1 arbor
+
+[Desktop Action Home]
+Name=Home Folder
+Name[pt_BR]=Pasta pessoal
+Exec=arbor ~

@@ -131,6 +131,8 @@ pub struct App {
     /// Preview em modo bruto (tecla R).
     preview_raw: bool,
     pub details: Option<Details>,
+    /// Renomeação inline na própria lista (`(caminho, texto atual)`).
+    pub inline_rename: Option<(PathBuf, String)>,
     /// Largura do painel de detalhes, ajustável puxando a borda esquerda (gravada nas configurações).
     pub details_w: f32,
     pub motion: motion::Motion,
@@ -550,6 +552,11 @@ pub enum Overlay {
     Jump(jump::Jump),
     /// Painel do repositório Git: branch atual, alterações, worktrees e branches locais.
     Git,
+    /// Diálogo "Abrir com…" nativo para Linux/macOS (`.desktop` / `.app`).
+    OpenWith {
+        file: PathBuf,
+        apps: Option<Vec<crate::open_with::AppEntry>>,
+    },
     /// Pergunta antes do que não tem volta (excluir de vez, esvaziar a Lixeira).
     Confirm {
         text: String,
@@ -598,6 +605,7 @@ impl PromptKind {
 pub const PALETTE_INPUT: &str = "palette-input";
 pub const JUMP_INPUT: &str = "jump-input";
 pub const PROMPT_INPUT: &str = "prompt-input";
+pub const INLINE_RENAME_INPUT: &str = "inline-rename-input";
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -703,7 +711,10 @@ pub enum Message {
         path: PathBuf,
         preview: Preview,
         props: Vec<(String, String)>,
+        link: Option<details::LinkInfo>,
     },
+    /// Navega até o destino de um link simbólico (ou à pasta que o contém).
+    GoToLinkTarget(PathBuf),
     /// Recalcular "Início" (fixados, frequentes e recentes) e o resultado lido do disco.
     HomeRefresh,
     HomeListed(Vec<Entry>),
@@ -876,6 +887,27 @@ pub enum Message {
     /// Navega até um worktree (na aba atual ou numa aba nova).
     OpenWorktree(PathBuf),
     OpenWorktreeNewTab(PathBuf),
+    /// Ações interativas no painel Git (executadas fora da interface).
+    GitSwitch(String),
+    GitStage {
+        path: String,
+        stage: bool,
+    },
+    GitActionDone(Result<String, String>),
+    GitRefresh,
+    /// Lista de apps carregada para "Abrir com…".
+    OpenWithLoaded {
+        file: PathBuf,
+        apps: Vec<crate::open_with::AppEntry>,
+    },
+    OpenWithRun {
+        file: PathBuf,
+        exec: String,
+    },
+    OpenWithManual,
+    /// Renomeação inline na lista (F2): digitação e confirmação.
+    InlineRenameChanged(String),
+    InlineRenameSubmit,
     DirSizes {
         tab: u64,
         dir: PathBuf,
@@ -953,6 +985,7 @@ impl App {
             play_seq: 0,
             scrubbing: None,
             details: None,
+            inline_rename: None,
             details_w: details::saved_width(),
             sidebar: sidebar::SidebarState::load(),
             motion: Default::default(),
@@ -1840,12 +1873,19 @@ impl App {
                 None => Task::none(),
             },
             Cmd::OpenWith => match self.tab().current().filter(|e| !e.is_dir) {
-                // No Windows o próprio sistema mostra a lista de apps; nos outros, digita-se o programa.
                 Some(e) if cfg!(windows) => match launch::open_with_dialog(&e.path) {
                     Ok(()) => Task::none(),
                     Err(err) => self.notify(err, true),
                 },
-                Some(_) => self.open_prompt(PromptKind::OpenWith, String::new()),
+                Some(e) => {
+                    let file = e.path.clone();
+                    let arg = file.clone();
+                    self.overlay = Overlay::OpenWith { file: file.clone(), apps: None };
+                    Task::perform(
+                        async move { tokio::task::spawn_blocking(move || crate::open_with::discover(&arg)).await.unwrap_or_default() },
+                        move |apps| Message::OpenWithLoaded { file: file.clone(), apps },
+                    )
+                }
                 None => Task::none(),
             },
             Cmd::RunAsAdmin => match self.tab().current().filter(|e| launch::elevatable(&e.path)) {
@@ -2096,6 +2136,12 @@ impl App {
             }
             Cmd::Rename if self.tab().targets().len() > 1 => self.open_prompt(PromptKind::BatchRename, "{name}".into()),
             Cmd::Rename => match self.tab().current() {
+                Some(e) if !self.tab().grid => {
+                    let (path, value, is_dir) = (e.path.clone(), e.name.clone(), e.is_dir);
+                    let end = rename_stem_len(&value, is_dir);
+                    self.inline_rename = Some((path, value));
+                    Task::batch([op::focus(INLINE_RENAME_INPUT), op::select_range(INLINE_RENAME_INPUT, 0, end)])
+                }
                 Some(e) => {
                     let value = e.name.clone();
                     let is_dir = e.is_dir;
@@ -2572,6 +2618,23 @@ impl App {
         Task::batch([op::focus(PROMPT_INPUT), op::select_range(PROMPT_INPUT, 0, end)])
     }
 
+    fn commit_inline_rename(&mut self) -> Task<Message> {
+        let Some((from, raw)) = self.inline_rename.take() else { return Task::none() };
+        let value = raw.trim().to_string();
+        if value.is_empty() {
+            return iced::advanced::widget::operate(focusable::unfocus());
+        }
+        if value.contains(['/', '\\']) {
+            return self.notify("O nome não pode ter barras", true);
+        }
+        let dir = from.parent().map(Path::to_path_buf).unwrap_or_else(|| self.tab().path.clone());
+        let to = dir.join(&value);
+        if to == from {
+            return iced::advanced::widget::operate(focusable::unfocus());
+        }
+        self.start(Op::Rename { from, to })
+    }
+
     fn new_tab(&mut self, pane: usize) -> Task<Message> {
         let path = self.panes[pane].tab().path.clone();
         self.new_tab_at(pane, path)
@@ -2861,7 +2924,7 @@ impl App {
                 }
                 return Task::none();
             }
-            Overlay::Properties { .. } | Overlay::Git => {
+            Overlay::Properties { .. } | Overlay::Git | Overlay::OpenWith { .. } => {
                 if matches!(named, Some(Named::Escape | Named::Enter)) {
                     self.overlay = Overlay::None;
                 }
@@ -2881,6 +2944,24 @@ impl App {
                 };
             }
             Overlay::None => {}
+        }
+
+        // Renomeação inline na lista: Esc cancela, Tab confirma e avança para o próximo item (Shift+Tab volta).
+        if self.inline_rename.is_some() {
+            match named {
+                Some(Named::Escape) => {
+                    self.inline_rename = None;
+                    return iced::advanced::widget::operate(focusable::unfocus());
+                }
+                Some(Named::Tab) => {
+                    let submit = self.commit_inline_rename();
+                    let step = if mods.shift() { -1 } else { 1 };
+                    let mv = self.move_cursor(step, false);
+                    let next = self.run(Cmd::Rename);
+                    return Task::batch([submit, mv, next]);
+                }
+                _ => {}
+            }
         }
 
         // Atalhos do usuário valem antes dos de fábrica. Num campo de texto, só os com Ctrl/Alt ou teclas F.
@@ -3144,6 +3225,65 @@ impl App {
                 self.overlay = Overlay::None;
                 self.new_tab_at(self.active, path)
             }
+            Message::GitSwitch(branch) => {
+                let Some(root) = self.tab().git.as_ref().map(|g| g.root.clone()) else { return Task::none() };
+                let ok_msg = format!("Branch: {branch}");
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || crate::git::switch_branch(&root, &branch))
+                            .await
+                            .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    move |r| Message::GitActionDone(r.map(|()| ok_msg.clone())),
+                )
+            }
+            Message::GitStage { path, stage } => {
+                let Some(root) = self.tab().git.as_ref().map(|g| g.root.clone()) else { return Task::none() };
+                let ok_msg = if stage { format!("Staged: {path}") } else { format!("Unstaged: {path}") };
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || crate::git::set_staged(&root, &path, stage))
+                            .await
+                            .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    move |r| Message::GitActionDone(r.map(|()| ok_msg.clone())),
+                )
+            }
+            Message::GitActionDone(result) => {
+                let id = self.tab().id;
+                let toast = match result {
+                    Ok(msg) => self.notify(msg, false),
+                    Err(e) => self.notify(e, true),
+                };
+                Task::batch([toast, self.scan_repos(id), self.read_branch(id)])
+            }
+            Message::GitRefresh => {
+                let id = self.tab().id;
+                Task::batch([self.scan_repos(id), self.read_branch(id)])
+            }
+            Message::OpenWithLoaded { file, apps } => {
+                if let Overlay::OpenWith { file: cur, apps: slot } = &mut self.overlay {
+                    if *cur == file {
+                        *slot = Some(apps);
+                    }
+                }
+                Task::none()
+            }
+            Message::OpenWithRun { file, exec } => {
+                self.overlay = Overlay::None;
+                match launch::open_with(&exec, &file) {
+                    Ok(()) => Task::none(),
+                    Err(e) => self.notify(e, true),
+                }
+            }
+            Message::OpenWithManual => self.open_prompt(PromptKind::OpenWith, String::new()),
+            Message::InlineRenameChanged(v) => {
+                if let Some((_, cur)) = &mut self.inline_rename {
+                    *cur = v;
+                }
+                Task::none()
+            }
+            Message::InlineRenameSubmit => self.commit_inline_rename(),
             Message::DirSizes { tab, dir, sizes } => self.on_dir_sizes(tab, dir, sizes),
             Message::Dropped(path) => {
                 let dest = self.tab().path.clone();
@@ -3383,7 +3523,18 @@ impl App {
             Message::HeaderMenu => self.open_menu(MenuKind::Columns, None),
             Message::DragOver(target) => self.drag_over(target),
             Message::DragLeave { from, back } => self.drag_leave(from, back),
-            Message::DetailsLoaded { path, preview, props } => self.on_details(path, preview, props),
+            Message::DetailsLoaded { path, preview, props, link } => self.on_details(path, preview, props, link),
+            Message::GoToLinkTarget(target) => {
+                if target.is_dir() {
+                    self.navigate(self.active, target)
+                } else if let Some(parent) = target.parent().map(Path::to_path_buf) {
+                    let active = self.active;
+                    self.panes[active].tab_mut().focus_on_load = vec![target];
+                    self.navigate(active, parent)
+                } else {
+                    self.notify("Destino do link não encontrado", true)
+                }
+            }
             Message::HashFile(path) => self.hash_file(path),
             Message::HomeRefresh => {
                 let mut quick = self.pins.clone();

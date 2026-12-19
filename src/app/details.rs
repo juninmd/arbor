@@ -19,11 +19,38 @@ pub fn saved_width() -> f32 {
     crate::session::setting("details_width").and_then(|v| v.parse::<f32>().ok()).filter(|w| w.is_finite()).unwrap_or(DEFAULT_W).max(MIN_W)
 }
 
+/// Destino de um link simbólico lido fora da interface.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkInfo {
+    /// Caminho cru gravado no link (pode ser relativo).
+    pub target: PathBuf,
+    /// Caminho resolvido a partir da pasta do link.
+    pub resolved: PathBuf,
+    /// `true` quando o destino não existe mais no disco.
+    pub broken: bool,
+    pub is_dir: bool,
+}
+
+/// Lê o destino do link simbólico e checa se ele ainda existe (sempre fora da thread da interface).
+pub fn read_link_info(path: &std::path::Path) -> Option<LinkInfo> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if !meta.file_type().is_symlink() {
+        return None;
+    }
+    let target = std::fs::read_link(path).ok()?;
+    let resolved = if target.is_absolute() { target.clone() } else { path.parent().unwrap_or(std::path::Path::new(".")).join(&target) };
+    let dest_meta = std::fs::metadata(&resolved).ok();
+    let broken = dest_meta.is_none();
+    let is_dir = dest_meta.is_some_and(|m| m.is_dir());
+    Some(LinkInfo { target, resolved, broken, is_dir })
+}
+
 #[derive(Debug, Clone)]
 pub struct Details {
     pub path: PathBuf,
     pub preview: Option<Preview>,
     pub props: Vec<(String, String)>,
+    pub link: Option<LinkInfo>,
     /// `None` antes de pedir; texto "Calculando…" enquanto lê o arquivo.
     pub hash: Option<String>,
 }
@@ -59,7 +86,8 @@ impl App {
                 if !e.is_dir {
                     props.push(("Tamanho".into(), arbor_core::human_size(e.size)));
                 }
-                self.details = Some(Details { path: e.path.clone(), preview: Some(Preview::Other { info: vec![] }), props, hash: None });
+                self.details =
+                    Some(Details { path: e.path.clone(), preview: Some(Preview::Other { info: vec![] }), props, link: None, hash: None });
             }
             return Task::none();
         }
@@ -67,15 +95,15 @@ impl App {
         match (want, &self.details) {
             (Some(w), Some(d)) if d.path == w => Task::none(),
             (Some(w), _) => {
-                self.details = Some(Details { path: w.clone(), preview: None, props: vec![], hash: None });
+                self.details = Some(Details { path: w.clone(), preview: None, props: vec![], link: None, hash: None });
                 let path = w.clone();
                 Task::perform(
                     async move {
-                        tokio::task::spawn_blocking(move || (media::load_preview(&w), props::props(&w)))
+                        tokio::task::spawn_blocking(move || (media::load_preview(&w), props::props(&w), read_link_info(&w)))
                             .await
-                            .unwrap_or_else(|_| (Preview::Error("falhou".into()), vec![]))
+                            .unwrap_or_else(|_| (Preview::Error("falhou".into()), vec![], None))
                     },
-                    move |(preview, props)| Message::DetailsLoaded { path: path.clone(), preview, props },
+                    move |(preview, props, link)| Message::DetailsLoaded { path: path.clone(), preview, props, link },
                 )
             }
             (None, _) => {
@@ -85,10 +113,17 @@ impl App {
         }
     }
 
-    pub(super) fn on_details(&mut self, path: PathBuf, preview: Preview, props: Vec<(String, String)>) -> Task<Message> {
+    pub(super) fn on_details(
+        &mut self,
+        path: PathBuf,
+        preview: Preview,
+        props: Vec<(String, String)>,
+        link: Option<LinkInfo>,
+    ) -> Task<Message> {
         if let Some(d) = self.details.as_mut().filter(|d| d.path == path) {
             d.preview = Some(preview);
             d.props = props;
+            d.link = link;
         }
         Task::none()
     }
@@ -122,5 +157,27 @@ mod tests {
         assert_eq!(clamp_width(900.0, 1280.0), 640.0, "nunca passa da metade da janela");
         assert_eq!(clamp_width(360.0, 1280.0), 360.0);
         assert_eq!(clamp_width(500.0, 300.0), MIN_W, "janela minúscula ainda deixa o mínimo");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reads_valid_and_broken_symlinks() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("alvo.txt");
+        std::fs::write(&file, "ok").unwrap();
+        let ok_link = dir.path().join("link-ok");
+        std::os::unix::fs::symlink("alvo.txt", &ok_link).unwrap();
+        let bad_link = dir.path().join("link-quebrado");
+        std::os::unix::fs::symlink("sumiu.txt", &bad_link).unwrap();
+
+        let info = read_link_info(&ok_link).expect("link válido");
+        assert_eq!(info.target, PathBuf::from("alvo.txt"));
+        assert!(!info.broken);
+        assert!(!info.is_dir);
+
+        let bad = read_link_info(&bad_link).expect("link quebrado");
+        assert!(bad.broken);
+
+        assert!(read_link_info(&file).is_none());
     }
 }
