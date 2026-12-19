@@ -52,15 +52,7 @@ pub fn load() -> Vec<PathBuf> {
 pub fn save(recent: &[PathBuf]) {
     let Some(file) = file() else { return };
     let text: String = recent.iter().map(|p| format!("{}\n", p.display())).collect();
-    std::thread::spawn(move || {
-        if let Some(dir) = file.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let tmp = file.with_extension("tmp");
-        if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, &file);
-        }
-    });
+    crate::persist::spawn(file, text);
 }
 
 #[cfg(test)]

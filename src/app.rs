@@ -3622,16 +3622,7 @@ fn load_frecency() -> Frecency {
 /// Grava numa thread à parte (arquivo pequeno, troca atômica).
 fn save_frecency(f: &Frecency) {
     let Some(file) = frecency_file() else { return };
-    let text = f.to_text();
-    std::thread::spawn(move || {
-        if let Some(dir) = file.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let tmp = file.with_extension("tmp");
-        if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, &file);
-        }
-    });
+    crate::persist::spawn(file, f.to_text());
 }
 
 /// Como [`start_dir`], mas lembrando o arquivo pedido para selecioná-lo na pasta.

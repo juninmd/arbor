@@ -105,16 +105,7 @@ impl Session {
     /// Grava numa thread à parte: nunca segura a interface.
     pub fn save(&self) {
         let Some(file) = session_file() else { return };
-        let text = self.to_json();
-        std::thread::spawn(move || {
-            if let Some(dir) = file.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            let tmp = file.with_extension("json.tmp");
-            if std::fs::write(&tmp, text).is_ok() {
-                let _ = std::fs::rename(&tmp, &file);
-            }
-        });
+        crate::persist::spawn(file, self.to_json());
     }
 }
 

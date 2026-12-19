@@ -36,6 +36,7 @@ mod name_index;
 mod network;
 mod open_rules;
 mod palettes;
+mod persist;
 mod pins;
 mod platform;
 mod pointer;
