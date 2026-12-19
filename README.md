@@ -89,15 +89,27 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
   the full list arrives as an immutable snapshot. The list is virtualized: 200k files cost the same as 50.
 * **Beautiful in motion.** *Glass* theme with embedded Sora, Manrope and JetBrains Mono fonts, icons by type (folder,
   image, code, document, audio, video, archive).
-* **Themes:** in three groups. The default is *Fluent Dark* (Windows 11 gray, blue accent; *Fluent Light* is its light
-  pair and what automatic theme uses by day). Glass, with the aurora behind: Arbor, Aurora, Midnight, Graphite, Ocean,
-  Sunset, Crystal and Amethyst. Solid dark: Forest, Obsidian, Dracula and Fluent Dark (default). Light: Dawn, Mint and
-  Fluent Light. Settings saved with the old names keep working. (Theme names in the UI follow the Portuguese catalog:
-  Marinho, Crepúsculo, Cristal, Ametista, Floresta, Obsidiana, Drácula, Alvorada, Menta.) Pick from the palette button
-  in the title bar or the command palette ("Tema: …", "Próximo tema"); it is saved in `~/.config/arbor/settings`.
+* **Themes:** flat, gradient-free colors in three groups. The default is *Fluent Dark* (Windows 11 gray, blue accent;
+  *Fluent Light* is its light pair). Automatic theme follows each OS natively (Windows → Fluent, macOS → Finder, Linux →
+  Adwaita). Solid dark: Arbor, Aurora, Midnight, Graphite, Ocean, Sunset, Crystal, Amethyst, Forest, Obsidian, Dracula,
+  Fluent Dark (default), Finder Dark and Adwaita Dark. Light: Dawn, Mint, Fluent Light, Finder Light and Adwaita Light.
+  Settings saved with the old names keep working. (Theme names in the UI follow the Portuguese catalog: Marinho,
+  Crepúsculo, Cristal, Ametista, Floresta, Obsidiana, Drácula, Alvorada, Menta.) Pick from the palette button in the
+  title bar or the command palette ("Tema: …", "Próximo tema"); it is saved in `~/.config/arbor/settings`.
+
+  | Adwaita Dark (Linux) | Adwaita Light (Linux) |
+  | --- | --- |
+  | ![Adwaita Dark theme](docs/temas/adwaita-escuro.png) | ![Adwaita Light theme](docs/temas/adwaita-claro.png) |
+
+  | Finder Dark (macOS) | Finder Light (macOS) |
+  | --- | --- |
+  | ![Finder Dark theme](docs/temas/finder-escuro.png) | ![Finder Light theme](docs/temas/finder-claro.png) |
 * **Own window**, Windows 11 Explorer style: tabs in the title bar, a strip with address and command bar,
   minimize/maximize/close, drag and resize from the edges (`ARBOR_NATIVE_FRAME=1` brings back the system frame).
-  Optional **vertical tabs** (theme menu or "Abas verticais" in the palette).
+  Optional **vertical tabs** (theme menu or "Abas verticais" in the palette). **Collapsible and resizable sidebar**
+  groups (*Quick access*, *Pinned*, *Saved searches*, *This PC*, *Network & system*), with state saved across sessions.
+
+  ![Collapsible sidebar groups and resized width](docs/visual/barra-lateral-recolhivel.png)
 * **Git in the folder:** in a repository, the bar shows the branch (`main +1 −0`), how many items are modified or
   hidden, and each file gets a mark for its state. `git` runs in the background, only inside repositories, and on
   Windows without opening a terminal window.

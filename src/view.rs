@@ -55,7 +55,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let panes: Element<_> = if app.dual { row![pane(app, 0), separator_v(), pane(app, 1)].into() } else { pane(app, app.active) };
     let mut body = Row::new().height(Fill);
     let side = if app.vertical_tabs { unified_side::slot(app) } else { sidebar_view::sidebar(app) };
-    body = body.push(side).push(separator_v()).push(container(panes).width(Fill).height(Fill));
+    let side_div: Element<_> = if app.vertical_tabs && app.sidebar_hide { separator_v() } else { sidebar_split() };
+    body = body.push(side).push(side_div).push(container(panes).width(Fill).height(Fill));
     // o painel desliza: largura cresce de 0 até a escolhida, com o conteúdo já na largura final (sem refluxo)
     let open = app.motion.details(Instant::now());
     if app.details_on || open > 0.0 {
@@ -1291,6 +1292,16 @@ fn details_split<'a>() -> Element<'a, Message> {
         .style(|t: &Theme| iced::widget::container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
     mouse_area(container(line).center_x(SPLIT_W).height(Fill))
         .on_press(Message::DetailsResizeStart)
+        .interaction(iced::mouse::Interaction::ResizingHorizontally)
+        .into()
+}
+
+/// Filete entre a barra lateral e os arquivos; puxar redimensiona a barra.
+fn sidebar_split<'a>() -> Element<'a, Message> {
+    let line = container(space().width(1).height(Fill))
+        .style(|t: &Theme| iced::widget::container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
+    mouse_area(container(line).center_x(SPLIT_W).height(Fill))
+        .on_press(Message::SidebarResizeStart)
         .interaction(iced::mouse::Interaction::ResizingHorizontally)
         .into()
 }

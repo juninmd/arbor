@@ -89,12 +89,28 @@ Spacedrive: nada de nuvem, sincronização ou tags.
   que 50.
 * **Bonito em movimento.** Tema *Glass* com fontes Sora, Manrope e JetBrains Mono embutidas, ícones por tipo
   (pasta, imagem, código, documento, áudio, vídeo, compactado).
-* **Temas:** em três grupos. O padrão é o *Fluent Escuro* (cinza do Windows 11, acento azul; o *Fluent Claro* é o par claro e é o que o tema automático usa de dia). De vidro, com a aurora atrás: Arbor, Aurora, Meia-noite, Grafite, Marinho, Crepúsculo, Cristal e Ametista. Escuros sólidos: Floresta, Obsidiana, Drácula e Fluent Escuro (padrão). Claros: Alvorada, Menta e Fluent Claro. As configurações salvas com os nomes antigos continuam valendo.
+* **Temas:** cores sólidas e sem gradientes em três grupos. O padrão é o *Fluent Escuro* (cinza do Windows 11, acento azul;
+  o *Fluent Claro* é o par claro). O tema automático segue o visual nativo de cada sistema (Windows → Fluent, macOS →
+  Finder, Linux → Adwaita). Escuros: Arbor, Aurora, Meia-noite, Grafite, Marinho, Crepúsculo, Cristal, Ametista,
+  Floresta, Obsidiana, Drácula, Fluent Escuro (padrão), Finder Escuro e Adwaita Escuro. Claros: Alvorada, Menta,
+  Fluent Claro, Finder Claro e Adwaita Claro. As configurações salvas com os nomes antigos continuam valendo.
   Escolha pelo botão de paleta na barra de título ou pela paleta de comandos ("Tema: …", "Próximo tema"); fica
   salvo em `~/.config/arbor/settings`.
+
+  | Adwaita Escuro (Linux) | Adwaita Claro (Linux) |
+  | --- | --- |
+  | ![Tema Adwaita Escuro](docs/temas/adwaita-escuro.png) | ![Tema Adwaita Claro](docs/temas/adwaita-claro.png) |
+
+  | Finder Escuro (macOS) | Finder Claro (macOS) |
+  | --- | --- |
+  | ![Tema Finder Escuro](docs/temas/finder-escuro.png) | ![Tema Finder Claro](docs/temas/finder-claro.png) |
 * **Janela própria**, no jeito do Explorer do Windows 11: abas na barra de título, faixa com endereço e barra de
   comandos, minimizar/maximizar/fechar, arrastar e redimensionar pelas bordas (`ARBOR_NATIVE_FRAME=1` volta para
-  a moldura do sistema). **Abas verticais** opcionais (menu do tema ou "Abas verticais" na paleta).
+  a moldura do sistema). **Abas verticais** opcionais (menu do tema ou "Abas verticais" na paleta). **Grupos da barra
+  lateral recolhíveis e largura ajustável** (*Acesso rápido*, *Fixados*, *Buscas salvas*, *Este Computador*, *Rede e
+  sistema*), lembrando o estado entre sessões.
+
+  ![Barra lateral com grupos recolhidos e largura ajustada](docs/visual/barra-lateral-recolhivel.png)
 * **Git na pasta:** em pastas de um repositório, a barra mostra a branch (`main +1 −0`), quantos itens estão modificados ou ocultos, e cada arquivo ganha a marca do seu estado. O `git` roda em segundo plano, só dentro de repositórios, e no Windows sem abrir janela de terminal.
 
   ![Pasta de um repositório git com branch, contagem de mudanças e marcas por arquivo](docs/git.png)

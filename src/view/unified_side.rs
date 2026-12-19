@@ -5,10 +5,9 @@ use super::{chrome_view, place_icon, sidebar_view};
 use crate::app::{App, Message, RAIL_W};
 use crate::commands::Cmd;
 use crate::computer;
-use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
-use iced::widget::{button, column, container, mouse_area, row, scrollable, space, text, tooltip, Column};
-use iced::{Alignment, Color, Element, Fill, Length, Padding, Shadow, Theme, Vector};
+use iced::widget::{button, column, container, mouse_area, row, scrollable, text, tooltip, Column};
+use iced::{Alignment, Color, Element, Fill, Length, Shadow, Theme, Vector};
 use std::path::Path;
 
 fn toggle(app: &App, full: bool) -> Element<'_, Message> {
@@ -47,22 +46,16 @@ fn rail_places(app: &App) -> Column<'_, Message> {
     col
 }
 
-fn heading<'a>(label: &'a str) -> Element<'a, Message> {
-    container(text(label).font(theme::UI_BOLD).size(theme::TEXT_XS).style(theme::ink3)).padding(Padding::new(4.0).left(10.0)).into()
-}
-
-/// Coluna completa: cabeçalho com o botão de ocultar, abas, "Nova aba" e a árvore de locais.
+/// Coluna completa: cabeçalho com o botão de ocultar, abas recolhíveis e a árvore de grupos recolhíveis.
 fn full(app: &App) -> Element<'_, Message> {
-    let head = row![heading(tr("Abas")), space().width(Fill), toggle(app, true)].align_y(Alignment::Center);
-    let content = column![
-        head,
-        chrome_view::tab_rows(app, true),
-        chrome_view::new_tab_button(app, true),
-        container(super::separator()).padding([6, 10]),
-        heading(tr("Locais")),
-        sidebar_view::tree(app),
-    ]
-    .spacing(4);
+    use crate::app::SidebarGroup;
+    let tabs_count = app.panes[app.active].tabs.len();
+    let head = row![sidebar_view::group_header(app, SidebarGroup::Tabs, Some(tabs_count)), toggle(app, true)].align_y(Alignment::Center);
+    let mut content = Column::new().spacing(4).push(head);
+    if !app.sidebar.is_collapsed(SidebarGroup::Tabs) {
+        content = content.push(chrome_view::tab_rows(app, true)).push(chrome_view::new_tab_button(app, true));
+    }
+    content = content.push(container(super::separator()).padding([6, 10])).push(sidebar_view::tree(app));
     container(scrollable(content).height(Fill).style(theme::scrollbar)).padding([10, 6]).width(app.open_side_w()).height(Fill).into()
 }
 
