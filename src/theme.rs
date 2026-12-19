@@ -157,6 +157,8 @@ pub fn alpha(c: Color, a: f32) -> Color {
 
 pub const R_ROW: f32 = 10.0;
 pub const R_CHIP: f32 = 8.0;
+pub const R_BAR: f32 = 12.0;
+pub const R_PILL: f32 = 10.0;
 
 // ---------- estilos ----------
 
@@ -185,26 +187,89 @@ pub fn surface(t: &Theme) -> container::Style {
 /// Barra de título própria (janela sem moldura do sistema): mais escura que a faixa das abas.
 pub fn titlebar(t: &Theme) -> container::Style {
     let k = tokens(t);
-    container::Style { background: Some(alpha(k.void, 0.55).into()), text_color: Some(k.ink), ..Default::default() }
+    container::Style {
+        background: Some(alpha(k.void, 0.62).into()),
+        text_color: Some(k.ink),
+        border: Border { color: alpha(k.stroke, k.stroke.a * 0.6), width: 0.0, radius: 0.0.into() },
+        ..Default::default()
+    }
 }
 
-/// Aba no estilo do Explorer do Windows 11: cantos de cima arredondados e, ativa, a cor da faixa abaixo.
+/// Cápsula arredondada para agrupar botões da barra (navegação, ações rápidas, alternador de modo).
+pub fn bar_group(t: &Theme) -> container::Style {
+    let k = tokens(t);
+    container::Style {
+        background: Some(alpha(k.ink, 0.045).into()),
+        border: Border { color: alpha(k.stroke, k.stroke.a * 0.9), width: 1.0, radius: R_BAR.into() },
+        ..Default::default()
+    }
+}
+
+/// Pílula da barra de endereço que envolve os degraus do caminho.
+pub fn address_bar(t: &Theme, pulse: f32) -> container::Style {
+    let k = tokens(t);
+    let glow = (1.0 - pulse).clamp(0.0, 1.0);
+    container::Style {
+        background: Some(alpha(k.ink, 0.04 + 0.03 * glow).into()),
+        border: Border {
+            color: if glow > 0.01 { alpha(k.accent, 0.22 + 0.35 * glow) } else { k.stroke },
+            width: 1.0,
+            radius: R_BAR.into(),
+        },
+        ..Default::default()
+    }
+}
+
+/// Selo arredondado do logo do arbor na barra de título, tingido pela cor de acento do tema.
+pub fn logo_badge(t: &Theme, status: button::Status, open: bool) -> button::Style {
+    let k = tokens(t);
+    let hot = open || matches!(status, button::Status::Hovered | button::Status::Pressed);
+    let bg_a = if open {
+        0.22
+    } else if status == button::Status::Pressed {
+        0.20
+    } else if status == button::Status::Hovered {
+        0.15
+    } else {
+        0.10
+    };
+    let border_a = if open {
+        0.55
+    } else if hot {
+        0.38
+    } else {
+        0.22
+    };
+    button::Style {
+        background: Some(alpha(k.accent, bg_a).into()),
+        text_color: if hot { k.ink } else { k.ink2 },
+        border: Border { color: alpha(k.accent, border_a), width: 1.0, radius: 11.0.into() },
+        ..Default::default()
+    }
+}
+
+/// Aba flutuante arredondada da barra de título (e das abas de Configurações).
 pub fn win_tab(t: &Theme, status: button::Status, selected: bool) -> button::Style {
     let k = tokens(t);
+    let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
     let background = if selected {
         Some(k.surface.into())
-    } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-        Some(k.glass_hi.into())
+    } else if hot {
+        Some(alpha(k.ink, 0.07).into())
     } else {
-        None
+        Some(alpha(k.ink, 0.025).into())
+    };
+    let edge = if selected {
+        k.stroke_hi
+    } else if hot {
+        k.stroke
+    } else {
+        Color::TRANSPARENT
     };
     button::Style {
         background,
-        text_color: if selected || status == button::Status::Hovered { k.ink } else { k.ink2 },
-        border: Border {
-            radius: border::Radius { top_left: 9.0, top_right: 9.0, bottom_right: 0.0, bottom_left: 0.0 },
-            ..Default::default()
-        },
+        text_color: if selected || hot { k.ink } else { k.ink2 },
+        border: Border { color: edge, width: 1.0, radius: R_BAR.into() },
         ..Default::default()
     }
 }
@@ -214,7 +279,7 @@ pub fn side_tab(t: &Theme, status: button::Status, selected: bool) -> button::St
     place(t, status, selected)
 }
 
-/// Minimizar, maximizar/restaurar e fechar; fechar fica vermelho no hover/clique, como no Windows 11.
+/// Minimizar, maximizar/restaurar e fechar com hover em pílula arredondada; fechar fica vermelho.
 pub fn window_button(t: &Theme, status: button::Status, close: bool) -> button::Style {
     let k = tokens(t);
     let hovered = status == button::Status::Hovered;
@@ -223,8 +288,8 @@ pub fn window_button(t: &Theme, status: button::Status, close: bool) -> button::
     let background = match (hovered, pressed, close) {
         (true, _, true) => Some(rgb(0xe81123).into()),
         (_, true, true) => Some(rgb(0xc42b1c).into()),
-        (true, _, false) => Some(alpha(k.ink, 0.08).into()),
-        (_, true, false) => Some(alpha(k.ink, 0.14).into()),
+        (true, _, false) => Some(alpha(k.ink, 0.10).into()),
+        (_, true, false) => Some(alpha(k.ink, 0.16).into()),
         _ => None,
     };
     let text_color = if hot && close {
@@ -234,7 +299,7 @@ pub fn window_button(t: &Theme, status: button::Status, close: bool) -> button::
     } else {
         k.ink2
     };
-    button::Style { background, text_color, ..Default::default() }
+    button::Style { background, text_color, border: border::rounded(9), ..Default::default() }
 }
 
 /// Contorno da janela sem moldura: mais claro no escuro, mais escuro no claro, como no Windows 11.
@@ -344,17 +409,17 @@ pub fn place(t: &Theme, status: button::Status, active: bool) -> button::Style {
 pub fn tab(t: &Theme, status: button::Status, selected: bool, pane_active: bool) -> button::Style {
     let k = tokens(t);
     let background = if selected {
-        Some(alpha(k.ink, 0.09).into())
+        Some(alpha(k.ink, 0.10).into())
     } else if status == button::Status::Hovered {
         Some(k.glass_hi.into())
     } else {
         None
     };
-    let underline = if selected { alpha(k.accent, if pane_active { 0.7 } else { 0.25 }) } else { Color::TRANSPARENT };
+    let underline = if selected { alpha(k.accent, if pane_active { 0.72 } else { 0.28 }) } else { Color::TRANSPARENT };
     button::Style {
         background,
         text_color: if selected { k.ink } else { k.ink3 },
-        border: Border { color: underline, width: if selected { 1.0 } else { 0.0 }, radius: 11.0.into() },
+        border: Border { color: underline, width: if selected { 1.0 } else { 0.0 }, radius: R_BAR.into() },
         ..Default::default()
     }
 }
@@ -365,7 +430,7 @@ pub fn ghost(t: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background,
         text_color: if status == button::Status::Hovered { k.ink } else { k.ink2 },
-        border: border::rounded(8),
+        border: border::rounded(R_PILL),
         ..Default::default()
     }
 }
@@ -408,22 +473,13 @@ pub fn toggle(t: &Theme, status: button::Status, on: bool) -> button::Style {
     }
 }
 
-pub fn field(t: &Theme, focused: bool) -> container::Style {
-    let k = tokens(t);
-    container::Style {
-        background: Some(if focused { alpha(k.accent, 0.08) } else { k.glass_hi }.into()),
-        border: Border { color: if focused { alpha(k.accent, 0.5) } else { k.stroke }, width: 1.0, radius: 9.0.into() },
-        ..Default::default()
-    }
-}
-
 pub fn input(t: &Theme, status: iced::widget::text_input::Status) -> iced::widget::text_input::Style {
     use iced::widget::text_input::Status;
     let k = tokens(t);
     let focused = matches!(status, Status::Focused { .. });
     iced::widget::text_input::Style {
         background: Color::TRANSPARENT.into(),
-        border: Border { color: if focused { alpha(k.accent, 0.5) } else { k.stroke }, width: 1.0, radius: 9.0.into() },
+        border: Border { color: if focused { alpha(k.accent, 0.5) } else { k.stroke }, width: 1.0, radius: R_PILL.into() },
         icon: k.ink3,
         placeholder: k.ink3,
         value: k.ink,
@@ -431,18 +487,18 @@ pub fn input(t: &Theme, status: iced::widget::text_input::Status) -> iced::widge
     }
 }
 
-/// Campo de busca/filtro na barra: fundo discreto preenchido, borda definida e anel de foco no acento.
+/// Campo de busca/filtro na barra: pílula arredondada com fundo discreto e anel de foco no acento.
 pub fn search_input(t: &Theme, status: iced::widget::text_input::Status) -> iced::widget::text_input::Style {
     use iced::widget::text_input::Status;
     let k = tokens(t);
     let focused = matches!(status, Status::Focused { .. });
     let hovered = matches!(status, Status::Hovered);
     let bg = if focused {
-        alpha(k.accent, 0.06)
+        alpha(k.accent, 0.08)
     } else if hovered {
-        alpha(k.ink, 0.06)
+        alpha(k.ink, 0.065)
     } else {
-        alpha(k.ink, 0.04)
+        alpha(k.ink, 0.045)
     };
     let edge = if focused {
         alpha(k.accent, 0.65)
@@ -453,7 +509,7 @@ pub fn search_input(t: &Theme, status: iced::widget::text_input::Status) -> iced
     };
     iced::widget::text_input::Style {
         background: bg.into(),
-        border: Border { color: edge, width: 1.0, radius: 8.0.into() },
+        border: Border { color: edge, width: 1.0, radius: R_BAR.into() },
         icon: if focused { k.accent } else { k.ink3 },
         placeholder: k.ink3,
         value: k.ink,
@@ -477,9 +533,9 @@ pub fn latency(t: &Theme, slow: bool) -> container::Style {
     let k = tokens(t);
     let c = if slow { k.warn } else { k.good };
     container::Style {
-        background: Some(alpha(c, 0.09).into()),
+        background: Some(alpha(c, 0.10).into()),
         text_color: Some(c),
-        border: Border { color: alpha(c, 0.28), width: 1.0, radius: 7.0.into() },
+        border: Border { color: alpha(c, 0.30), width: 1.0, radius: R_PILL.into() },
         ..Default::default()
     }
 }
@@ -499,11 +555,11 @@ pub fn pill(color: Color, strong: bool) -> impl Fn(&Theme, button::Status) -> bu
     move |t, status| {
         let k = tokens(t);
         let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
-        let a = if strong { 0.16 } else { 0.07 } + if hot { 0.06 } else { 0.0 };
+        let a = if strong { 0.16 } else { 0.08 } + if hot { 0.07 } else { 0.0 };
         button::Style {
             background: Some(alpha(color, a).into()),
             text_color: k.ink2,
-            border: Border { color: alpha(color, if strong { 0.4 } else { 0.22 }), width: 1.0, radius: 7.0.into() },
+            border: Border { color: alpha(color, if strong { 0.44 } else { 0.26 }), width: 1.0, radius: R_PILL.into() },
             ..Default::default()
         }
     }
@@ -728,7 +784,9 @@ impl Icon {
                 r#"<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>"#
             }
             Icon::Grip => r#"<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>"#,
-            Icon::Logo => "",
+            Icon::Logo => {
+                r#"<circle cx="12" cy="7.5" r="5" fill="currentColor" stroke="none"/><circle cx="7.2" cy="11.2" r="3.4" fill="currentColor" fill-opacity=".82" stroke="none"/><circle cx="16.8" cy="11.2" r="3.4" fill="currentColor" fill-opacity=".82" stroke="none"/><path d="M12 12v9.5M12 16l-2.6-1.8M12 17.5l2.6-2" stroke="currentColor" stroke-width="1.9"/>"#
+            }
         }
     }
 
@@ -740,31 +798,19 @@ impl Icon {
         if let Some((_, h)) = cache.iter().find(|(i, _)| *i == self) {
             return h.clone();
         }
-        let source = if self == Icon::Logo {
-            LOGO_SVG.to_string()
-        } else {
-            format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{}</svg>"#,
-                self.path().replace("currentColor", "black")
-            )
-        };
+        let source = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{}</svg>"#,
+            self.path().replace("currentColor", "black")
+        );
         let h = svg::Handle::from_memory(source.into_bytes());
         cache.push((self, h.clone()));
         h
     }
 }
 
-/// A árvore do protótipo, com o gradiente gelo → íris.
-pub const LOGO_SVG: &str = include_str!("../assets/logo.svg");
-
 /// Ícone tingido com `color` (o SVG é desenhado em preto e recolorido pelo iced).
 pub fn icon<'a, M: 'a>(i: Icon, size: f32, color: Color) -> iced::Element<'a, M> {
-    let s = svg(i.handle()).width(size).height(size);
-    if i == Icon::Logo {
-        s.into()
-    } else {
-        s.style(move |_, _| svg::Style { color: Some(color) }).into()
-    }
+    svg(i.handle()).width(size).height(size).style(move |_, _| svg::Style { color: Some(color) }).into()
 }
 
 #[cfg(test)]

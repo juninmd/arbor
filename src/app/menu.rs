@@ -34,6 +34,7 @@ pub enum MenuKind {
 }
 
 pub struct Menu {
+    pub kind: MenuKind,
     pub at: Point,
     pub items: Vec<Option<Cmd>>,
     /// Pasta ou item sobre o qual o menu foi aberto (fixar, abrir em nova aba).
@@ -285,7 +286,7 @@ impl App {
         };
         let items =
             items.into_iter().filter(|c| !matches!(c, Some(Cmd::Eject | Cmd::Extract)) || c.is_some_and(|c| self.enabled(c))).collect();
-        self.overlay = Overlay::Menu(Menu { at: pointer::get(), items, target, selected: None, sub: None, intent: 0 });
+        self.overlay = Overlay::Menu(Menu { kind, at: pointer::get(), items, target, selected: None, sub: None, intent: 0 });
         Task::none()
     }
 

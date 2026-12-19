@@ -61,57 +61,71 @@ pub fn bar(app: &App) -> Element<'_, Message> {
     if crate::trashbin::is(&app.tab().path) {
         return trash_bar(app);
     }
+    let open_menu = match &app.overlay {
+        crate::app::Overlay::Menu(m) => Some(m.kind),
+        _ => None,
+    };
     let action = |cmd: Cmd| -> Element<'_, Message> {
         let ic = icon_of(cmd).expect("ícone do comando");
         let on = app.enabled(cmd);
-        let color = if on { theme::now().ink2 } else { theme::alpha(theme::now().ink3, 0.5) };
-        let b = button(icon(ic, 15.0, color)).padding([5, 8]).on_press_maybe(on.then_some(Message::Run(cmd))).style(theme::ghost);
+        let color = if on { theme::now().ink2 } else { theme::alpha(theme::now().ink3, 0.45) };
+        let b = button(icon(ic, 14.0, color)).padding([5, 7]).on_press_maybe(on.then_some(Message::Run(cmd))).style(theme::ghost);
         let sc = cmd.shortcut();
         let tip = if sc.is_empty() { cmd.label().to_string() } else { format!("{}  {sc}", cmd.label()) };
         tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
     };
     // em janela estreita o rótulo vira dica: os botões continuam todos visíveis
     let compact = app.window.width < super::COMPACT_WINDOW;
-    let labeled = |ic: Icon, label: &'static str, msg: Option<Message>| -> Element<'_, Message> {
-        let mut content = row![icon(ic, 14.0, theme::now().ink2)].spacing(6).align_y(Alignment::Center);
+    let labeled = |ic: Icon, label: &'static str, msg: Option<Message>, active: bool| -> Element<'_, Message> {
+        let k = theme::now();
+        let ic_color = if active { k.accent } else { k.ink2 };
+        let mut content = row![icon(ic, 14.0, ic_color)].spacing(6).align_y(Alignment::Center);
         if !compact {
             content = content.push(text(label).size(theme::TEXT_BODY).wrapping(Wrapping::None));
         }
-        // como no Explorer: a setinha avisa que o botão abre um menu
+        // como no Explorer: a setinha avisa que o botão abre um menu (e vira para cima quando aberto)
         if matches!(msg, Some(Message::OpenMenu(_))) && !compact {
-            content = content.push(icon(Icon::Down, 10.0, theme::now().ink3));
+            let chev = if active { Icon::Up } else { Icon::Down };
+            content = content.push(icon(chev, 10.0, if active { k.accent } else { k.ink3 }));
         }
-        let b = button(content).padding([5, 9]).on_press_maybe(msg).style(theme::ghost);
+        let b = button(content).padding([5, 10]).on_press_maybe(msg).style(move |t: &Theme, s| theme::place(t, s, active));
         if compact {
             tooltip(b, text(label).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
         } else {
             b.into()
         }
     };
-    let new = labeled(Icon::Plus, tr("Novo"), app.enabled(Cmd::NewFolder).then_some(Message::OpenMenu(MenuKind::New)));
+    let new = labeled(
+        Icon::Plus,
+        tr("Novo"),
+        app.enabled(Cmd::NewFolder).then_some(Message::OpenMenu(MenuKind::New)),
+        open_menu == Some(MenuKind::New),
+    );
+    let quick_actions = container(
+        row![action(Cmd::Cut), action(Cmd::Copy), action(Cmd::Paste), action(Cmd::Rename), action(Cmd::Trash)]
+            .spacing(1)
+            .align_y(Alignment::Center),
+    )
+    .padding([2, 3])
+    .style(theme::bar_group);
+    let more_open = open_menu == Some(MenuKind::Background);
+    let more = button(icon(Icon::More, 15.0, if more_open { theme::now().accent } else { theme::now().ink2 }))
+        .padding([5, 8])
+        .on_press(Message::OpenMenu(MenuKind::Background))
+        .style(move |t: &Theme, s| theme::place(t, s, more_open));
     row![
         new,
-        separator_v(),
-        action(Cmd::Cut),
-        action(Cmd::Copy),
-        action(Cmd::Paste),
-        action(Cmd::Rename),
-        action(Cmd::Trash),
-        separator_v(),
-        labeled(Icon::Sort, tr("Classificar"), Some(Message::OpenMenu(MenuKind::Sort))),
-        labeled(Icon::Eye, tr("Visualizar"), Some(Message::OpenMenu(MenuKind::View))),
-        separator_v(),
-        button(icon(Icon::More, 15.0, theme::now().ink2))
-            .padding([5, 8])
-            .on_press(Message::OpenMenu(MenuKind::Background))
-            .style(theme::ghost),
+        quick_actions,
+        labeled(Icon::Sort, tr("Classificar"), Some(Message::OpenMenu(MenuKind::Sort)), open_menu == Some(MenuKind::Sort)),
+        labeled(Icon::Eye, tr("Visualizar"), Some(Message::OpenMenu(MenuKind::View)), open_menu == Some(MenuKind::View)),
+        more,
         space().width(Fill),
         super::status(app, app.tab()),
-        labeled(Icon::Doc, tr("Detalhes"), Some(Message::Run(Cmd::Details))),
+        labeled(Icon::Doc, tr("Detalhes"), Some(Message::Run(Cmd::Details)), app.details_on),
     ]
-    .spacing(2)
+    .spacing(6)
     .align_y(Alignment::Center)
-    .padding(Padding::from([0, 10]).bottom(4.0))
+    .padding(Padding::from([0, 10]).bottom(7.0))
     .into()
 }
 
@@ -339,11 +353,11 @@ fn trash_bar(app: &App) -> Element<'_, Message> {
     let b = |ic: Icon, cmd: Cmd| -> Element<'_, Message> {
         let content =
             row![icon(ic, 14.0, theme::now().ink2), text(cmd.label()).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
-        button(content).padding([5, 9]).on_press_maybe(app.enabled(cmd).then_some(Message::Run(cmd))).style(theme::ghost).into()
+        button(content).padding([5, 10]).on_press_maybe(app.enabled(cmd).then_some(Message::Run(cmd))).style(theme::ghost).into()
     };
     row![b(Icon::Up, Cmd::Restore), b(Icon::Trash, Cmd::Purge), separator_v(), b(Icon::Trash, Cmd::EmptyTrash)]
-        .spacing(2)
+        .spacing(4)
         .align_y(Alignment::Center)
-        .padding(Padding::from([0, 10]).bottom(4.0))
+        .padding(Padding::from([0, 10]).bottom(7.0))
         .into()
 }

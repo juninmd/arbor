@@ -18,6 +18,10 @@ const SIDEBAR_MS: u64 = 180;
 /// Aba que fecha encolhe; o conteúdo da aba que ficou ativa surge do fundo.
 const CLOSE_MS: u64 = 160;
 const SWITCH_MS: u64 = 140;
+/// Pulso sutil na barra de endereço ao mudar de pasta, no indicador da aba ativa e no modo de visualização.
+const NAV_MS: u64 = 220;
+const TAB_SWITCH_MS: u64 = 180;
+const VIEW_MS: u64 = 180;
 /// ~60 quadros por segundo enquanto alguma animação corre.
 pub const FRAME: Duration = Duration::from_millis(16);
 
@@ -34,6 +38,12 @@ pub struct Motion {
     /// Aba ativa de cada painel e o instante da última troca.
     active_seen: Vec<u64>,
     switched: Option<Instant>,
+    /// Último caminho da aba ativa e quando navegou (pulsa a pílula do endereço).
+    path_seen: Option<std::path::PathBuf>,
+    nav_at: Option<Instant>,
+    /// Último modo (grade ou lista) da aba ativa e quando trocou.
+    grid_seen: Option<bool>,
+    view_at: Option<Instant>,
 }
 
 impl Default for Motion {
@@ -48,6 +58,10 @@ impl Default for Motion {
             tab_closing: Vec::new(),
             active_seen: Vec::new(),
             switched: None,
+            path_seen: None,
+            nav_at: None,
+            grid_seen: None,
+            view_at: None,
         }
     }
 }
@@ -78,7 +92,9 @@ impl Motion {
             || self.sidebar.is_animating(at)
             || self.tab_born.values().any(|b| at.saturating_duration_since(*b) < Duration::from_millis(TAB_MS))
             || self.tab_closing.iter().any(|c| within(c.3, at, CLOSE_MS))
-            || self.switched.is_some_and(|b| within(b, at, SWITCH_MS))
+            || self.switched.is_some_and(|b| within(b, at, SWITCH_MS.max(TAB_SWITCH_MS)))
+            || self.nav_at.is_some_and(|b| within(b, at, NAV_MS))
+            || self.view_at.is_some_and(|b| within(b, at, VIEW_MS))
     }
 
     pub fn set_sidebar(&mut self, open: bool, at: Instant) {
@@ -143,6 +159,43 @@ impl Motion {
         self.switched.map_or(1.0, |b| ease_out(b, at, SWITCH_MS))
     }
 
+    /// 0 → 1 enquanto o indicador de acento da aba ativa se expande ao trocar de aba.
+    pub fn tab_indicator(&self, at: Instant) -> f32 {
+        self.switched.map_or(1.0, |b| ease_out(b, at, TAB_SWITCH_MS))
+    }
+
+    /// Registra o caminho da aba ativa; mudar de pasta dispara um pulso sutil na pílula do endereço.
+    pub fn observe_path(&mut self, path: &std::path::Path, at: Instant) {
+        if let Some(prev) = &self.path_seen {
+            if prev.as_path() != path && !reduced() {
+                self.nav_at = Some(at);
+            }
+        }
+        if self.path_seen.as_deref() != Some(path) {
+            self.path_seen = Some(path.to_path_buf());
+        }
+    }
+
+    /// 0 → 1 enquanto a pílula da barra de endereço assenta após navegar; 1 em repouso.
+    pub fn nav_pulse(&self, at: Instant) -> f32 {
+        self.nav_at.map_or(1.0, |b| ease_out(b, at, NAV_MS))
+    }
+
+    /// Registra o modo lista/grade da aba ativa; alternar dispara um pulso suave no seletor.
+    pub fn observe_view(&mut self, grid: bool, at: Instant) {
+        if let Some(prev) = self.grid_seen {
+            if prev != grid && !reduced() {
+                self.view_at = Some(at);
+            }
+        }
+        self.grid_seen = Some(grid);
+    }
+
+    /// 0 → 1 enquanto o seletor lista/grade assenta após alternar; 1 em repouso.
+    pub fn view_pulse(&self, at: Instant) -> f32 {
+        self.view_at.map_or(1.0, |b| ease_out(b, at, VIEW_MS))
+    }
+
     /// Um diálogo novo (ou de outro tipo) abriu: recomeça a entrada do zero.
     pub fn overlay_opened(&mut self, at: Instant) {
         self.overlay = anim(OVERLAY_MS).go(true, at);
@@ -195,6 +248,12 @@ impl App {
         let ids: Vec<u64> = self.panes.iter().flat_map(|p| p.tabs.iter().map(|t| t.id)).collect();
         self.motion.observe_tabs(&ids, now);
         self.motion.observe_active(self.panes.iter().map(|p| p.tab().id).collect(), now);
+        let (active_path, active_grid) = {
+            let active_tab = self.tab();
+            (active_tab.path.clone(), active_tab.grid)
+        };
+        self.motion.observe_path(&active_path, now);
+        self.motion.observe_view(active_grid, now);
         let notices =
             !self.jobs.is_empty() || !self.cards.items.is_empty() || self.toast.is_some() || !matches!(self.update, UpdateState::Idle);
         self.motion.set_notices(notices, now);
@@ -253,10 +312,31 @@ mod tests {
         let mut m = Motion::default();
         m.observe_active(vec![1], t0);
         assert_eq!(m.content(t0), 1.0);
+        assert_eq!(m.tab_indicator(t0), 1.0);
         m.observe_active(vec![2], t0);
         assert!(reduced() || m.content(t0) < 0.01);
-        let end = t0 + Duration::from_millis(SWITCH_MS + 5);
+        assert!(reduced() || m.tab_indicator(t0) < 0.01);
+        let end = t0 + Duration::from_millis(SWITCH_MS.max(TAB_SWITCH_MS) + 5);
         assert_eq!(m.content(end), 1.0);
+        assert_eq!(m.tab_indicator(end), 1.0);
+        assert!(!m.animating(end));
+    }
+
+    #[test]
+    fn navigating_and_toggling_view_pulse_briefly() {
+        let t0 = Instant::now();
+        let mut m = Motion::default();
+        m.observe_path(std::path::Path::new("/a"), t0);
+        m.observe_view(false, t0);
+        assert_eq!(m.nav_pulse(t0), 1.0, "primeira leitura não anima");
+        assert_eq!(m.view_pulse(t0), 1.0, "primeira leitura não anima");
+        m.observe_path(std::path::Path::new("/b"), t0);
+        m.observe_view(true, t0);
+        assert!(reduced() || m.nav_pulse(t0) < 0.01);
+        assert!(reduced() || m.view_pulse(t0) < 0.01);
+        let end = t0 + Duration::from_millis(NAV_MS.max(VIEW_MS) + 5);
+        assert_eq!(m.nav_pulse(end), 1.0);
+        assert_eq!(m.view_pulse(end), 1.0);
         assert!(!m.animating(end));
     }
 
