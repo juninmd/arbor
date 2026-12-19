@@ -180,6 +180,15 @@ pub fn sheet<'a>(app: &'a App) -> Element<'a, Message> {
             .on_press(Message::Run(Cmd::Terminal))
             .style(theme::ghost),
         )
+        .push(
+            tooltip(
+                button(icon(Icon::Bolt, 13.0, k.ink2)).padding(6).on_press(Message::GitRefresh).style(theme::ghost),
+                text(tr("Atualizar Git")).size(theme::TEXT_SM),
+                tooltip::Position::Bottom,
+            )
+            .padding(6)
+            .style(theme::tooltip),
+        )
         .push(button(icon(Icon::WinClose, 13.0, k.ink2)).padding(6).on_press(Message::CloseOverlay).style(theme::ghost));
 
     let head = row![
@@ -219,7 +228,53 @@ pub fn sheet<'a>(app: &'a App) -> Element<'a, Message> {
         stats = stats.push(badge(format!("{} stash", g.stash), theme::IRIS));
     }
 
-    let mut body = Column::new().spacing(14).push(head).push(stats).push(super::separator());
+    let mut body = Column::new().spacing(12).push(head).push(stats).push(super::separator());
+
+    // Alterações (arquivos modificados/novos com stage/unstage rápido)
+    if !g.changes.is_empty() {
+        let ch_title = row![
+            icon(Icon::Rename, 13.0, k.ink3),
+            text(format!("{} ({})", tr("Alterações"), g.changed())).font(theme::UI_BOLD).size(theme::TEXT_XS).style(theme::ink3),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center);
+        let mut ch_list = Column::new().spacing(2);
+        for cf in g.changes.iter().take(12) {
+            let color = change_color(cf.change);
+            let letter =
+                text(cf.change.letter()).font(theme::MONO).size(theme::TEXT_XS).style(move |_: &Theme| text::Style { color: Some(color) });
+            let toggle_tip = if cf.staged { tr("Remover da preparação") } else { tr("Preparar arquivo") };
+            let toggle_lbl = if cf.staged { "−" } else { "+" };
+            let toggle = tooltip(
+                button(text(toggle_lbl).font(theme::MONO).size(theme::TEXT_SM).style(if cf.staged {
+                    theme::danger
+                } else {
+                    theme::accent
+                }))
+                .padding([1, 7])
+                .on_press(Message::GitStage { path: cf.path.clone(), stage: !cf.staged })
+                .style(theme::ghost),
+                text(toggle_tip).size(theme::TEXT_SM),
+                tooltip::Position::Left,
+            )
+            .padding(6)
+            .style(theme::tooltip);
+            let r = row![
+                container(letter).width(14).align_x(Alignment::Center),
+                text(cf.path.clone()).font(theme::MONO).size(theme::TEXT_XS).wrapping(Wrapping::None).width(Fill),
+                toggle,
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center);
+            ch_list = ch_list.push(container(r).padding([3, 8]).width(Fill).style(move |t: &Theme| container::Style {
+                background: cf.staged.then(|| theme::alpha(theme::tokens(t).good, 0.08).into()),
+                border: iced::border::rounded(6),
+                ..Default::default()
+            }));
+        }
+        let ch_scroll = container(scrollable(ch_list).style(theme::scrollbar)).max_height(140.0);
+        body = body.push(ch_title).push(ch_scroll).push(super::separator());
+    }
 
     // Worktrees
     let wt_title = row![
@@ -307,16 +362,17 @@ pub fn sheet<'a>(app: &'a App) -> Element<'a, Message> {
             if !b.oid.is_empty() {
                 r = r.push(text(b.oid.clone()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3));
             }
-            let row_box = container(r).padding([5, 10]).width(Fill).style(move |t: &Theme| container::Style {
-                background: b.current.then(|| theme::alpha(theme::tokens(t).accent, 0.10).into()),
-                border: iced::border::rounded(7),
-                ..Default::default()
-            });
-            br_list = br_list.push(row_box);
+            let current = b.current;
+            let row_btn = button(r)
+                .padding([5, 10])
+                .width(Fill)
+                .on_press_maybe((!current).then(|| Message::GitSwitch(b.name.clone())))
+                .style(move |t: &Theme, s| theme::place(t, s, current));
+            br_list = br_list.push(row_btn);
         }
-        let br_scroll = container(scrollable(br_list).style(theme::scrollbar)).max_height(240.0);
+        let br_scroll = container(scrollable(br_list).style(theme::scrollbar)).max_height(190.0);
         body = body.push(br_title).push(br_scroll);
     }
 
-    super::sheet(container(body).padding(Padding::new(4.0)), 620.0)
+    super::sheet(container(body).padding(Padding::new(4.0)), 640.0)
 }
