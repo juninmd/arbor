@@ -186,13 +186,13 @@ fn traffic_lights<'a>() -> Element<'a, Message> {
     .into()
 }
 
-fn window_button<'a>(ic: Icon, action: WindowAction, close: bool) -> Element<'a, Message> {
-    button(container(icon(ic, 11.0, theme::now().ink2)).center(Fill))
+fn window_button<'a>(ic: Icon, action: WindowAction, close: bool, tip: &'a str) -> Element<'a, Message> {
+    let b = button(container(icon(ic, 12.0, theme::now().ink2)).center(Fill))
         .width(46)
         .height(TITLE_H)
         .on_press(Message::Window(action))
-        .style(move |t: &Theme, s| theme::window_button(t, s, close))
-        .into()
+        .style(move |t: &Theme, s| theme::window_button(t, s, close));
+    tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip).into()
 }
 
 /// Abas verticais e um painel só: endereço e comandos de navegação dividem a barra de título.
@@ -244,10 +244,11 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
         .push(chrome_button(Icon::Search, Message::Run(Cmd::Palette), tr("Comandos  Ctrl+Shift+P")))
         .push(space().width(6));
     if !mac && crate::window_chrome::custom() {
+        let (max_ic, max_tip) = if app.maximized { (Icon::WinRestore, tr("Restaurar")) } else { (Icon::WinMax, tr("Maximizar")) };
         bar = bar
-            .push(window_button(Icon::WinMin, WindowAction::Minimize, false))
-            .push(window_button(Icon::WinMax, WindowAction::ToggleMaximize, false))
-            .push(window_button(Icon::WinClose, WindowAction::Close, true));
+            .push(window_button(Icon::WinMin, WindowAction::Minimize, false, tr("Minimizar")))
+            .push(window_button(max_ic, WindowAction::ToggleMaximize, false, max_tip))
+            .push(window_button(Icon::WinClose, WindowAction::Close, true, tr("Fechar")));
     }
     let bar = container(bar).height(TITLE_H).width(Fill).style(theme::titlebar);
     // cursor de mão no vazio da barra e botão direito com o menu da janela, como no Windows

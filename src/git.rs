@@ -39,6 +39,23 @@ impl Change {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Worktree {
+    pub path: PathBuf,
+    pub head: String,
+    pub branch: Option<String>,
+    pub bare: bool,
+    pub current: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Branch {
+    pub name: String,
+    pub oid: String,
+    pub current: bool,
+    pub upstream: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GitInfo {
     /// Raiz do repositório, no mesmo "jeito" da pasta aberta (para caminhos relativos).
@@ -56,8 +73,13 @@ pub struct GitInfo {
     pub conflicts: usize,
     pub added_lines: u64,
     pub removed_lines: u64,
+    pub stash: usize,
     /// Endereço web do remoto (origin, ou o primeiro): só http(s), sem usuário nem senha.
     pub remote: Option<String>,
+    /// Todos os worktrees do repositório (`git worktree list --porcelain`).
+    pub worktrees: Vec<Worktree>,
+    /// Branches locais (`git branch --format`).
+    pub branches: Vec<Branch>,
     /// Itens diretos da pasta aberta com mudança (pasta: a pior mudança dentro dela).
     pub children: HashMap<PathBuf, Change>,
 }
@@ -106,6 +128,22 @@ pub fn read(dir: &Path) -> Option<GitInfo> {
     }
     (info.added_lines, info.removed_lines) = parse_numstat(&numstat);
     info.remote = git(&top, &["config", "--get-regexp", r"^remote\..*\.url$"]).and_then(|t| pick_remote(&t));
+    let top_real = if cfg!(unix) { std::fs::canonicalize(&top).unwrap_or_else(|_| top.clone()) } else { top.clone() };
+    info.worktrees = git(&top, &["worktree", "list", "--porcelain"])
+        .map(|t| {
+            let mut wts = parse_worktrees(&t);
+            for wt in &mut wts {
+                let wt_real =
+                    if cfg!(unix) { std::fs::canonicalize(&wt.path).unwrap_or_else(|_| wt.path.clone()) } else { wt.path.clone() };
+                wt.current = wt.path == top || wt_real == top_real;
+            }
+            wts
+        })
+        .unwrap_or_default();
+    info.branches = git(&top, &["branch", "--sort=-HEAD", "--format=%(HEAD)\t%(refname:short)\t%(objectname:short)\t%(upstream:short)"])
+        .map(|t| parse_branches(&t))
+        .unwrap_or_default();
+    info.stash = git(&top, &["stash", "list", "--format=%gd"]).map(|t| t.lines().filter(|l| !l.is_empty()).count()).unwrap_or(0);
     if git_dir != common {
         info.worktree = top.file_name().map(|n| n.to_string_lossy().into_owned());
     }
@@ -237,6 +275,49 @@ fn parse_numstat(text: &str) -> (u64, u64) {
     })
 }
 
+/// Lê a saída de `git worktree list --porcelain`.
+pub fn parse_worktrees(text: &str) -> Vec<Worktree> {
+    let mut out = Vec::new();
+    let mut cur: Option<Worktree> = None;
+    for line in text.lines() {
+        if let Some(p) = line.strip_prefix("worktree ") {
+            if let Some(wt) = cur.take() {
+                out.push(wt);
+            }
+            cur = Some(Worktree { path: PathBuf::from(p), ..Default::default() });
+        } else if let Some(wt) = cur.as_mut() {
+            if let Some(h) = line.strip_prefix("HEAD ") {
+                wt.head = h.chars().take(7).collect();
+            } else if let Some(b) = line.strip_prefix("branch ") {
+                wt.branch = Some(b.strip_prefix("refs/heads/").unwrap_or(b).to_string());
+            } else if line == "bare" {
+                wt.bare = true;
+            }
+        }
+    }
+    if let Some(wt) = cur {
+        out.push(wt);
+    }
+    out
+}
+
+/// Lê a saída de `git branch --format=%(HEAD)\t%(refname:short)\t%(objectname:short)\t%(upstream:short)`.
+pub fn parse_branches(text: &str) -> Vec<Branch> {
+    text.lines()
+        .filter_map(|line| {
+            let mut it = line.split('\t');
+            let head = it.next()?;
+            let name = it.next()?.trim();
+            if name.is_empty() {
+                return None;
+            }
+            let oid = it.next().unwrap_or("").trim().to_string();
+            let up = it.next().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+            Some(Branch { name: name.to_string(), oid, current: head.trim() == "*", upstream: up })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -340,5 +421,45 @@ u UU N... 100644 100644 100644 100644 a b c Cargo.toml\n\
         std::fs::remove_dir_all(&root).ok();
         assert_eq!(linked.branch, "feat");
         assert_eq!(linked.worktree.as_deref(), Some("wt"));
+        assert_eq!(linked.worktrees.len(), 2);
+        assert_eq!(linked.branches.len(), 2);
+        assert!(linked.branches.iter().any(|b| b.name == "feat" && b.current));
+    }
+
+    #[test]
+    fn parses_worktrees_porcelain() {
+        let raw = "\
+worktree /repo
+HEAD 1234567890abcdef
+branch refs/heads/main
+
+worktree /repo-feat
+HEAD fedcba9876543210
+branch refs/heads/feat/ui
+
+worktree /repo-detached
+HEAD 0011223344556677
+detached
+";
+        let wts = parse_worktrees(raw);
+        assert_eq!(wts.len(), 3);
+        assert_eq!(wts[0].path, PathBuf::from("/repo"));
+        assert_eq!(wts[0].branch.as_deref(), Some("main"));
+        assert_eq!(wts[0].head, "1234567");
+        assert_eq!(wts[1].branch.as_deref(), Some("feat/ui"));
+        assert_eq!(wts[2].branch, None);
+        assert_eq!(wts[2].head, "0011223");
+    }
+
+    #[test]
+    fn parses_branches_format() {
+        let raw = "*\tfeat/ui\tabc1234\torigin/feat/ui\n \tmain\tdef5678\torigin/main\n \tlocal-only\t9988776\t\n";
+        let bs = parse_branches(raw);
+        assert_eq!(bs.len(), 3);
+        assert!(bs[0].current);
+        assert_eq!(bs[0].name, "feat/ui");
+        assert_eq!(bs[0].upstream.as_deref(), Some("origin/feat/ui"));
+        assert!(!bs[1].current);
+        assert_eq!(bs[2].upstream, None);
     }
 }

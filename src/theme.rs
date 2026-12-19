@@ -214,16 +214,27 @@ pub fn side_tab(t: &Theme, status: button::Status, selected: bool) -> button::St
     place(t, status, selected)
 }
 
-/// Minimizar, maximizar e fechar; fechar fica vermelho no hover, como no Windows.
+/// Minimizar, maximizar/restaurar e fechar; fechar fica vermelho no hover/clique, como no Windows 11.
 pub fn window_button(t: &Theme, status: button::Status, close: bool) -> button::Style {
     let k = tokens(t);
-    let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
-    let background = match (hot, close) {
-        (true, true) => Some(rgb(0xc42b1c).into()),
-        (true, false) => Some(k.glass_hi.into()),
+    let hovered = status == button::Status::Hovered;
+    let pressed = status == button::Status::Pressed;
+    let hot = hovered || pressed;
+    let background = match (hovered, pressed, close) {
+        (true, _, true) => Some(rgb(0xe81123).into()),
+        (_, true, true) => Some(rgb(0xc42b1c).into()),
+        (true, _, false) => Some(alpha(k.ink, 0.08).into()),
+        (_, true, false) => Some(alpha(k.ink, 0.14).into()),
         _ => None,
     };
-    button::Style { background, text_color: if hot && close { Color::WHITE } else { k.ink2 }, ..Default::default() }
+    let text_color = if hot && close {
+        Color::WHITE
+    } else if hot {
+        k.ink
+    } else {
+        k.ink2
+    };
+    button::Style { background, text_color, ..Default::default() }
 }
 
 /// Contorno da janela sem moldura: mais claro no escuro, mais escuro no claro, como no Windows 11.
@@ -420,6 +431,36 @@ pub fn input(t: &Theme, status: iced::widget::text_input::Status) -> iced::widge
     }
 }
 
+/// Campo de busca/filtro na barra: fundo discreto preenchido, borda definida e anel de foco no acento.
+pub fn search_input(t: &Theme, status: iced::widget::text_input::Status) -> iced::widget::text_input::Style {
+    use iced::widget::text_input::Status;
+    let k = tokens(t);
+    let focused = matches!(status, Status::Focused { .. });
+    let hovered = matches!(status, Status::Hovered);
+    let bg = if focused {
+        alpha(k.accent, 0.06)
+    } else if hovered {
+        alpha(k.ink, 0.06)
+    } else {
+        alpha(k.ink, 0.04)
+    };
+    let edge = if focused {
+        alpha(k.accent, 0.65)
+    } else if hovered {
+        k.stroke_hi
+    } else {
+        k.stroke
+    };
+    iced::widget::text_input::Style {
+        background: bg.into(),
+        border: Border { color: edge, width: 1.0, radius: 8.0.into() },
+        icon: if focused { k.accent } else { k.ink3 },
+        placeholder: k.ink3,
+        value: k.ink,
+        selection: alpha(k.accent, 0.35),
+    }
+}
+
 /// Tecla desenhada (`kbd`), usada na doca de atalhos e nas dicas.
 pub fn kbd(t: &Theme) -> container::Style {
     let k = tokens(t);
@@ -598,6 +639,7 @@ pub enum Icon {
     Link,
     WinMin,
     WinMax,
+    WinRestore,
     WinClose,
     Gear,
     Palette,
@@ -670,9 +712,12 @@ impl Icon {
             Icon::Link => {
                 r#"<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>"#
             }
-            Icon::WinMin => r#"<path d="M4 12h16"/>"#,
-            Icon::WinMax => r#"<rect x="4" y="4" width="16" height="16" rx="2"/>"#,
-            Icon::WinClose => r#"<path d="M5 5l14 14M19 5 5 19"/>"#,
+            Icon::WinMin => r#"<path d="M5 12h14"/>"#,
+            Icon::WinMax => r#"<rect x="4.5" y="4.5" width="15" height="15" rx="2"/>"#,
+            Icon::WinRestore => {
+                r#"<rect x="4" y="8" width="12" height="12" rx="1.8"/><path d="M8.5 8V5.8A1.8 1.8 0 0 1 10.3 4h7.9A1.8 1.8 0 0 1 20 5.8v7.9a1.8 1.8 0 0 1-1.8 1.8H16"/>"#
+            }
+            Icon::WinClose => r#"<path d="M6 6l12 12M18 6 6 18"/>"#,
             Icon::Gear => {
                 r#"<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/><circle cx="12" cy="12" r="6.5"/>"#
             }

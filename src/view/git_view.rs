@@ -1,11 +1,14 @@
-//! Pílulas da barra de comandos (estado git da pasta, itens ocultos) e a marca de alteração de cada item.
+//! Pílulas da barra de comandos (estado git da pasta, itens ocultos), marca de alteração e painel
+//! interativo de Git com resumo, worktrees e branches locais.
 
-use crate::app::{Message, Tab};
+use crate::app::{App, Message, Tab};
 use crate::commands::Cmd;
 use crate::git::{Change, GitInfo};
+use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
-use iced::widget::{button, column, container, row, text, tooltip, Row};
-use iced::{Alignment, Color, Element, Theme};
+use iced::widget::text::Wrapping;
+use iced::widget::{button, column, container, row, scrollable, space, text, tooltip, Column, Row};
+use iced::{Alignment, Color, Element, Fill, Padding, Theme};
 
 /// Cor da marca: novo/adicionado verde, modificado âmbar, renomeado lilás, excluído coral, conflito rosa.
 fn change_color(c: Change) -> Color {
@@ -36,6 +39,12 @@ fn summary(g: &GitInfo) -> Vec<String> {
     if let Some(w) = &g.worktree {
         lines.push(format!("Worktree vinculado \"{w}\""));
     }
+    if g.worktrees.len() > 1 {
+        lines.push(format!("{} worktrees", g.worktrees.len()));
+    }
+    if !g.branches.is_empty() {
+        lines.push(format!("{} branches", g.branches.len()));
+    }
     lines.push(if !g.upstream {
         "Sem branch remota".into()
     } else if g.ahead == 0 && g.behind == 0 {
@@ -55,6 +64,10 @@ fn summary(g: &GitInfo) -> Vec<String> {
         ));
         lines.push(format!("+{} −{} linhas em relação ao último commit", g.added_lines, g.removed_lines));
     }
+    if g.stash > 0 {
+        lines.push(format!("Stash: {}", g.stash));
+    }
+    lines.push(tr("Clique para ver branches e worktrees").into());
     lines
 }
 
@@ -62,7 +75,7 @@ fn colored<'a>(s: String, color: Color) -> Element<'a, Message> {
     text(s).font(theme::MONO).size(theme::TEXT_XS).style(move |_: &Theme| text::Style { color: Some(color) }).into()
 }
 
-/// "⎇ main  ⧉ wt  ↑2 ↓1  +12 −3  6": cabe na barra; o detalhe fica na dica.
+/// "⎇ main  ⧉2  ↑2 ↓1  +12 −3  6": clicável, abre o painel de branches e worktrees.
 pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     let g = tab.git.as_ref()?;
     let ink2 = theme::now().ink2;
@@ -72,12 +85,21 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
         r = r.push(
             row![icon(Icon::Copy, 11.0, ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)].spacing(3).align_y(Alignment::Center),
         );
+    } else if g.worktrees.len() > 1 {
+        r = r.push(
+            row![icon(Icon::Copy, 11.0, ink2), text(g.worktrees.len().to_string()).font(theme::MONO).size(theme::TEXT_XS)]
+                .spacing(3)
+                .align_y(Alignment::Center),
+        );
     }
     if g.ahead > 0 || g.behind > 0 {
         r = r.push(text(format!("↑{} ↓{}", g.ahead, g.behind)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink2));
     }
     if g.added_lines > 0 || g.removed_lines > 0 {
         r = r.push(colored(format!("+{}", g.added_lines), theme::MINT)).push(colored(format!("−{}", g.removed_lines), theme::CORAL));
+    }
+    if g.stash > 0 {
+        r = r.push(colored(format!("⚑{}", g.stash), theme::IRIS));
     }
     let n = g.changed();
     if n > 0 {
@@ -88,7 +110,7 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
             ..Default::default()
         }));
     }
-    let b = button(r).padding([3, 9]).style(theme::pill(theme::CORAL, false));
+    let b = button(r).padding([3, 9]).on_press(Message::GitOpen).style(theme::pill(theme::CORAL, false));
     Some(tip(b, summary(g)))
 }
 
@@ -96,7 +118,7 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
 pub fn remote<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     let url = tab.git.as_ref()?.remote.as_deref()?;
     let label = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let content = row![icon(Icon::Link, 12.0, theme::now().ink2), text(super::shorten(label, 34)).size(theme::TEXT_SM)]
+    let content = row![icon(Icon::Link, 12.0, theme::now().accent), text(super::shorten(label, 34)).size(theme::TEXT_SM)]
         .spacing(5)
         .align_y(Alignment::Center);
     let b = button(content).padding([3, 9]).on_press(Message::Run(Cmd::OpenRemote)).style(theme::pill(theme::now().accent, false));
@@ -114,4 +136,187 @@ pub fn hidden<'a>(tab: &Tab, showing: bool) -> Option<Element<'a, Message>> {
     let b = button(content).padding([3, 9]).on_press(Message::Run(Cmd::ToggleHidden)).style(theme::pill(theme::now().accent, showing));
     let what = if showing { "Esconder os itens ocultos" } else { "Mostrar os itens ocultos" };
     Some(tip(b, vec![format!("{what}  {}", Cmd::ToggleHidden.shortcut())]))
+}
+
+fn badge<'a>(label: String, color: Color) -> Element<'a, Message> {
+    container(text(label).font(theme::MONO).size(theme::TEXT_XS).style(move |_: &Theme| text::Style { color: Some(color) }))
+        .padding([2, 7])
+        .style(move |_: &Theme| container::Style {
+            background: Some(theme::alpha(color, 0.14).into()),
+            border: iced::Border { color: theme::alpha(color, 0.30), width: 1.0, radius: 6.0.into() },
+            ..Default::default()
+        })
+        .into()
+}
+
+/// Painel interativo de Git: resumo da branch, worktrees clicáveis e branches locais.
+pub fn sheet<'a>(app: &'a App) -> Element<'a, Message> {
+    let tab = app.tab();
+    let Some(g) = tab.git.as_ref() else {
+        return super::sheet(text(tr("Nenhum repositório Git aberto")).size(theme::TEXT_BODY), 520.0);
+    };
+    let k = theme::now();
+    let repo_name = g.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| g.root.display().to_string());
+
+    let mut actions = Row::new().spacing(6).align_y(Alignment::Center);
+    if g.remote.is_some() {
+        actions = actions.push(
+            button(
+                row![icon(Icon::Link, 13.0, k.accent), text(tr("Abrir remoto")).size(theme::TEXT_SM)].spacing(6).align_y(Alignment::Center),
+            )
+            .padding([5, 10])
+            .on_press(Message::Run(Cmd::OpenRemote))
+            .style(theme::pill(k.accent, false)),
+        );
+    }
+    actions = actions
+        .push(
+            button(
+                row![icon(Icon::Terminal, 13.0, k.ink2), text(tr("Abrir terminal")).size(theme::TEXT_SM)]
+                    .spacing(6)
+                    .align_y(Alignment::Center),
+            )
+            .padding([5, 10])
+            .on_press(Message::Run(Cmd::Terminal))
+            .style(theme::ghost),
+        )
+        .push(button(icon(Icon::WinClose, 13.0, k.ink2)).padding(6).on_press(Message::CloseOverlay).style(theme::ghost));
+
+    let head = row![
+        icon(Icon::Branch, 18.0, theme::CORAL),
+        column![
+            text(g.branch.clone()).font(theme::DISPLAY).size(theme::TEXT_TITLE),
+            text(repo_name).size(theme::TEXT_XS).font(theme::MONO).style(theme::ink3),
+        ]
+        .spacing(2),
+        space().width(Fill),
+        actions,
+    ]
+    .spacing(10)
+    .align_y(Alignment::Center);
+
+    let mut stats = Row::new().spacing(6).align_y(Alignment::Center);
+    if g.upstream {
+        stats = stats.push(badge(format!("↑{} ↓{}", g.ahead, g.behind), k.accent));
+    }
+    if g.added_lines > 0 || g.removed_lines > 0 {
+        stats = stats.push(badge(format!("+{}", g.added_lines), theme::MINT));
+        stats = stats.push(badge(format!("−{}", g.removed_lines), theme::CORAL));
+    }
+    if g.staged > 0 {
+        stats = stats.push(badge(format!("{} staged", g.staged), theme::MINT));
+    }
+    if g.unstaged > 0 {
+        stats = stats.push(badge(format!("{} mod", g.unstaged), theme::AMBER));
+    }
+    if g.untracked > 0 {
+        stats = stats.push(badge(format!("{} new", g.untracked), theme::IRIS));
+    }
+    if g.conflicts > 0 {
+        stats = stats.push(badge(format!("{}!", g.conflicts), theme::ROSE));
+    }
+    if g.stash > 0 {
+        stats = stats.push(badge(format!("{} stash", g.stash), theme::IRIS));
+    }
+
+    let mut body = Column::new().spacing(14).push(head).push(stats).push(super::separator());
+
+    // Worktrees
+    let wt_title = row![
+        icon(Icon::Copy, 13.0, k.ink3),
+        text(format!("{} ({})", tr("Worktrees do repositório"), g.worktrees.len()))
+            .font(theme::UI_BOLD)
+            .size(theme::TEXT_XS)
+            .style(theme::ink3),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+    let mut wt_list = Column::new().spacing(4);
+    for wt in &g.worktrees {
+        let active = wt.current;
+        let label = wt.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| wt.path.display().to_string());
+        let branch_txt = if wt.bare { "bare".to_string() } else { wt.branch.clone().unwrap_or_else(|| format!("@{}", wt.head)) };
+        let mut line = row![
+            icon(Icon::FolderGit, 15.0, if active { k.accent } else { theme::CORAL }),
+            column![
+                row![
+                    text(label).font(theme::UI_BOLD).size(theme::TEXT_BODY).wrapping(Wrapping::None),
+                    text(branch_txt).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink2).wrapping(Wrapping::None),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+                text(wt.path.display().to_string()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3).wrapping(Wrapping::None),
+            ]
+            .spacing(2)
+            .width(Fill)
+            .clip(true),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center);
+        if active {
+            line = line.push(badge(tr("Atual").into(), k.accent));
+        } else {
+            let new_tab = tooltip(
+                button(icon(Icon::Plus, 12.0, k.ink2))
+                    .padding(4)
+                    .on_press(Message::OpenWorktreeNewTab(wt.path.clone()))
+                    .style(theme::ghost),
+                text(tr("Abrir em nova aba")).size(theme::TEXT_SM),
+                tooltip::Position::Top,
+            )
+            .padding(6)
+            .style(theme::tooltip);
+            line = line.push(new_tab);
+        }
+        let btn = button(line)
+            .width(Fill)
+            .padding([7, 10])
+            .on_press(Message::OpenWorktree(wt.path.clone()))
+            .style(move |t: &Theme, s| theme::place(t, s, active));
+        wt_list = wt_list.push(btn);
+    }
+    body = body.push(wt_title).push(wt_list);
+
+    // Branches
+    if !g.branches.is_empty() {
+        body = body.push(super::separator());
+        let br_title = row![
+            icon(Icon::Branch, 13.0, k.ink3),
+            text(format!("{} ({})", tr("Branches locais"), g.branches.len())).font(theme::UI_BOLD).size(theme::TEXT_XS).style(theme::ink3),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center);
+        let mut br_list = Column::new().spacing(2);
+        for b in g.branches.iter().take(40) {
+            let dot = text(if b.current { "●" } else { "○" })
+                .size(10)
+                .style(move |_: &Theme| text::Style { color: Some(if b.current { theme::CORAL } else { k.ink3 }) });
+            let mut r = row![
+                dot,
+                text(b.name.clone())
+                    .font(if b.current { theme::UI_BOLD } else { theme::UI })
+                    .size(theme::TEXT_BODY)
+                    .wrapping(Wrapping::None)
+                    .width(Fill),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center);
+            if let Some(up) = &b.upstream {
+                r = r.push(text(format!("→ {up}")).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3).wrapping(Wrapping::None));
+            }
+            if !b.oid.is_empty() {
+                r = r.push(text(b.oid.clone()).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3));
+            }
+            let row_box = container(r).padding([5, 10]).width(Fill).style(move |t: &Theme| container::Style {
+                background: b.current.then(|| theme::alpha(theme::tokens(t).accent, 0.10).into()),
+                border: iced::border::rounded(7),
+                ..Default::default()
+            });
+            br_list = br_list.push(row_box);
+        }
+        let br_scroll = container(scrollable(br_list).style(theme::scrollbar)).max_height(240.0);
+        body = body.push(br_title).push(br_scroll);
+    }
+
+    super::sheet(container(body).padding(Padding::new(4.0)), 620.0)
 }
