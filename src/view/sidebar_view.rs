@@ -125,33 +125,78 @@ fn rule<'a>() -> Element<'a, Message> {
     container(super::separator()).padding([6, 10]).into()
 }
 
-/// Locais, fixados, Este Computador e Lixeira, em coluna (a barra comum e a unificada embrulham isto).
+/// Cabeçalho clicável que recolhe ou expande um grupo da barra lateral.
+pub(super) fn group_header<'a>(app: &'a App, group: crate::app::SidebarGroup, count: Option<usize>) -> Element<'a, Message> {
+    let collapsed = app.sidebar.is_collapsed(group);
+    let chev = icon(if collapsed { Icon::Right } else { Icon::Down }, 10.0, theme::now().ink3);
+    let label = text(tr(group.label())).font(theme::UI_BOLD).size(theme::TEXT_XS).style(theme::ink3).wrapping(Wrapping::None);
+    let mut r = row![chev, label].spacing(6).align_y(Alignment::Center);
+    if let Some(n) = count.filter(|&n| n > 0 && collapsed) {
+        r = r.push(space().width(Fill)).push(text(n.to_string()).size(theme::TEXT_XS).style(theme::ink3));
+    }
+    button(r).on_press(Message::SidebarToggle(group)).width(Fill).padding([5, 8]).style(theme::ghost).into()
+}
+
+/// Locais, fixados, buscas salvas, Este Computador e Lixeira, todos recolhíveis.
 pub fn tree(app: &App) -> Column<'_, Message> {
-    let mut col = Column::new().spacing(1).push(node(app, crate::home::TITLE.into(), &app.home, Icon::Home, theme::now().hues.ice, 0));
-    for (label, path) in &app.places {
-        let (ic, color) = place_icon(label);
-        col = branch(col, app, label.clone(), path, ic, color, 0);
-    }
-    for path in &app.pins {
-        let label = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
-        col = branch(col, app, label, path, Icon::Pin, theme::now().hues.ice, 0);
-    }
-    for (i, s) in app.searches.iter().enumerate() {
-        col = col.push(saved_search(i, s));
-    }
-    // arrastando uma pasta: alvo para fixá-la logo abaixo dos fixados
-    if let Some((_, _, over)) = app.dragging() {
-        col = col.push(pin_drop(over.is_some_and(crate::pins::is_drop)));
-    }
-    col = col.push(rule()).push(node(app, computer::TITLE.into(), &app.computer, Icon::Drive, theme::now().hues.ice, 0));
-    if app.tree.open.contains(&app.computer) {
-        for d in &app.drives {
-            col = drive(col, app, d);
+    use crate::app::SidebarGroup;
+    let mut col = Column::new().spacing(1);
+
+    // Acesso rápido / Favoritos
+    let places_count = 1 + app.places.len();
+    col = col.push(group_header(app, SidebarGroup::Places, Some(places_count)));
+    if !app.sidebar.is_collapsed(SidebarGroup::Places) {
+        col = col.push(node(app, crate::home::TITLE.into(), &app.home, Icon::Home, theme::now().hues.ice, 0));
+        for (label, path) in &app.places {
+            let (ic, color) = place_icon(label);
+            col = branch(col, app, label.clone(), path, ic, color, 0);
         }
     }
-    col = col.push(node(app, crate::discovery::TITLE.into(), &app.network, Icon::Network, theme::now().hues.iris, 0));
-    if crate::trashbin::SUPPORTED {
-        col = col.push(rule()).push(node(app, crate::trashbin::TITLE.into(), &app.trash, Icon::Trash, theme::now().hues.steel, 0));
+
+    // Fixados (aparece quando há itens fixados ou durante arrasto)
+    let dragging = app.dragging().is_some();
+    if !app.pins.is_empty() || dragging {
+        col = col.push(rule()).push(group_header(app, SidebarGroup::Pins, Some(app.pins.len())));
+        if !app.sidebar.is_collapsed(SidebarGroup::Pins) || dragging {
+            for path in &app.pins {
+                let label = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
+                col = branch(col, app, label, path, Icon::Pin, theme::now().hues.ice, 0);
+            }
+            if let Some((_, _, over)) = app.dragging() {
+                col = col.push(pin_drop(over.is_some_and(crate::pins::is_drop)));
+            }
+        }
+    }
+
+    // Buscas salvas
+    if !app.searches.is_empty() {
+        col = col.push(rule()).push(group_header(app, SidebarGroup::Searches, Some(app.searches.len())));
+        if !app.sidebar.is_collapsed(SidebarGroup::Searches) {
+            for (i, s) in app.searches.iter().enumerate() {
+                col = col.push(saved_search(i, s));
+            }
+        }
+    }
+
+    // Este Computador / Locais (drives)
+    col = col.push(rule()).push(group_header(app, SidebarGroup::Computer, Some(app.drives.len())));
+    if !app.sidebar.is_collapsed(SidebarGroup::Computer) {
+        col = col.push(node(app, computer::TITLE.into(), &app.computer, Icon::Drive, theme::now().hues.ice, 0));
+        if app.tree.open.contains(&app.computer) {
+            for d in &app.drives {
+                col = drive(col, app, d);
+            }
+        }
+    }
+
+    // Rede e sistema (Rede + Lixeira)
+    let sys_count = 1 + usize::from(crate::trashbin::SUPPORTED);
+    col = col.push(rule()).push(group_header(app, SidebarGroup::System, Some(sys_count)));
+    if !app.sidebar.is_collapsed(SidebarGroup::System) {
+        col = col.push(node(app, crate::discovery::TITLE.into(), &app.network, Icon::Network, theme::now().hues.iris, 0));
+        if crate::trashbin::SUPPORTED {
+            col = col.push(node(app, crate::trashbin::TITLE.into(), &app.trash, Icon::Trash, theme::now().hues.steel, 0));
+        }
     }
     col
 }

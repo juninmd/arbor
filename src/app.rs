@@ -22,6 +22,7 @@ pub mod rate;
 mod repos;
 mod select;
 mod settings;
+mod sidebar;
 mod sync_nav;
 mod tab_drag;
 mod tabs;
@@ -34,6 +35,7 @@ pub use drag::{valid_target as drag_valid, Gesture};
 pub use jump::{Jump, JumpKind};
 pub use menu::{submenu_of, Menu, MenuKind, Sub};
 pub use playback::Playing;
+pub use sidebar::SidebarGroup;
 
 use crate::computer::{self, Drive};
 use crate::media::{self, Preview};
@@ -96,6 +98,8 @@ pub struct App {
     /// Barra lateral unificada recolhida em faixa de ícones; abre ao passar o mouse.
     pub sidebar_hide: bool,
     pub sidebar_hover: bool,
+    /// Grupos recolhidos e largura ajustável da barra lateral.
+    pub sidebar: sidebar::SidebarState,
     /// Calcular o tamanho das pastas na coluna Tamanho (ver `folder_sizes`).
     pub folder_sizes: bool,
     pub show_hidden: bool,
@@ -846,6 +850,10 @@ pub enum Message {
     },
     /// Começou a puxar a borda esquerda do painel de detalhes.
     DetailsResizeStart,
+    /// Recolhe ou expande um grupo da barra lateral.
+    SidebarToggle(SidebarGroup),
+    /// Começou a puxar a borda direita da barra lateral.
+    SidebarResizeStart,
     Repos {
         tab: u64,
         dir: PathBuf,
@@ -939,6 +947,7 @@ impl App {
             scrubbing: None,
             details: None,
             details_w: details::saved_width(),
+            sidebar: sidebar::SidebarState::load(),
             motion: Default::default(),
             maximized: false,
             zoom: crate::view_modes::DEFAULT,
@@ -1075,12 +1084,12 @@ impl App {
         }
     }
 
-    /// Largura da barra lateral aberta: mais estreita em janelas pequenas, para sobrar espaço à lista.
+    /// Largura da barra lateral aberta: respeita o tamanho ajustado pelo usuário e cabe na janela.
     pub fn open_side_w(&self) -> f32 {
         if self.window.width < COMPACT_W {
-            SIDEBAR_COMPACT_W
+            sidebar::clamp_width(self.sidebar.width.min(SIDEBAR_COMPACT_W), self.window.width)
         } else {
-            SIDEBAR_W
+            sidebar::clamp_width(self.sidebar.width, self.window.width)
         }
     }
 
@@ -1120,6 +1129,24 @@ impl App {
     fn zoom(&mut self, larger: bool) -> Task<Message> {
         let grid = self.tab().grid;
         let Some(next) = crate::view_modes::step(grid.then_some(self.zoom), larger) else {
+            return if grid { self.run(Cmd::ToggleGrid) } else { Task::none() };
+        };
+        let changed = next != self.zoom;
+        self.zoom = next;
+        if !grid {
+            return self.run(Cmd::ToggleGrid);
+        }
+        if !changed {
+            return Task::none();
+        }
+        let id = self.tab().id;
+        Task::batch([self.reveal_cursor(id), self.request_thumbs(id)])
+    }
+
+    /// Ctrl+Shift+1..8 como no Explorer: troca direto para Ícones extra grandes … Conteúdo.
+    fn set_view_mode(&mut self, mode: Option<usize>) -> Task<Message> {
+        let grid = self.tab().grid;
+        let Some(next) = mode else {
             return if grid { self.run(Cmd::ToggleGrid) } else { Task::none() };
         };
         let changed = next != self.zoom;
@@ -2064,13 +2091,14 @@ impl App {
             Cmd::Rename => match self.tab().current() {
                 Some(e) => {
                     let value = e.name.clone();
-                    self.open_prompt(PromptKind::Rename, value)
+                    let is_dir = e.is_dir;
+                    self.open_prompt_select(PromptKind::Rename, value, is_dir)
                 }
                 None => Task::none(),
             },
-            Cmd::NewFolder => self.open_prompt(PromptKind::NewFolder, "Nova pasta".into()),
-            Cmd::NewTextFile => self.open_prompt(PromptKind::NewFile, "Novo documento de texto.txt".into()),
-            Cmd::NewZip => self.open_prompt(PromptKind::NewFile, "Nova pasta compactada.zip".into()),
+            Cmd::NewFolder => self.open_prompt_select(PromptKind::NewFolder, "Nova pasta".into(), true),
+            Cmd::NewTextFile => self.open_prompt_select(PromptKind::NewFile, "Novo documento de texto.txt".into(), false),
+            Cmd::NewZip => self.open_prompt_select(PromptKind::NewFile, "Nova pasta compactada.zip".into(), false),
             Cmd::CreateShortcut => {
                 let tasks: Vec<_> = self
                     .tab()
@@ -2207,7 +2235,11 @@ impl App {
             | Cmd::ThemeAuroraCanto
             | Cmd::ThemeClaroCanto
             | Cmd::ThemeExplorerClaro
-            | Cmd::ThemeExplorerEscuro => self.set_palette(crate::palettes::Palette::of_cmd(cmd).expect("comando de tema")),
+            | Cmd::ThemeExplorerEscuro
+            | Cmd::ThemeFinderClaro
+            | Cmd::ThemeFinderEscuro
+            | Cmd::ThemeAdwaitaClaro
+            | Cmd::ThemeAdwaitaEscuro => self.set_palette(crate::palettes::Palette::of_cmd(cmd).expect("comando de tema")),
             Cmd::VerticalTabs => {
                 self.vertical_tabs = !self.vertical_tabs;
                 match crate::session::set_setting("vertical_tabs", if self.vertical_tabs { "true" } else { "false" }) {
@@ -2522,6 +2554,15 @@ impl App {
         // No "Ir para" o texto inicial é só o caminho atual: selecionado, o que se digita (ou um prefixo >, ?, @, +) o substitui.
         let select = if kind == PromptKind::GoTo { op::select_all(PROMPT_INPUT) } else { op::move_cursor_to_end(PROMPT_INPUT) };
         Task::batch([op::focus(PROMPT_INPUT), select])
+    }
+
+    /// Abre o prompt selecionando só o nome (sem a extensão), como no Windows Explorer.
+    fn open_prompt_select(&mut self, kind: PromptKind, value: String, is_dir: bool) -> Task<Message> {
+        let end = rename_stem_len(&value, is_dir);
+        self.suggest.items.clear();
+        self.suggest.selected = None;
+        self.overlay = Overlay::Prompt { kind, value };
+        Task::batch([op::focus(PROMPT_INPUT), op::select_range(PROMPT_INPUT, 0, end)])
     }
 
     fn new_tab(&mut self, pane: usize) -> Task<Message> {
@@ -2874,15 +2915,35 @@ impl App {
             Some(Named::F5) if mods.shift() => return self.run(Cmd::CopyToOther),
             Some(Named::F5) => return self.run(Cmd::Refresh),
             Some(Named::F6) if mods.shift() => return self.run(Cmd::MoveToOther),
+            Some(Named::F6) if !captured => return self.run(Cmd::GoTo),
+            Some(Named::F6) => return iced::advanced::widget::operate(focusable::unfocus()),
             Some(Named::F7) => return self.run(Cmd::NewFolder),
             Some(Named::F4) => return self.run(Cmd::GoTo),
             Some(Named::F8) => return self.run(Cmd::Trash),
+            Some(Named::F11) => return window::oldest().and_then(window::toggle_maximize),
             Some(Named::F12) => return self.run(Cmd::ToggleFps),
             _ => {}
         }
         if cmd_mod {
             if let Key::Character(c) = &key {
                 let c = c.to_lowercase();
+                // Windows Explorer: Ctrl+Shift+1..8 escolhem o modo de exibição diretamente.
+                if mods.shift() {
+                    let mode = match c.as_str() {
+                        "1" | "!" => Some(Some(5)),
+                        "2" | "@" => Some(Some(4)),
+                        "3" | "#" => Some(Some(3)),
+                        "4" | "$" => Some(Some(2)),
+                        "5" | "%" => Some(Some(0)),
+                        "6" | "^" => Some(None),
+                        "7" | "&" => Some(Some(1)),
+                        "8" | "*" => Some(Some(crate::view_modes::CONTENT)),
+                        _ => None,
+                    };
+                    if let Some(m) = mode {
+                        return self.set_view_mode(m);
+                    }
+                }
                 let cmd = match (c.as_str(), mods.shift()) {
                     ("p", true) => Some(Cmd::Palette),
                     ("[", _) if mac => Some(Cmd::Back),
@@ -2902,6 +2963,7 @@ impl App {
                     ("e", true) => Some(Cmd::Compress),
                     ("t", true) => Some(Cmd::ReopenTab),
                     ("d", true) => Some(Cmd::DuplicateTab),
+                    ("d", false) if !captured => Some(Cmd::Trash),
                     ("w", false) => Some(Cmd::CloseTab),
                     ("r", false) => Some(Cmd::Refresh),
                     ("l", false) => Some(Cmd::GoTo),
@@ -2956,6 +3018,7 @@ impl App {
             Some(Named::Delete) if trashbin::is(&self.tab().path) => return self.run(Cmd::Purge),
             Some(Named::Delete) => return self.run(Cmd::Trash),
             Some(Named::Tab) => return self.run(Cmd::SwitchPane),
+            Some(Named::Home) if mods.alt() => return self.navigate(self.active, self.home.clone()),
             Some(Named::Home) => return self.move_cursor(isize::MIN, mods.shift()),
             Some(Named::End) => return self.move_cursor(isize::MAX, mods.shift()),
             Some(Named::ArrowLeft) if mods.alt() => return self.run(Cmd::Back),
@@ -3055,6 +3118,8 @@ impl App {
             }
             Message::PropsLoaded { path, preview, props } => self.on_props(path, preview, props),
             Message::DetailsResizeStart => self.details_resize_start(),
+            Message::SidebarToggle(group) => self.toggle_sidebar_group(group),
+            Message::SidebarResizeStart => self.sidebar_resize_start(),
             Message::Repos { tab, dir, repos } => self.on_repos(tab, dir, repos),
             Message::Git { tab, dir, info } => self.on_git(tab, dir, info),
             Message::Branch { tab, dir, branch } => self.on_branch(tab, dir, branch),
@@ -3641,6 +3706,18 @@ fn fail_load(tab: &mut Tab, msg: &str) {
     tab.error = Some(msg.to_string());
 }
 
+/// Comprimento em caracteres do nome sem a extensão (para seleção inicial ao renomear).
+/// Pastas e arquivos ocultos sem outra extensão (ex.: `.gitignore`) selecionam tudo.
+pub(crate) fn rename_stem_len(name: &str, is_dir: bool) -> usize {
+    if is_dir {
+        return name.chars().count();
+    }
+    match name.rfind('.') {
+        Some(dot) if dot > 0 => name[..dot].chars().count(),
+        _ => name.chars().count(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3708,5 +3785,14 @@ mod tests {
         let mut names: Vec<_> = tab.view.iter().map(|&i| tab.entries[i].name.clone()).collect();
         names.sort();
         assert_eq!(names, ["ab.rs", "b.rs", "c.txt"]);
+    }
+
+    #[test]
+    fn selecao_ao_renomear_ignora_extensao() {
+        assert_eq!(rename_stem_len("relatório.pdf", false), 9);
+        assert_eq!(rename_stem_len("arquivo.tar.gz", false), 11);
+        assert_eq!(rename_stem_len(".gitignore", false), 10);
+        assert_eq!(rename_stem_len("README", false), 6);
+        assert_eq!(rename_stem_len("v1.2.3", true), 6);
     }
 }

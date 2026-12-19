@@ -105,6 +105,10 @@ pub enum Cmd {
     ThemeClaroCanto,
     ThemeExplorerClaro,
     ThemeExplorerEscuro,
+    ThemeFinderClaro,
+    ThemeFinderEscuro,
+    ThemeAdwaitaClaro,
+    ThemeAdwaitaEscuro,
     VerticalTabs,
     SidebarAutoHide,
     CopyPath,
@@ -264,6 +268,10 @@ pub const ALL: &[Cmd] = &[
     Cmd::ThemeClaroCanto,
     Cmd::ThemeExplorerClaro,
     Cmd::ThemeExplorerEscuro,
+    Cmd::ThemeFinderClaro,
+    Cmd::ThemeFinderEscuro,
+    Cmd::ThemeAdwaitaClaro,
+    Cmd::ThemeAdwaitaEscuro,
     Cmd::VerticalTabs,
     Cmd::SidebarAutoHide,
     Cmd::CopyPath,
@@ -439,6 +447,10 @@ impl Cmd {
             Cmd::ThemeClaroCanto => "Tema: Menta",
             Cmd::ThemeExplorerClaro => "Tema: Fluent Claro",
             Cmd::ThemeExplorerEscuro => "Tema: Fluent Escuro",
+            Cmd::ThemeFinderClaro => "Tema: Finder Claro",
+            Cmd::ThemeFinderEscuro => "Tema: Finder Escuro",
+            Cmd::ThemeAdwaitaClaro => "Tema: Adwaita Claro",
+            Cmd::ThemeAdwaitaEscuro => "Tema: Adwaita Escuro",
             Cmd::VerticalTabs => "Abas verticais",
             Cmd::SidebarAutoHide => "Ocultar barra lateral automaticamente",
             Cmd::CopyPath => "Copiar caminho",
@@ -610,6 +622,10 @@ impl Cmd {
             | Cmd::ThemeClaroCanto
             | Cmd::ThemeExplorerClaro
             | Cmd::ThemeExplorerEscuro
+            | Cmd::ThemeFinderClaro
+            | Cmd::ThemeFinderEscuro
+            | Cmd::ThemeAdwaitaClaro
+            | Cmd::ThemeAdwaitaEscuro
             | Cmd::VerticalTabs
             | Cmd::SidebarAutoHide => String::new(),
             Cmd::CopyPath => format!("{m}+Shift+C"),

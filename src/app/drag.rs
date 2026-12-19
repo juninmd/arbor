@@ -48,6 +48,11 @@ pub enum Gesture {
         from_x: f32,
         start_w: f32,
     },
+    /// Arrastando a borda direita da barra lateral: puxar para a direita alarga.
+    SidebarResize {
+        from_x: f32,
+        start_w: f32,
+    },
     /// Coordenadas do conteúdo da lista/grade; `start` chega no primeiro movimento.
     Band {
         tab: u64,
@@ -232,6 +237,9 @@ impl App {
             Gesture::DetailsResize { from_x, start_w } => {
                 self.details_w = super::details::clamp_width(*start_w + *from_x - at.x, self.window.width);
             }
+            Gesture::SidebarResize { from_x, start_w } => {
+                self.sidebar.width = super::sidebar::clamp_width(*start_w + at.x - *from_x, self.window.width);
+            }
             _ => {}
         }
         Task::none()
@@ -266,6 +274,7 @@ impl App {
             Gesture::Tab { pane, index, moved, .. } => self.tab_drop(pane, index, moved),
             Gesture::Resize { .. } => self.save_columns(),
             Gesture::DetailsResize { .. } => self.save_details_width(),
+            Gesture::SidebarResize { .. } => self.save_sidebar_width(),
             _ => Task::none(),
         }
     }

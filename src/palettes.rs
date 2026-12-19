@@ -7,10 +7,12 @@ use crate::commands::Cmd;
 use crate::theme::{Tokens, DARK, LIGHT};
 use canto::{AURORA_CANTO, CANTO, CLARO_CANTO, DRACULA, HUECO_MUNDO, NO_BLOBS, VIDRO};
 use iced::Color;
+use os::{ADWAITA_CLARO, ADWAITA_ESCURO, FINDER_CLARO, FINDER_ESCURO};
 use std::sync::atomic::{AtomicU8, Ordering};
 use windows::{EXPLORER_CLARO, EXPLORER_ESCURO};
 
 mod canto;
+mod os;
 mod windows;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -31,10 +33,14 @@ pub enum Palette {
     ExplorerClaro,
     #[default]
     ExplorerEscuro,
+    FinderClaro,
+    FinderEscuro,
+    AdwaitaClaro,
+    AdwaitaEscuro,
 }
 
 /// Na ordem do menu e do "Próximo tema": primeiro os de vidro (com a aurora atrás), depois os sólidos escuros e os claros.
-pub const ALL: [Palette; 15] = [
+pub const ALL: [Palette; 19] = [
     Palette::Arbor,
     Palette::Aurora,
     Palette::Midnight,
@@ -47,9 +53,13 @@ pub const ALL: [Palette; 15] = [
     Palette::HuecoMundo,
     Palette::Dracula,
     Palette::ExplorerEscuro,
+    Palette::FinderEscuro,
+    Palette::AdwaitaEscuro,
     Palette::Light,
     Palette::ClaroCanto,
     Palette::ExplorerClaro,
+    Palette::FinderClaro,
+    Palette::AdwaitaClaro,
 ];
 
 /// Grupo do menu de temas.
@@ -112,6 +122,10 @@ impl Palette {
             Palette::ClaroCanto => "claro-canto",
             Palette::ExplorerClaro => "explorer-claro",
             Palette::ExplorerEscuro => "explorer-escuro",
+            Palette::FinderClaro => "finder-claro",
+            Palette::FinderEscuro => "finder-escuro",
+            Palette::AdwaitaClaro => "adwaita-claro",
+            Palette::AdwaitaEscuro => "adwaita-escuro",
         }
     }
 
@@ -132,12 +146,38 @@ impl Palette {
             Palette::ClaroCanto => "Menta",
             Palette::ExplorerClaro => "Fluent Claro",
             Palette::ExplorerEscuro => "Fluent Escuro",
+            Palette::FinderClaro => "Finder Claro",
+            Palette::FinderEscuro => "Finder Escuro",
+            Palette::AdwaitaClaro => "Adwaita Claro",
+            Palette::AdwaitaEscuro => "Adwaita Escuro",
+        }
+    }
+
+    /// Tema nativo do sistema operacional atual (macOS → Finder, Linux → Adwaita, Windows → Fluent).
+    pub fn native(dark: bool) -> Palette {
+        if cfg!(target_os = "macos") {
+            if dark {
+                Palette::FinderEscuro
+            } else {
+                Palette::FinderClaro
+            }
+        } else if cfg!(target_os = "linux") {
+            if dark {
+                Palette::AdwaitaEscuro
+            } else {
+                Palette::AdwaitaClaro
+            }
+        } else if dark {
+            Palette::ExplorerEscuro
+        } else {
+            Palette::ExplorerClaro
         }
     }
 
     /// Tema escolhido para o claro ou o escuro do sistema (`theme_light` / `theme_dark`).
     pub fn for_system(dark: bool) -> Palette {
-        let (key, fallback) = if dark { ("theme_dark", Palette::ExplorerEscuro) } else { ("theme_light", Palette::ExplorerClaro) };
+        let key = if dark { "theme_dark" } else { "theme_light" };
+        let fallback = Palette::native(dark);
         crate::session::setting(key).and_then(|v| Palette::from_id(&v)).filter(|p| p.is_dark() == dark).unwrap_or(fallback)
     }
 
@@ -155,13 +195,18 @@ impl Palette {
             | Palette::Sunset
             | Palette::Vidro
             | Palette::AuroraCanto => Family::Glass,
-            Palette::Canto | Palette::HuecoMundo | Palette::Dracula | Palette::ExplorerEscuro => Family::Solid,
-            Palette::Light | Palette::ClaroCanto | Palette::ExplorerClaro => Family::Light,
+            Palette::Canto
+            | Palette::HuecoMundo
+            | Palette::Dracula
+            | Palette::ExplorerEscuro
+            | Palette::FinderEscuro
+            | Palette::AdwaitaEscuro => Family::Solid,
+            Palette::Light | Palette::ClaroCanto | Palette::ExplorerClaro | Palette::FinderClaro | Palette::AdwaitaClaro => Family::Light,
         }
     }
 
     pub fn is_dark(self) -> bool {
-        !matches!(self, Palette::Light | Palette::ClaroCanto | Palette::ExplorerClaro)
+        !matches!(self, Palette::Light | Palette::ClaroCanto | Palette::ExplorerClaro | Palette::FinderClaro | Palette::AdwaitaClaro)
     }
 
     pub fn tokens(self) -> Tokens {
@@ -181,6 +226,10 @@ impl Palette {
             Palette::ClaroCanto => CLARO_CANTO,
             Palette::ExplorerClaro => EXPLORER_CLARO,
             Palette::ExplorerEscuro => EXPLORER_ESCURO,
+            Palette::FinderClaro => FINDER_CLARO,
+            Palette::FinderEscuro => FINDER_ESCURO,
+            Palette::AdwaitaClaro => ADWAITA_CLARO,
+            Palette::AdwaitaEscuro => ADWAITA_ESCURO,
         }
     }
 
@@ -219,7 +268,11 @@ impl Palette {
             | Palette::Dracula
             | Palette::ClaroCanto
             | Palette::ExplorerClaro
-            | Palette::ExplorerEscuro => NO_BLOBS,
+            | Palette::ExplorerEscuro
+            | Palette::FinderClaro
+            | Palette::FinderEscuro
+            | Palette::AdwaitaClaro
+            | Palette::AdwaitaEscuro => NO_BLOBS,
             // Os três radial-gradient da skin aurora do canto, nas mesmas posições.
             Palette::AuroraCanto => [
                 (0xff7ad9, 0.08, 0.0, 0.55, 0.30),
@@ -254,6 +307,10 @@ impl Palette {
             Palette::ClaroCanto => Cmd::ThemeClaroCanto,
             Palette::ExplorerClaro => Cmd::ThemeExplorerClaro,
             Palette::ExplorerEscuro => Cmd::ThemeExplorerEscuro,
+            Palette::FinderClaro => Cmd::ThemeFinderClaro,
+            Palette::FinderEscuro => Cmd::ThemeFinderEscuro,
+            Palette::AdwaitaClaro => Cmd::ThemeAdwaitaClaro,
+            Palette::AdwaitaEscuro => Cmd::ThemeAdwaitaEscuro,
         }
     }
 
@@ -308,7 +365,10 @@ mod tests {
     #[test]
     fn padrao_e_o_fluent_do_windows_e_o_automatico_segue_o_sistema() {
         assert_eq!(Palette::default(), Palette::ExplorerEscuro);
-        assert_eq!(Palette::for_system(false), Palette::ExplorerClaro);
+        assert_eq!(Palette::for_system(false), Palette::native(false));
+        assert_eq!(Palette::for_system(true), Palette::native(true));
+        assert!(!Palette::native(false).is_dark());
+        assert!(Palette::native(true).is_dark());
     }
 
     #[test]
