@@ -97,13 +97,6 @@ const GRAPHITE: Tokens = dark_with(0x15171c, 0x262a33, 0x9ad1ff, 0xc9b8ff);
 const OCEAN: Tokens = dark_with(0x021318, 0x0f2e38, 0x6ff0e0, 0x7fb2ff);
 const SUNSET: Tokens = dark_with(0x140a10, 0x34202c, 0xffb38a, 0xff8fc8);
 
-const AURORA_BLOBS: [Blob; 4] = [
-    (0x1fc8ff, 0.17, 0.41, 0.30, 0.6),
-    (0x7b54ff, 0.92, 0.19, 0.28, 0.55),
-    (0xff3f9e, 0.52, 0.93, 0.26, 0.55),
-    (0x13f0b2, -0.10, 0.89, 0.20, 0.50),
-];
-
 impl Palette {
     pub fn id(self) -> &'static str {
         match self {
@@ -234,59 +227,7 @@ impl Palette {
     }
 
     pub fn blobs(self) -> [Blob; 4] {
-        match self {
-            // Arbor: manchas contidas (índigo, azul e verde-água) para um fundo profissional, sem rosa berrante.
-            Palette::Arbor => [
-                (0x4f6bff, 0.15, 0.38, 0.32, 0.30),
-                (0x2dd4bf, 0.94, 0.16, 0.26, 0.20),
-                (0x7c5cff, 0.55, 0.96, 0.28, 0.22),
-                (0x38bdf8, -0.08, 0.90, 0.20, 0.18),
-            ],
-            Palette::Aurora | Palette::Light => AURORA_BLOBS,
-            // Meia-noite: a mesma aurora, bem mais fraca, para telas OLED e ambientes escuros.
-            Palette::Midnight => AURORA_BLOBS.map(|(c, x, y, r, a)| (c, x, y, r, a * 0.35)),
-            Palette::Graphite => [
-                (0x5a6b8c, 0.17, 0.41, 0.30, 0.45),
-                (0x6c6f7d, 0.92, 0.19, 0.28, 0.40),
-                (0x3d4a5e, 0.52, 0.93, 0.26, 0.40),
-                (0x4f5b66, -0.10, 0.89, 0.20, 0.35),
-            ],
-            Palette::Ocean => [
-                (0x00b3c7, 0.17, 0.41, 0.30, 0.70),
-                (0x2a5bd7, 0.92, 0.19, 0.28, 0.65),
-                (0x00e0a4, 0.52, 0.93, 0.26, 0.45),
-                (0x0a7ea8, -0.10, 0.89, 0.20, 0.50),
-            ],
-            Palette::Sunset => [
-                (0xff7a45, 0.17, 0.41, 0.30, 0.42),
-                (0xb03cff, 0.92, 0.19, 0.28, 0.50),
-                (0xff3f7f, 0.52, 0.93, 0.26, 0.55),
-                (0xffc145, -0.10, 0.89, 0.20, 0.30),
-            ],
-            Palette::Canto
-            | Palette::HuecoMundo
-            | Palette::Dracula
-            | Palette::ClaroCanto
-            | Palette::ExplorerClaro
-            | Palette::ExplorerEscuro
-            | Palette::FinderClaro
-            | Palette::FinderEscuro
-            | Palette::AdwaitaClaro
-            | Palette::AdwaitaEscuro => NO_BLOBS,
-            // Os três radial-gradient da skin aurora do canto, nas mesmas posições.
-            Palette::AuroraCanto => [
-                (0xff7ad9, 0.08, 0.0, 0.55, 0.30),
-                (0x8b7bff, 1.0, 0.40, 0.50, 0.30),
-                (0x5eead4, 0.30, 1.0, 0.50, 0.22),
-                (0, 0.0, 0.0, 0.1, 0.0),
-            ],
-            Palette::Vidro => [
-                (0x0a84ff, 0.17, 0.41, 0.30, 0.35),
-                (0xbf5af2, 0.92, 0.19, 0.28, 0.22),
-                (0x64d2ff, 0.52, 0.93, 0.26, 0.18),
-                (0x0a84ff, -0.10, 0.89, 0.20, 0.15),
-            ],
-        }
+        NO_BLOBS
     }
 
     /// Comando da paleta e do menu de temas que escolhe este tema.

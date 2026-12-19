@@ -59,12 +59,9 @@ mod tests {
         let Handle::Rgba { width, height, pixels, .. } = render(Palette::Aurora, 0.5) else { panic!("esperava RGBA") };
         assert_eq!((width, height), (W, H));
         assert!(pixels.chunks(4).all(|p| p[3] == 128));
-        // perto da mancha gelo o azul domina; no canto escuro sobra o fundo
-        let at = |x: u32, y: u32| &pixels[((y * W + x) * 4) as usize..][..3];
-        let ice = at((W as f32 * 0.17) as u32, (H as f32 * 0.41) as u32);
-        assert!(ice[2] > 150 && ice[2] > ice[0]);
-        let corner = at(W / 2, 2);
-        assert!(corner.iter().all(|&c| c < 120));
+        // Sem gradientes: todos os pixels têm exatamente a cor sólida do fundo do tema.
+        let first = &pixels[..3];
+        assert!(pixels.chunks(4).all(|p| &p[..3] == first));
     }
 
     #[test]

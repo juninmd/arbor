@@ -4,7 +4,7 @@
 //! `aurora.rs` e o vidro nativo do sistema (quando há) de `glass.rs`.
 
 use iced::widget::{button, container, svg, text};
-use iced::{border, gradient, Background, Border, Color, Font, Radians, Shadow, Theme, Vector};
+use iced::{border, Background, Border, Color, Font, Shadow, Theme, Vector};
 
 // ---------- fontes (OFL, embutidas em assets/fonts) ----------
 
@@ -160,16 +160,11 @@ pub const R_CHIP: f32 = 8.0;
 
 // ---------- estilos ----------
 
-/// Painel de vidro, como no protótipo: `linear-gradient(140deg, branco 10%, 2,5% aos 55%, 5%)` sobre a
-/// aurora. Encosta nas bordas da janela, então não tem canto arredondado nem sombra; só o filete.
+/// Painel de fundo sólido, sem gradiente. Encosta nas bordas da janela, então não tem canto arredondado nem sombra; só o filete.
 pub fn glass(t: &Theme, active: bool) -> container::Style {
     let k = tokens(t);
-    let g = gradient::Linear::new(Radians(2.44))
-        .add_stop(0.0, k.glass)
-        .add_stop(0.55, alpha(k.glass, k.glass.a * 0.25))
-        .add_stop(1.0, alpha(k.glass, k.glass.a * 0.5));
     container::Style {
-        background: Some(Background::Gradient(g.into())),
+        background: Some(Background::Color(k.glass)),
         text_color: Some(k.ink),
         border: Border {
             color: if active { alpha(k.accent, 0.36) } else { alpha(k.stroke, 0.6) },
@@ -249,9 +244,8 @@ pub fn sheet(t: &Theme) -> container::Style {
     let k = tokens(t);
     // sem desfoque, qualquer transparência deixa a lista de trás misturada com o texto do cartão
     let base = over(k.surface, k.void);
-    let lit = over(alpha(Color::WHITE, if t.extended_palette().is_dark { 0.04 } else { 0.4 }), base);
     container::Style {
-        background: Some(Background::Gradient(gradient::Linear::new(Radians(2.2)).add_stop(0.0, lit).add_stop(1.0, base).into())),
+        background: Some(Background::Color(base)),
         text_color: Some(k.ink),
         border: Border { color: k.stroke_hi, width: 1.0, radius: 20.0.into() },
         // sem sombra: em alguns renderizadores ela é pintada por cima do cartão e o escurece por inteiro; o véu já separa o cartão do fundo
@@ -265,15 +259,12 @@ pub fn scrim(_: &Theme, t: f32) -> container::Style {
     container::Style { background: Some(Color::from_rgba(0.02, 0.03, 0.07, 0.5 * t).into()), ..Default::default() }
 }
 
-/// Linha da lista: a pílula de seleção do protótipo (gradiente gelo → íris) e um contorno para o cursor.
+/// Linha da lista: pílula de seleção sólida e contorno para o cursor.
 pub fn row(t: &Theme, selected: bool, cursor: bool, pane_active: bool) -> container::Style {
     let k = tokens(t);
     let strength = if pane_active { 1.0 } else { 0.45 };
     let background = if selected {
-        let g = gradient::Linear::new(Radians(std::f32::consts::FRAC_PI_2))
-            .add_stop(0.0, alpha(k.accent, 0.24 * strength))
-            .add_stop(1.0, alpha(k.accent2, 0.12 * strength));
-        Some(Background::Gradient(g.into()))
+        Some(Background::Color(alpha(k.accent, 0.18 * strength)))
     } else if cursor {
         Some(k.glass_hi.into())
     } else {
@@ -307,17 +298,14 @@ pub fn hovered(t: &Theme, mut s: container::Style) -> container::Style {
     s
 }
 
-/// Cartão da grade em repouso: gradiente mais claro em cima, filete e sombra curta para descolar da aurora.
+/// Cartão da grade em repouso: superfície sólida, filete e sombra curta.
 pub fn card_rest(t: &Theme) -> container::Style {
     let k = tokens(t);
     // No claro o véu é escuro: mais alfa escureceria o cartão, então só a sombra dá o relevo.
     let dark = t.extended_palette().is_dark;
-    let (top, bottom, shade, edge) = if dark { (1.7, 0.7, 0.16, 1.0) } else { (1.0, 0.8, 0.06, 0.4) };
-    let g = gradient::Linear::new(Radians(std::f32::consts::PI))
-        .add_stop(0.0, alpha(k.glass_hi, (k.glass_hi.a * top).min(1.0)))
-        .add_stop(1.0, alpha(k.glass_hi, k.glass_hi.a * bottom));
+    let (fill, shade, edge) = if dark { (1.2, 0.16, 1.0) } else { (0.9, 0.06, 0.4) };
     container::Style {
-        background: Some(Background::Gradient(g.into())),
+        background: Some(Background::Color(alpha(k.glass_hi, (k.glass_hi.a * fill).min(1.0)))),
         border: Border { color: alpha(k.stroke, k.stroke.a * edge), width: 1.0, radius: R_ROW.into() },
         shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, shade), offset: Vector::new(0.0, 3.0), blur_radius: 10.0 },
         ..Default::default()
@@ -328,10 +316,7 @@ pub fn card_rest(t: &Theme) -> container::Style {
 pub fn place(t: &Theme, status: button::Status, active: bool) -> button::Style {
     let k = tokens(t);
     let background = if active {
-        let g = gradient::Linear::new(Radians(std::f32::consts::FRAC_PI_2))
-            .add_stop(0.0, alpha(k.accent, 0.2))
-            .add_stop(1.0, alpha(k.accent, 0.02));
-        Some(Background::Gradient(g.into()))
+        Some(Background::Color(alpha(k.accent, 0.16)))
     } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
         Some(k.glass_hi.into())
     } else {
@@ -378,11 +363,8 @@ pub fn ghost(t: &Theme, status: button::Status) -> button::Style {
 pub fn primary(t: &Theme, status: button::Status) -> button::Style {
     let k = tokens(t);
     let lift = if status == button::Status::Hovered { 0.1 } else { 0.0 };
-    let g = gradient::Linear::new(Radians(std::f32::consts::FRAC_PI_2))
-        .add_stop(0.0, alpha(k.accent, 0.85 + lift))
-        .add_stop(1.0, alpha(k.accent2, 0.85 + lift));
     button::Style {
-        background: Some(Background::Gradient(g.into())),
+        background: Some(Background::Color(alpha(k.accent, (0.85_f32 + lift).min(1.0)))),
         text_color: rgb(0x060914),
         border: border::rounded(9),
         shadow: Shadow { color: alpha(k.accent, 0.35), offset: Vector::ZERO, blur_radius: 16.0 },
@@ -502,10 +484,9 @@ pub fn tooltip(t: &Theme) -> container::Style {
 
 pub fn progress(t: &Theme) -> iced::widget::progress_bar::Style {
     let k = tokens(t);
-    let g = gradient::Linear::new(Radians(std::f32::consts::FRAC_PI_2)).add_stop(0.0, k.accent).add_stop(1.0, k.accent2);
     iced::widget::progress_bar::Style {
         background: alpha(k.ink, 0.08).into(),
-        bar: Background::Gradient(g.into()),
+        bar: Background::Color(k.accent),
         border: border::rounded(4),
     }
 }
