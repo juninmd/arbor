@@ -204,17 +204,47 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     ]
     .spacing(2);
     let id = tab.id;
+    let narrow = address_width(app) < NARROW_PANE;
+    let has_filter = !tab.filter.is_empty();
+    let filter_pad_right = if has_filter {
+        28.0
+    } else if !narrow {
+        54.0
+    } else {
+        10.0
+    };
     let filter = text_input(tr("Filtrar"), &tab.filter)
         .id(tab.filter_id())
         .on_input(move |value| Message::FilterChanged { tab: id, value })
         .on_submit(Message::FilterSubmit)
         .size(theme::TEXT_BODY)
-        .padding(Padding::from([6, 10]).left(30.0))
+        .padding(Padding::from([6, 10]).left(32.0).right(filter_pad_right))
         .width(filter_width(app, tab))
-        .style(theme::input);
-    let filter =
-        stack![filter, container(icon(Icon::Search, 13.0, theme::now().ink3)).padding(Padding::new(0.0).left(10.0)).center_y(Fill)];
-    let filter = container(filter).height(30);
+        .style(theme::search_input);
+    let search_ic = container(icon(Icon::Search, 13.0, theme::now().ink3)).padding(Padding::new(0.0).left(11.0)).center_y(Fill);
+    let trailing: Element<'a, Message> = if has_filter {
+        let clear = button(icon(Icon::WinClose, 10.0, theme::now().ink3))
+            .padding(4)
+            .on_press(Message::FilterChanged { tab: id, value: String::new() })
+            .style(theme::ghost);
+        container(
+            tooltip(clear, text(tr("Limpar filtro")).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip),
+        )
+        .align_right(Fill)
+        .center_y(Fill)
+        .padding(Padding::new(0.0).right(6.0))
+        .into()
+    } else if !narrow {
+        let sc = if crate::platform::mac() { "⌘F" } else { "Ctrl+F" };
+        container(container(text(sc).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3)).padding([2, 5]).style(theme::kbd))
+            .align_right(Fill)
+            .center_y(Fill)
+            .padding(Padding::new(0.0).right(6.0))
+            .into()
+    } else {
+        space().width(0).into()
+    };
+    let filter = container(stack![filter, search_ic, trailing]).height(32);
     let bar = row![nav, breadcrumbs(app, tab)].spacing(8).align_y(Alignment::Center);
     bar.push(filter).push(view_switch(tab)).padding([6, 10]).into()
 }
@@ -234,10 +264,10 @@ fn address_width(app: &App) -> f32 {
 /// O filtro encolhe quando o painel é apertado, para sobrar lugar para o caminho.
 fn filter_width(app: &App, tab: &Tab) -> f32 {
     match (address_width(app) < NARROW_PANE, tab.filter.is_empty()) {
-        (true, true) => 110.0,
-        (true, false) => 150.0,
-        (false, true) => 150.0,
-        (false, false) => 210.0,
+        (true, true) => 126.0,
+        (true, false) => 165.0,
+        (false, true) => 196.0,
+        (false, false) => 240.0,
     }
 }
 
@@ -577,7 +607,17 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     if tab.nest_ok() {
         line = line.push(nest_lead(tab, e, i));
     }
-    line = line.push(entry_chip(entry_kind(e, drive), 24.0, dim, repo)).push(name).push(git_view::marker(tab, &e.path, e.is_dir));
+    line = line.push(entry_chip(entry_kind(e, drive), 24.0, dim, repo)).push(name);
+    if e.is_link {
+        let badge = container(icon(Icon::Link, 12.0, theme::now().hues.iris)).padding([1, 4]).style(|t: &Theme| container::Style {
+            background: Some(theme::alpha(theme::tokens(t).hues.iris, 0.14).into()),
+            border: iced::border::rounded(5),
+            ..Default::default()
+        });
+        line = line
+            .push(tooltip(badge, text(tr("Link simbólico")).size(theme::TEXT_SM), tooltip::Position::Top).padding(6).style(theme::tooltip));
+    }
+    line = line.push(git_view::marker(tab, &e.path, e.is_dir));
     if cols.shown(Col::Kind) {
         let kind = if drive.is_some() { "Disco".into() } else { kind_label(e) };
         line = line.push(text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3));
@@ -1072,6 +1112,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         Overlay::DiskUsage { dir, nodes } => disk_view::sheet(dir, nodes.as_deref()),
         Overlay::Settings { tab } => settings_view::sheet(*tab, app.window),
         Overlay::Properties { path, props, preview } => props_view::sheet(path, props.as_deref(), preview.as_ref()),
+        Overlay::Git => git_view::sheet(app),
         Overlay::Prompt { kind, value } => {
             let input = text_input("", value)
                 .id(PROMPT_INPUT)
@@ -1477,7 +1518,15 @@ pub(crate) fn drive_look(m: Media) -> (Icon, Color) {
 }
 
 pub fn kind_label(e: &Entry) -> String {
-    if e.is_dir {
+    if e.is_link {
+        if e.is_dir {
+            "Link · Pasta".into()
+        } else if e.ext.is_empty() {
+            "Link simbólico".into()
+        } else {
+            format!("Link · {}", e.ext.to_uppercase())
+        }
+    } else if e.is_dir {
         "Pasta".into()
     } else if e.ext.is_empty() {
         "Arquivo".into()

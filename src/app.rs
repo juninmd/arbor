@@ -548,6 +548,8 @@ pub enum Overlay {
     },
     Menu(Menu),
     Jump(jump::Jump),
+    /// Painel do repositório Git: branch atual, alterações, worktrees e branches locais.
+    Git,
     /// Pergunta antes do que não tem volta (excluir de vez, esvaziar a Lixeira).
     Confirm {
         text: String,
@@ -869,6 +871,11 @@ pub enum Message {
         dir: PathBuf,
         branch: Option<String>,
     },
+    /// Abre o painel de branches e worktrees do repositório da aba ativa.
+    GitOpen,
+    /// Navega até um worktree (na aba atual ou numa aba nova).
+    OpenWorktree(PathBuf),
+    OpenWorktreeNewTab(PathBuf),
     DirSizes {
         tab: u64,
         dir: PathBuf,
@@ -2854,7 +2861,7 @@ impl App {
                 }
                 return Task::none();
             }
-            Overlay::Properties { .. } => {
+            Overlay::Properties { .. } | Overlay::Git => {
                 if matches!(named, Some(Named::Escape | Named::Enter)) {
                     self.overlay = Overlay::None;
                 }
@@ -3123,6 +3130,20 @@ impl App {
             Message::Repos { tab, dir, repos } => self.on_repos(tab, dir, repos),
             Message::Git { tab, dir, info } => self.on_git(tab, dir, info),
             Message::Branch { tab, dir, branch } => self.on_branch(tab, dir, branch),
+            Message::GitOpen => {
+                if self.tab().git.is_some() {
+                    self.overlay = Overlay::Git;
+                }
+                Task::none()
+            }
+            Message::OpenWorktree(path) => {
+                self.overlay = Overlay::None;
+                self.navigate(self.active, path)
+            }
+            Message::OpenWorktreeNewTab(path) => {
+                self.overlay = Overlay::None;
+                self.new_tab_at(self.active, path)
+            }
             Message::DirSizes { tab, dir, sizes } => self.on_dir_sizes(tab, dir, sizes),
             Message::Dropped(path) => {
                 let dest = self.tab().path.clone();
