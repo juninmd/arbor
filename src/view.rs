@@ -164,22 +164,20 @@ fn pane(app: &App, index: usize) -> Element<'_, Message> {
 fn tabs_bar<'a>(app: &App, p: &'a Pane, pane: usize, pane_active: bool) -> Element<'a, Message> {
     let mut r = Row::new().spacing(4).align_y(Alignment::Center);
     let now = Instant::now();
+    let k = theme::now();
     for (i, tab) in p.tabs.iter().enumerate() {
         for (title, frac) in app.motion.closing_at(pane, i, now) {
             r = r.push(chrome_view::ghost(title, frac, 140.0, 30.0));
         }
         let selected = i == p.active;
-        let color = if selected { theme::now().hues.ice } else { theme::now().ink3 };
+        let color = if selected { k.accent } else { k.ink3 };
         let ic = if tab.locked { Icon::Lock } else { Icon::Folder };
         let mut label = row![icon(ic, 14.0, color), text(shorten(&tab.title(), 24)).size(theme::TEXT_SM).wrapping(Wrapping::None)]
             .spacing(7)
             .align_y(Alignment::Center);
         if p.tabs.len() > 1 {
             label = label.push(
-                button(text("×").size(theme::TEXT_BODY))
-                    .padding([0, 5])
-                    .on_press(Message::CloseTabAt { pane, index: i })
-                    .style(theme::ghost),
+                button(icon(Icon::WinClose, 10.0, k.ink3)).padding(3).on_press(Message::CloseTabAt { pane, index: i }).style(theme::ghost),
             );
         }
         let b = button(label)
@@ -187,14 +185,14 @@ fn tabs_bar<'a>(app: &App, p: &'a Pane, pane: usize, pane_active: bool) -> Eleme
             .on_press(Message::SelectTab { pane, index: i })
             .style(move |t: &Theme, s| theme::tab(t, s, selected, pane_active));
         let item = mouse_area(b).on_right_press(Message::TabMenu { pane, index: i });
-        r = r.push(chrome_view::reveal(item, app.motion.tab_open(tab.id, Instant::now()), 140.0, true));
+        r = r.push(chrome_view::reveal(item, app.motion.tab_open(tab.id, now), 140.0, true));
     }
     r = r.push(icon_button(Icon::Plus, Cmd::NewTab, Message::NewTabIn(pane)));
-    container(scrollable(r).direction(thin_horizontal()).style(theme::scrollbar)).padding(Padding::new(8.0).bottom(0.0)).into()
+    container(scrollable(r).direction(thin_horizontal()).style(theme::scrollbar)).padding(Padding::new(8.0).bottom(2.0)).into()
 }
 
 fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
-    let nav = row![
+    let nav_btns = row![
         mouse_area(icon_button(Icon::Left, Cmd::Back, Message::Run(Cmd::Back)))
             .on_right_press(Message::JumpOpen { kind: JumpKind::Back, dir: None }),
         mouse_area(icon_button(Icon::Right, Cmd::Forward, Message::Run(Cmd::Forward)))
@@ -202,7 +200,9 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         icon_button(Icon::Up, Cmd::Up, Message::Run(Cmd::Up)),
         icon_button(Icon::Terminal, Cmd::Terminal, Message::Run(Cmd::Terminal)),
     ]
-    .spacing(2);
+    .spacing(1)
+    .align_y(Alignment::Center);
+    let nav = container(nav_btns).padding([2, 3]).height(34).center_y(34).style(theme::bar_group);
     let id = tab.id;
     let narrow = address_width(app) < NARROW_PANE;
     let has_filter = !tab.filter.is_empty();
@@ -218,7 +218,7 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         .on_input(move |value| Message::FilterChanged { tab: id, value })
         .on_submit(Message::FilterSubmit)
         .size(theme::TEXT_BODY)
-        .padding(Padding::from([6, 10]).left(32.0).right(filter_pad_right))
+        .padding(Padding::from([7, 10]).left(32.0).right(filter_pad_right))
         .width(filter_width(app, tab))
         .style(theme::search_input);
     let search_ic = container(icon(Icon::Search, 13.0, theme::now().ink3)).padding(Padding::new(0.0).left(11.0)).center_y(Fill);
@@ -239,14 +239,14 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         container(container(text(sc).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3)).padding([2, 5]).style(theme::kbd))
             .align_right(Fill)
             .center_y(Fill)
-            .padding(Padding::new(0.0).right(6.0))
+            .padding(Padding::new(0.0).right(7.0))
             .into()
     } else {
         space().width(0).into()
     };
-    let filter = container(stack![filter, search_ic, trailing]).height(32);
+    let filter = container(stack![filter, search_ic, trailing]).height(34);
     let bar = row![nav, breadcrumbs(app, tab)].spacing(8).align_y(Alignment::Center);
-    bar.push(filter).push(view_switch(tab)).padding([6, 10]).into()
+    bar.push(filter).push(view_switch(app, tab)).padding([7, 10]).into()
 }
 
 /// Largura que o painel da aba tem para o endereço.
@@ -278,7 +278,7 @@ fn latency_badge(tab: &Tab) -> Option<Element<'_, Message>> {
     let slow = ms > 150.0;
     let label = format!("{} · {}", human_count(n), fmt_ms(ms));
     let badge = container(text(label).font(theme::MONO).size(theme::TEXT_XS).wrapping(Wrapping::None))
-        .padding([3, 7])
+        .padding([3, 8])
         .style(move |t: &Theme| theme::latency(t, slow));
     Some(
         tooltip(badge, text(tr("Tempo para listar e ordenar esta pasta")).size(theme::TEXT_SM), tooltip::Position::Bottom)
@@ -288,26 +288,40 @@ fn latency_badge(tab: &Tab) -> Option<Element<'_, Message>> {
     )
 }
 
-fn view_switch(tab: &Tab) -> Element<'_, Message> {
-    let seg = |ic: Icon, on: bool| -> Element<'_, Message> {
-        button(icon(ic, 14.0, if on { theme::now().ink } else { theme::now().ink3 }))
-            .padding([5, 7])
+fn view_switch<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
+    let pulse = app.motion.view_pulse(Instant::now());
+    let glow = (1.0 - pulse).clamp(0.0, 1.0);
+    let seg = |ic: Icon, on: bool| -> Element<'a, Message> {
+        let color = if on { theme::now().accent } else { theme::now().ink3 };
+        button(icon(ic, 14.0, color))
+            .padding([5, 8])
             .on_press_maybe((!on).then_some(Message::Run(Cmd::ToggleGrid)))
             .style(move |t: &Theme, s| {
+                let k = theme::tokens(t);
                 let mut st = theme::ghost(t, s);
+                st.border = iced::border::rounded(9);
                 if on {
-                    st.background = Some(theme::alpha(theme::tokens(t).ink, 0.14).into());
+                    st.background = Some(theme::alpha(k.accent, 0.16 + 0.12 * glow).into());
+                    st.border.color = theme::alpha(k.accent, 0.34 + 0.3 * glow);
+                    st.border.width = 1.0;
                 }
                 st
             })
             .into()
     };
-    container(row![seg(Icon::List, !tab.grid), seg(Icon::Grid, tab.grid)].spacing(2)).padding(2).style(|t| theme::field(t, false)).into()
+    container(row![seg(Icon::List, !tab.grid), seg(Icon::Grid, tab.grid)].spacing(2))
+        .padding(3)
+        .height(34)
+        .center_y(34)
+        .style(theme::bar_group)
+        .into()
 }
 
 fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
+    let pulse = app.motion.nav_pulse(Instant::now());
     let mut acc = PathBuf::new();
     let mut segments: Vec<(String, PathBuf)> = Vec::new();
+    let mut fixed = Row::new().spacing(1).align_y(Alignment::Center);
     let mut r = Row::new().spacing(1).align_y(Alignment::Center);
     let in_computer = computer::is(&tab.path);
     // Como no Explorer: todo caminho começa em "Este Computador".
@@ -319,8 +333,8 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     .into_iter()
     .find_map(|(hit, t)| hit.then_some(t))
     {
-        r = r.push(crumb(tab.id, title.into(), tab.path.clone(), true));
-        return container(r).width(Fill).into();
+        fixed = fixed.push(crumb(tab.id, title.into(), tab.path.clone(), true));
+        return container(fixed).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse)).into();
     }
     // Caminhos \\servidor começam em "Rede", como no Explorer.
     let unc = crate::network::server_root(&tab.path).is_some() || crate::network::share_parent(&tab.path).is_some();
@@ -340,21 +354,24 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
         }
         segments.push((label, acc.clone()));
     }
-    // Largura que sobra para os degraus: painel menos botões, filtro, selo de tempo e "Este Computador".
-    // Um painel: a faixa ocupa a janela toda. Dois: cada painel tem a sua metade da área de arquivos.
+    // Largura real que sobra para os degraus: desconta cápsula de navegação, filtro, seletor de modo e folgas.
     let width = address_width(app);
-    let budget = width - 230.0 - filter_width(app, tab) - crumbs::crumb_width(computer::TITLE);
+    let chrome = 148.0 + 72.0 + 48.0;
+    let base_budget = width - chrome - filter_width(app, tab);
+    let root_w = crumbs::crumb_width(root_title) + 18.0;
     let widths: Vec<f32> = segments.iter().map(|(l, _)| crumbs::crumb_width(l)).collect();
     // Painel tão apertado que nem a pasta atual cabe ao lado da raiz: a raiz sai e o "«" leva aos níveis acima.
-    let show_root = in_computer || widths.last().is_none_or(|last| *last + 30.0 <= budget);
+    let show_root = in_computer || widths.last().is_none_or(|last| *last + root_w <= base_budget);
+    let mut avail = base_budget;
     if show_root {
-        r = r.push(crumb(tab.id, root_title.into(), root.clone(), in_computer));
-        r = r.push(chevron(root));
+        fixed = fixed.push(crumb(tab.id, root_title.into(), root.clone(), in_computer));
+        fixed = fixed.push(chevron(root));
+        avail -= root_w;
     }
-    let first = crumbs::first_visible(&widths, budget - 30.0);
+    let first = crumbs::first_visible(&widths, avail - 30.0);
     if first > 0 {
         let hidden = segments[first - 1].1.clone();
-        r = r.push(
+        fixed = fixed.push(
             button(text("«").size(theme::TEXT_BODY).style(theme::ink3))
                 .padding([4, 6])
                 .on_press(Message::JumpOpen { kind: JumpKind::Ancestors, dir: Some(hidden) })
@@ -366,8 +383,10 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
         r = r.push(crumb(tab.id, label, path.clone(), i == last));
         r = r.push(chevron(path));
     }
-    let bar = scrollable(r).direction(thin_horizontal()).anchor_right().width(Fill).style(theme::scrollbar);
-    mouse_area(container(bar).width(Fill)).on_double_click(Message::Run(Cmd::GoTo)).into()
+    let scroll = scrollable(r).direction(thin_horizontal()).anchor_right().width(Fill).style(theme::scrollbar);
+    let inner = row![fixed, scroll].spacing(1).align_y(Alignment::Center).width(Fill);
+    let pill = container(inner).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse));
+    mouse_area(pill).on_double_click(Message::Run(Cmd::GoTo)).into()
 }
 
 fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {

@@ -12,12 +12,13 @@ use iced::{Alignment, Color, Element, Fill, Padding, Theme};
 
 /// Cor da marca: novo/adicionado verde, modificado âmbar, renomeado lilás, excluído coral, conflito rosa.
 fn change_color(c: Change) -> Color {
+    let h = theme::now().hues;
     match c {
-        Change::Untracked | Change::Added => theme::MINT,
-        Change::Modified => theme::AMBER,
-        Change::Renamed => theme::IRIS,
-        Change::Deleted => theme::CORAL,
-        Change::Conflict => theme::ROSE,
+        Change::Untracked | Change::Added => h.mint,
+        Change::Modified => h.amber,
+        Change::Renamed => h.iris,
+        Change::Deleted => h.coral,
+        Change::Conflict => h.rose,
     }
 }
 
@@ -78,16 +79,17 @@ fn colored<'a>(s: String, color: Color) -> Element<'a, Message> {
 /// "⎇ main  ⧉2  ↑2 ↓1  +12 −3  6": clicável, abre o painel de branches e worktrees.
 pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     let g = tab.git.as_ref()?;
-    let ink2 = theme::now().ink2;
+    let k = theme::now();
+    let h = k.hues;
     let mut r = Row::new().spacing(7).align_y(Alignment::Center);
-    r = r.push(icon(Icon::Branch, 13.0, theme::CORAL)).push(text(super::shorten(&g.branch, 28)).font(theme::UI_BOLD).size(theme::TEXT_SM));
+    r = r.push(icon(Icon::Branch, 13.0, h.coral)).push(text(super::shorten(&g.branch, 28)).font(theme::UI_BOLD).size(theme::TEXT_SM));
     if let Some(w) = &g.worktree {
         r = r.push(
-            row![icon(Icon::Copy, 11.0, ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)].spacing(3).align_y(Alignment::Center),
+            row![icon(Icon::Copy, 11.0, k.ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)].spacing(3).align_y(Alignment::Center),
         );
     } else if g.worktrees.len() > 1 {
         r = r.push(
-            row![icon(Icon::Copy, 11.0, ink2), text(g.worktrees.len().to_string()).font(theme::MONO).size(theme::TEXT_XS)]
+            row![icon(Icon::Copy, 11.0, k.ink2), text(g.worktrees.len().to_string()).font(theme::MONO).size(theme::TEXT_XS)]
                 .spacing(3)
                 .align_y(Alignment::Center),
         );
@@ -96,21 +98,21 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
         r = r.push(text(format!("↑{} ↓{}", g.ahead, g.behind)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink2));
     }
     if g.added_lines > 0 || g.removed_lines > 0 {
-        r = r.push(colored(format!("+{}", g.added_lines), theme::MINT)).push(colored(format!("−{}", g.removed_lines), theme::CORAL));
+        r = r.push(colored(format!("+{}", g.added_lines), h.mint)).push(colored(format!("−{}", g.removed_lines), h.coral));
     }
     if g.stash > 0 {
-        r = r.push(colored(format!("⚑{}", g.stash), theme::IRIS));
+        r = r.push(colored(format!("⚑{}", g.stash), h.iris));
     }
     let n = g.changed();
     if n > 0 {
-        let c = if g.conflicts > 0 { theme::ROSE } else { theme::AMBER };
+        let c = if g.conflicts > 0 { h.rose } else { h.amber };
         r = r.push(container(colored(n.to_string(), c)).padding([0, 5]).style(move |_: &Theme| container::Style {
             background: Some(theme::alpha(c, 0.14).into()),
-            border: iced::border::rounded(5),
+            border: iced::border::rounded(6),
             ..Default::default()
         }));
     }
-    let b = button(r).padding([3, 9]).on_press(Message::GitOpen).style(theme::pill(theme::CORAL, false));
+    let b = button(r).padding([3, 9]).on_press(Message::GitOpen).style(theme::pill(h.coral, false));
     Some(tip(b, summary(g)))
 }
 
