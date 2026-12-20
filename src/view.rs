@@ -17,7 +17,7 @@ use arbor_core::{human_count, human_size, human_time, Entry, SortKey};
 use iced::widget::text::Wrapping;
 use iced::widget::{
     button, center, column, container, image, mouse_area, opaque, progress_bar, row, scrollable, space, stack, text, text_input, tooltip,
-    Column, MouseArea, Row,
+    Column, Container, MouseArea, Row,
 };
 use iced::{Alignment, Color, ContentFit, Element, Fill, Length, Padding, Theme};
 use std::path::{Component, Path, PathBuf};
@@ -340,7 +340,7 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     {
         fixed = fixed.push(crumb(tab.id, title.into(), tab.path.clone(), true));
         let pill = container(fixed).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse));
-        return mouse_area(pill).on_right_press(Message::AddressMenu { tab: tab.id, path: tab.path.clone() }).into();
+        return address_pill(pill, tab);
     }
     // Caminhos \\servidor começam em "Rede", como no Explorer.
     let unc = crate::network::server_root(&tab.path).is_some() || crate::network::share_parent(&tab.path).is_some();
@@ -392,9 +392,16 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     let scroll = scrollable(r).direction(thin_horizontal()).anchor_right().width(Fill).style(theme::scrollbar);
     let inner = row![fixed, scroll].spacing(1).align_y(Alignment::Center).width(Fill);
     let pill = container(inner).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse));
+    address_pill(pill, tab)
+}
+
+/// Clique no vazio do endereço passa a digitar, como no Explorer. O cursor de texto também evita
+/// que a mão da barra de título apareça ali sem arrastar a janela.
+fn address_pill<'a>(pill: Container<'a, Message>, tab: &Tab) -> Element<'a, Message> {
     mouse_area(pill)
-        .on_double_click(Message::Run(Cmd::GoTo))
+        .on_press(Message::Run(Cmd::GoTo))
         .on_right_press(Message::AddressMenu { tab: tab.id, path: tab.path.clone() })
+        .interaction(iced::mouse::Interaction::Text)
         .into()
 }
 
