@@ -3,7 +3,7 @@
 //! mouse, a pílula de destaque com a barrinha na cor do tema.
 
 use super::menu_style::{card_style, chip, glow_bar, is_danger, keycap, ring_style, row_style};
-use super::{entry_chip, kind, separator};
+use super::{entry_chip, kind, separator, text_w};
 use crate::app::{submenu_of, App, Jump, Menu, MenuKind, Message, Sub};
 use crate::commands::Cmd;
 use crate::i18n::tr;
@@ -13,6 +13,8 @@ use iced::widget::{button, column, container, mouse_area, opaque, row, scrollabl
 use iced::{Alignment, Element, Fill, Padding, Theme};
 
 const MENU_W: f32 = 320.0;
+/// Ficha, barrinha, espaços e respiros de uma linha do menu, fora o rótulo e o atalho.
+const ROW_CHROME: f32 = 3.0 + super::menu_style::CHIP + 3.0 * 9.0 + 11.0 + 2.0 * CARD_PAD + 2.0;
 const ITEM_H: f32 = 32.0;
 const SEP_H: f32 = 9.0;
 const CARD_PAD: f32 = 6.0;
@@ -86,6 +88,26 @@ fn divider<'a>() -> Element<'a, Message> {
     container(separator()).padding([4, 8]).into()
 }
 
+/// Largura do cartão: 320 px, ou mais quando um rótulo traduzido não cabe, sem passar da janela.
+fn menu_width(app: &App, list: &[Option<Cmd>]) -> f32 {
+    let widest = list
+        .iter()
+        .flatten()
+        .map(|&cmd| {
+            let sc = cmd.shortcut();
+            let end = if submenu_of(cmd).is_some() {
+                12.0
+            } else if sc.is_empty() {
+                0.0
+            } else {
+                text_w(&sc, theme::TEXT_XS, false) + 14.0
+            };
+            ROW_CHROME + text_w(menu_label(cmd), theme::TEXT_BODY, false) + end
+        })
+        .fold(MENU_W, f32::max);
+    widest.min(app.window.width - 16.0).max(MENU_W.min(app.window.width))
+}
+
 /// Cartão de um menu (o principal ou o submenu): o conteúdo e a altura, e onde cada item começa.
 fn menu_card<'a>(app: &'a App, m: &'a Menu, sub: Option<&'a Sub>) -> (Element<'a, Message>, f32, Vec<(usize, f32)>) {
     let (list, selected) = match sub {
@@ -157,16 +179,18 @@ fn menu_card<'a>(app: &'a App, m: &'a Menu, sub: Option<&'a Sub>) -> (Element<'a
 
 pub fn menu<'a>(app: &'a App, m: &'a Menu) -> Element<'a, Message> {
     let (content, h, offsets) = menu_card(app, m, None);
-    let (x, y) = place(app, m.at, h);
-    let mut layers = stack![catcher(), card(app, content, x, y, h)];
+    let w = menu_width(app, &m.items);
+    let (x, y) = place(app, m.at, w, h);
+    let mut layers = stack![catcher(), card(app, content, x, y, w, h)];
     if let Some(sub) = &m.sub {
         let (content, sub_h, _) = menu_card(app, m, Some(sub));
+        let sub_w = menu_width(app, &sub.items);
         let row = offsets.iter().find(|(i, _)| *i == sub.parent).map_or(0.0, |(_, top)| *top);
         // à direita do pai; sem espaço, à esquerda. Alinhado com o item, sem sair pela base da janela
-        let right = x + MENU_W - 4.0;
-        let sub_x = if right + MENU_W + 8.0 <= app.window.width { right } else { (x - MENU_W + 4.0).max(0.0) };
+        let right = x + w - 4.0;
+        let sub_x = if right + sub_w + 8.0 <= app.window.width { right } else { (x - sub_w + 4.0).max(0.0) };
         let sub_y = (y + row).min(app.window.height - 8.0 - sub_h).max(0.0);
-        layers = layers.push(card(app, content, sub_x, sub_y, sub_h));
+        layers = layers.push(card(app, content, sub_x, sub_y, sub_w, sub_h));
     }
     layers.into()
 }
@@ -177,8 +201,8 @@ fn catcher<'a>() -> Element<'a, Message> {
 }
 
 /// Canto do cartão a partir do clique, sem passar da borda da janela.
-fn place(app: &App, at: iced::Point, h: f32) -> (f32, f32) {
-    let x = at.x.min(app.window.width - MENU_W - 8.0).max(0.0);
+fn place(app: &App, at: iced::Point, w: f32, h: f32) -> (f32, f32) {
+    let x = at.x.min(app.window.width - w - 8.0).max(0.0);
     let room = app.window.height - 8.0;
     // sem espaço abaixo nem acima do clique, encosta no rodapé em vez de colar no topo
     let y = if at.y + h <= room {
@@ -191,14 +215,14 @@ fn place(app: &App, at: iced::Point, h: f32) -> (f32, f32) {
     (x, y)
 }
 
-fn card<'a>(app: &App, content: Element<'a, Message>, x: f32, y: f32, h: f32) -> Element<'a, Message> {
+fn card<'a>(app: &App, content: Element<'a, Message>, x: f32, y: f32, w: f32, h: f32) -> Element<'a, Message> {
     // abre desdobrando: altura e posição chegam ao lugar com a mesma curva dos diálogos
     let t = app.motion.overlay(std::time::Instant::now());
     // mais alto que a janela (muitos temas numa janela baixa): rola em vez de cortar
     let room = app.window.height - 8.0;
     let content: Element<_> =
         if h > room { scrollable(content).height(room - 2.0 * CARD_PAD).style(theme::scrollbar).into() } else { content };
-    let mut card = container(content).width(MENU_W).padding(CARD_PAD).style(card_style);
+    let mut card = container(content).width(w).padding(CARD_PAD).style(card_style);
     if t < 1.0 {
         card = card.height(h.min(room) * (0.82 + 0.18 * t)).clip(true);
     }
@@ -207,8 +231,8 @@ fn card<'a>(app: &App, content: Element<'a, Message>, x: f32, y: f32, h: f32) ->
 }
 
 fn floating<'a>(app: &App, content: Element<'a, Message>, at: iced::Point, h: f32) -> Element<'a, Message> {
-    let (x, y) = place(app, at, h);
-    stack![catcher(), card(app, content, x, y, h)].into()
+    let (x, y) = place(app, at, MENU_W, h);
+    stack![catcher(), card(app, content, x, y, MENU_W, h)].into()
 }
 
 /// Até onde a lista de salto cresce antes de rolar.

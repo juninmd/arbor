@@ -50,8 +50,6 @@ pub const SPLIT_W: f32 = 7.0;
 const NARROW_PANE: f32 = 640.0;
 /// Janela mais estreita que isto: os botões com rótulo da barra viram só ícone.
 const COMPACT_WINDOW: f32 = 980.0;
-/// Janela mais estreita que isto: some o resumo "N itens".
-const TINY_WINDOW: f32 = 860.0;
 /// Largura média de um caractere do nome na grade (Manrope 12 px), usada para decidir onde cortar.
 const GRID_CHAR_W: f32 = 6.8;
 
@@ -280,20 +278,20 @@ fn filter_width(app: &App, tab: &Tab) -> f32 {
 }
 
 /// "100.000 itens · 38 ms": quanto custou listar e ordenar esta pasta. Fica âmbar acima de 150 ms.
-fn latency_badge(tab: &Tab) -> Option<Element<'_, Message>> {
+fn latency_label(tab: &Tab) -> Option<(String, bool)> {
     let (n, elapsed) = tab.listed?;
     let ms = elapsed.as_secs_f64() * 1000.0;
-    let slow = ms > 150.0;
-    let label = format!("{} · {}", human_count(n), fmt_ms(ms));
+    Some((format!("{} · {}", human_count(n), fmt_ms(ms)), ms > 150.0))
+}
+
+fn latency_badge<'a>(label: String, slow: bool) -> Element<'a, Message> {
     let badge = container(text(label).font(theme::MONO).size(theme::TEXT_XS).wrapping(Wrapping::None))
         .padding([3, 8])
         .style(move |t: &Theme| theme::latency(t, slow));
-    Some(
-        tooltip(badge, text(tr("Tempo para listar e ordenar esta pasta")).size(theme::TEXT_SM), tooltip::Position::Bottom)
-            .padding(8)
-            .style(theme::tooltip)
-            .into(),
-    )
+    tooltip(badge, text(tr("Tempo para listar e ordenar esta pasta")).size(theme::TEXT_SM), tooltip::Position::Bottom)
+        .padding(8)
+        .style(theme::tooltip)
+        .into()
 }
 
 fn view_switch<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
@@ -906,7 +904,8 @@ fn middle_ellipsis(s: &str, max: usize) -> String {
 }
 
 /// Resumo à direita da barra de comandos: itens, seleção e o tempo de listagem (a barra de status de baixo saiu).
-fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
+/// Só entra o que cabe em `room`; a pílula git encurta a branch antes de sumir com o resto.
+fn status<'a>(app: &App, tab: &'a Tab, room: f32) -> Element<'a, Message> {
     let show_hidden = app.show_hidden;
     let mut parts = vec![tr("{} itens").replace("{}", &human_count(tab.view.len()))];
     if !tab.filter.is_empty() {
@@ -931,14 +930,34 @@ fn status<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     if tab.grid {
         parts.push(app.mode().name.to_string());
     }
+    let summary = parts.join("  ·  ");
+    let latency = latency_label(tab);
+    // ordem de prioridade: pílula git, ocultos, resumo, latência e por último o link do remoto
+    let branch_max = [28, 20, 14].into_iter().find(|&m| git_view::pill_width(tab, m).is_none_or(|w| w + 8.0 <= room)).unwrap_or(10);
+    let [_, hidden, summary_on, latency_on, remote] = fit(
+        room,
+        [
+            git_view::pill_width(tab, branch_max),
+            git_view::hidden_width(tab),
+            Some(text_w(&summary, theme::TEXT_SM, false)),
+            latency.as_ref().map(|(l, _)| 16.0 + text_w(l, theme::TEXT_XS, true)),
+            git_view::remote_width(tab),
+        ],
+    );
+
     let mut r = Row::new().spacing(8).align_y(Alignment::Center);
-    r = r.push(git_view::pill(tab)).push(git_view::remote(tab)).push(git_view::hidden(tab, show_hidden));
-    // em janela estreita o resumo em texto sai: as pílulas e os botões têm prioridade
-    if app.window.width >= TINY_WINDOW {
-        r = r.push(text(parts.join("  ·  ")).size(theme::TEXT_SM).style(theme::ink3).wrapping(Wrapping::None));
+    r = r.push(git_view::pill(tab, branch_max));
+    if remote {
+        r = r.push(git_view::remote(tab));
     }
-    if let Some(badge) = latency_badge(tab) {
-        r = r.push(badge);
+    if hidden {
+        r = r.push(git_view::hidden(tab, show_hidden));
+    }
+    if summary_on {
+        r = r.push(text(summary).size(theme::TEXT_SM).style(theme::ink3).wrapping(Wrapping::None));
+    }
+    if let (true, Some((label, slow))) = (latency_on, latency) {
+        r = r.push(latency_badge(label, slow));
     }
     r.into()
 }
@@ -1085,18 +1104,31 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
 fn update_banner(app: &App) -> Option<Element<'_, Message>> {
     let content: Element<_> = match &app.update {
         UpdateState::Idle => return None,
-        UpdateState::Available(u) => row![
-            icon(Icon::Bolt, 15.0, theme::now().hues.ice),
-            text(format!("arbor {} disponível", u.version)).font(theme::UI_BOLD).size(theme::TEXT_BODY),
-            text(format!("você usa a {}", update::CURRENT)).size(theme::TEXT_SM).style(theme::ink3).width(Fill),
-            button(text(tr("Atualizar e reiniciar")).font(theme::UI_BOLD).size(theme::TEXT_SM))
-                .padding([5, 12])
-                .on_press(Message::UpdateInstall)
-                .style(theme::primary),
-            button(text(tr("Depois")).size(theme::TEXT_SM)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost),
+        // empilhado: no cartão de 380 px título, versão e os dois botões não cabem numa linha só
+        UpdateState::Available(u) => column![
+            row![
+                icon(Icon::Bolt, 15.0, theme::now().hues.ice),
+                column![
+                    text(format!("arbor {} disponível", u.version)).font(theme::UI_BOLD).size(theme::TEXT_BODY),
+                    text(format!("você usa a {}", update::CURRENT)).size(theme::TEXT_SM).style(theme::ink3),
+                ]
+                .spacing(1)
+                .width(Fill),
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center),
+            row![
+                space().width(Fill),
+                button(text(tr("Depois")).size(theme::TEXT_SM)).padding([5, 10]).on_press(Message::UpdateDismiss).style(theme::ghost),
+                button(text(tr("Atualizar e reiniciar")).font(theme::UI_BOLD).size(theme::TEXT_SM))
+                    .padding([5, 12])
+                    .on_press(Message::UpdateInstall)
+                    .style(theme::primary),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
         ]
-        .spacing(10)
-        .align_y(Alignment::Center)
+        .spacing(6)
         .into(),
         UpdateState::Working(p) => {
             let (label, pct) = match p {
@@ -1739,6 +1771,24 @@ fn entry_chip<'a>(k: Kind, size: f32, hidden: bool, repo: bool) -> Element<'a, M
         .into()
 }
 
+/// Em ordem de prioridade, quais peças (com 8 px de espaço entre elas) cabem em `room`; uma que não
+/// cabe é pulada e as menores depois dela ainda podem entrar.
+fn fit<const N: usize>(room: f32, widths: [Option<f32>; N]) -> [bool; N] {
+    let mut left = room;
+    widths.map(|w| match w {
+        Some(w) if w + 8.0 <= left => {
+            left -= w + 8.0;
+            true
+        }
+        _ => false,
+    })
+}
+
+/// Largura aproximada de um texto de uma linha, para decidir o que cabe sem medir.
+fn text_w(s: &str, size: f32, mono: bool) -> f32 {
+    s.chars().count() as f32 * size * if mono { 0.62 } else { 0.6 }
+}
+
 fn shorten(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         s.to_string()
@@ -1750,7 +1800,15 @@ fn shorten(s: &str, max: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{middle_ellipsis, stem};
+    use super::{fit, middle_ellipsis, stem};
+
+    #[test]
+    fn barra_estreita_tira_o_que_nao_cabe_sem_empurrar_o_resto() {
+        // a peça larga sai, a pequena depois dela ainda entra; ausentes nunca contam
+        assert_eq!(fit(200.0, [Some(100.0), Some(150.0), None, Some(60.0)]), [true, false, false, true]);
+        assert_eq!(fit(0.0, [Some(1.0)]), [false]);
+        assert_eq!(fit(108.0, [Some(100.0)]), [true]);
+    }
 
     #[test]
     fn long_names_keep_start_and_extension() {

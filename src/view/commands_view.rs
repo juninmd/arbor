@@ -7,8 +7,8 @@ use crate::commands::Cmd;
 use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
 use iced::widget::text::Wrapping;
-use iced::widget::{button, container, row, space, text, tooltip};
-use iced::{Alignment, Element, Fill, Padding, Theme};
+use iced::widget::{button, container, responsive, row, text, tooltip};
+use iced::{Alignment, Element, Fill, Length, Padding, Theme};
 
 /// Ícone de cada comando: no menu todo item tem o seu, como no Windows 11.
 pub fn icon_of(cmd: Cmd) -> Option<Icon> {
@@ -142,8 +142,9 @@ pub fn bar(app: &App) -> Element<'_, Message> {
         labeled(Icon::Sort, tr("Classificar"), Some(Message::OpenMenu(MenuKind::Sort)), open_menu == Some(MenuKind::Sort)),
         labeled(Icon::Eye, tr("Visualizar"), Some(Message::OpenMenu(MenuKind::View)), open_menu == Some(MenuKind::View)),
         more,
-        space().width(Fill),
-        super::status(app, app.tab()),
+        // o resumo ocupa só o espaço que sobra: o que não cabe sai, em vez de empurrar Detalhes para fora
+        responsive(move |size| container(super::status(app, app.tab(), size.width)).align_right(Fill).clip(true).into())
+            .height(Length::Shrink),
         labeled(Icon::PanelRight, tr("Detalhes"), Some(Message::Run(Cmd::Details)), app.details_on),
     ]
     .spacing(6)
