@@ -629,6 +629,11 @@ pub enum Message {
         index: Option<usize>,
     },
     SidebarMenu(PathBuf),
+    /// Botão direito na barra de endereço, sobre um degrau ou sobre a pasta aberta.
+    AddressMenu {
+        tab: u64,
+        path: PathBuf,
+    },
     OpenMenu(MenuKind),
     MenuRun(Cmd),
     JumpOpen {
@@ -2224,7 +2229,9 @@ impl App {
                 }
             }
             Cmd::GoTo => {
-                let path = if here { String::new() } else { self.tab().path.to_string_lossy().into_owned() };
+                // pelo menu do endereço, o campo começa no degrau clicado
+                let at = self.menu_target.clone().unwrap_or_else(|| self.tab().path.clone());
+                let path = if computer::is_virtual(&at) { String::new() } else { at.to_string_lossy().into_owned() };
                 self.open_prompt(PromptKind::GoTo, path)
             }
             Cmd::ToggleExtensions => {
@@ -2312,6 +2319,13 @@ impl App {
                 let text = self.tab().targets().iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>().join("\n");
                 let text = if text.is_empty() { self.tab().path.to_string_lossy().into_owned() } else { text };
                 Task::batch([iced::clipboard::write(text), self.notify("Caminho copiado", false)])
+            }
+            Cmd::CopyAddress => {
+                let path = self.menu_target.clone().unwrap_or_else(|| self.tab().path.clone());
+                if computer::is_virtual(&path) {
+                    return Task::none();
+                }
+                Task::batch([iced::clipboard::write(path.to_string_lossy().into_owned()), self.notify("Endereço copiado", false)])
             }
             Cmd::Terminal => {
                 // botão direito numa pasta abre o terminal nela; no resto, na pasta aberta
@@ -3316,6 +3330,12 @@ impl App {
                 Task::batch([task, self.open_menu(MenuKind::Item { dir: entry.is_dir }, Some(entry.path))])
             }
             Message::SidebarMenu(path) => self.open_menu(MenuKind::Sidebar, Some(path)),
+            Message::AddressMenu { tab, path } => {
+                if let Some(pane) = self.pane_of(tab) {
+                    self.active = pane;
+                }
+                self.open_menu(MenuKind::Address, Some(path))
+            }
             Message::OpenMenu(kind) => self.open_menu(kind, None),
             Message::MenuRun(cmd) => self.run_from_menu(cmd),
             Message::JumpOpen { kind, dir } => self.open_jump(kind, dir),

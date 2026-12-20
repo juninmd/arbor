@@ -334,7 +334,8 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     .find_map(|(hit, t)| hit.then_some(t))
     {
         fixed = fixed.push(crumb(tab.id, title.into(), tab.path.clone(), true));
-        return container(fixed).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse)).into();
+        let pill = container(fixed).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse));
+        return mouse_area(pill).on_right_press(Message::AddressMenu { tab: tab.id, path: tab.path.clone() }).into();
     }
     // Caminhos \\servidor começam em "Rede", como no Explorer.
     let unc = crate::network::server_root(&tab.path).is_some() || crate::network::share_parent(&tab.path).is_some();
@@ -386,7 +387,10 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     let scroll = scrollable(r).direction(thin_horizontal()).anchor_right().width(Fill).style(theme::scrollbar);
     let inner = row![fixed, scroll].spacing(1).align_y(Alignment::Center).width(Fill);
     let pill = container(inner).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse));
-    mouse_area(pill).on_double_click(Message::Run(Cmd::GoTo)).into()
+    mouse_area(pill)
+        .on_double_click(Message::Run(Cmd::GoTo))
+        .on_right_press(Message::AddressMenu { tab: tab.id, path: tab.path.clone() })
+        .into()
 }
 
 fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
@@ -936,19 +940,18 @@ fn chevron<'a>(dir: PathBuf) -> Element<'a, Message> {
 
 fn crumb<'a>(tab: u64, label: String, path: PathBuf, last: bool) -> Element<'a, Message> {
     let label = text(label).size(theme::TEXT_BODY).wrapping(Wrapping::None).font(if last { theme::UI_BOLD } else { theme::UI });
-    button(label)
-        .padding([4, 7])
-        .on_press(Message::NavigateIn { tab, path })
-        .style(move |t: &Theme, s| {
-            let mut st = theme::ghost(t, s);
-            if last {
-                st.text_color = theme::tokens(t).ink;
-            } else if s == button::Status::Active {
-                st.text_color = theme::tokens(t).ink3;
-            }
-            st
-        })
-        .into()
+    let menu = Message::AddressMenu { tab, path: path.clone() };
+    let b = button(label).padding([4, 7]).on_press(Message::NavigateIn { tab, path }).style(move |t: &Theme, s| {
+        let mut st = theme::ghost(t, s);
+        if last {
+            st.text_color = theme::tokens(t).ink;
+        } else if s == button::Status::Active {
+            st.text_color = theme::tokens(t).ink3;
+        }
+        st
+    });
+    // botão direito num degrau age sobre aquela pasta, como no Explorer
+    mouse_area(b).on_right_press(menu).into()
 }
 
 /// Gráfico de velocidade da cópia: uma barra por meio segundo, escala pelo pico.

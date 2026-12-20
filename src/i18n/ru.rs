@@ -156,6 +156,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Abrir no editor", "Открыть в редакторе"),
     ("Copiado", "Скопировано"),
     ("Copiar caminho", "Копировать путь"),
+    ("Copiar endereço", "Копировать адрес"),
     ("Copiar listagem (tabela para planilha)", "Копировать список (таблица для электронной таблицы)"),
     ("Abrir terminal aqui", "Открыть терминал здесь"),
     ("Abrir repositório remoto no navegador", "Открыть удалённый репозиторий в браузере"),
