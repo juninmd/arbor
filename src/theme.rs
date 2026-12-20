@@ -313,7 +313,7 @@ pub fn window_border(t: &Theme) -> Border {
 }
 
 /// `top` por cima de `base` já opaca: o resultado não deixa nada aparecer por trás.
-fn over(top: Color, base: Color) -> Color {
+pub fn over(top: Color, base: Color) -> Color {
     let mix = |t: f32, b: f32| t * top.a + b * (1.0 - top.a);
     Color::from_rgb(mix(top.r, base.r), mix(top.g, base.g), mix(top.b, base.b))
 }

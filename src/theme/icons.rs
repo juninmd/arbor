@@ -77,6 +77,9 @@ pub enum Icon {
     Asterisk,
     ZoomIn,
     ZoomOut,
+    Check,
+    Columns,
+    Split,
 }
 
 impl Icon {
@@ -202,6 +205,9 @@ impl Icon {
             Icon::Asterisk => r#"<path d="M12 4v16M5.1 8l13.8 8M18.9 8 5.1 16"/>"#,
             Icon::ZoomIn => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/>"#,
             Icon::ZoomOut => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>"#,
+            Icon::Check => r#"<path d="m5 12.5 4.5 4.5L19 7.5"/>"#,
+            Icon::Columns => r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>"#,
+            Icon::Split => r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>"#,
         }
     }
 
