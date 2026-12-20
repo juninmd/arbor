@@ -693,7 +693,6 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     // o arraste troca estes avisos pelos dele (ver `drop_zone`)
     drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
-        .on_double_click(Message::Activate { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
         .into()
 }
@@ -874,7 +873,6 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
     let cell = container(cell).padding(if mode.shape == Shape::Line { [2, 5] } else { [5, 5] });
     drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
-        .on_double_click(Message::Activate { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
         .into()
 }

@@ -7,6 +7,7 @@ mod compare_dirs;
 mod content;
 mod details;
 mod disk_usage;
+mod double_click;
 mod drag;
 mod export;
 mod flat;
@@ -142,6 +143,7 @@ pub struct App {
     /// Índice em `view_modes::MODES`: o modo usado quando a aba está em grade.
     pub zoom: usize,
     pub gesture: Gesture,
+    clicks: double_click::Clicks,
     /// Quando um arrasto de aba terminou: o `SelectTab` do mesmo soltar não pode trocar a aba ativa (`tab_drag.rs`).
     tab_dropped: Option<Instant>,
     pub tree: tree::Tree,
@@ -999,6 +1001,7 @@ impl App {
             maximized: false,
             zoom: crate::view_modes::DEFAULT,
             gesture: Gesture::None,
+            clicks: double_click::Clicks::default(),
             tab_dropped: None,
             // "Este Computador" começa aberto na barra lateral, mostrando os discos
             tree: tree::Tree { open: [computer::path()].into(), ..Default::default() },
@@ -3356,7 +3359,12 @@ impl App {
                 Ok(()) => Task::none(),
                 Err(e) => self.notify(e, true),
             },
-            Message::Click { tab, index } => self.click(tab, index),
+            Message::Click { tab, index } => {
+                if self.clicks.press(tab, index, pointer::get(), Instant::now()) {
+                    return self.update(Message::Activate { tab, index });
+                }
+                self.click(tab, index)
+            }
             Message::Hover { tab, index, over } => {
                 // a saída de um item pode chegar depois da entrada no vizinho: só apaga o que ainda é o dela
                 if over {
@@ -3367,6 +3375,8 @@ impl App {
                 Task::none()
             }
             Message::Activate { tab, index } => {
+                // o botão ainda está apertado: soltar não pode selecionar nem arrastar itens da pasta nova
+                self.gesture = Gesture::None;
                 let Some(pane) = self.pane_of(tab) else { return Task::none() };
                 let entry = self.find_tab(tab).and_then(|t| t.entry_at(index).cloned());
                 match entry {
