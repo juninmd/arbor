@@ -8,12 +8,11 @@ name: release
 #   5. as cópias abertas do arbor veem a release e oferecem "Atualizar e reiniciar" (src/update).
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: release
-  cancel-in-progress: false # releases em ordem; um push novo espera o anterior
+  cancel-in-progress: false # releases em ordem; um dispatch novo espera o anterior
 
 permissions:
   contents: read
@@ -26,8 +25,6 @@ jobs:
   ci:
     if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
     uses: ./.github/workflows/ci.yml
-    with:
-      skip-release-build: true # o job build abaixo já compila o release em todas as plataformas
 
   # plan e build rodam em paralelo com o ci; o publish continua exigindo o ci verde.
   plan:
