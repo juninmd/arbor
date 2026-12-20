@@ -8,11 +8,13 @@ name: release
 #   5. as cópias abertas do arbor veem a release e oferecem "Atualizar e reiniciar" (src/update).
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+  workflow_dispatch: # rodar de novo à mão, se um push falhar
 
 concurrency:
   group: release
-  cancel-in-progress: false # releases em ordem; um dispatch novo espera o anterior
+  cancel-in-progress: false # releases em ordem; um push novo espera o anterior
 
 permissions:
   contents: read
