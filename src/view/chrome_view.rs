@@ -61,7 +61,9 @@ fn tab_icon<'a>(p: &Pane, i: usize, selected: bool) -> Element<'a, Message> {
     let ic = if p.tabs[i].locked {
         Icon::Lock
     } else if crate::computer::is(path) {
-        Icon::DriveSystem
+        Icon::Computer
+    } else if crate::discovery::is(path) {
+        Icon::Network
     } else if crate::home::is(path) {
         Icon::Home
     } else if crate::trashbin::is(path) {

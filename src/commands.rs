@@ -112,6 +112,8 @@ pub enum Cmd {
     VerticalTabs,
     SidebarAutoHide,
     CopyPath,
+    /// Pasta aberta (ou degrau clicado na barra de endereço), ignorando a seleção.
+    CopyAddress,
     CopyAsMenu,
     CopyQuoted,
     CopyName,
@@ -275,6 +277,7 @@ pub const ALL: &[Cmd] = &[
     Cmd::VerticalTabs,
     Cmd::SidebarAutoHide,
     Cmd::CopyPath,
+    Cmd::CopyAddress,
     Cmd::CopyAsMenu,
     Cmd::CopyQuoted,
     Cmd::CopyName,
@@ -454,6 +457,7 @@ impl Cmd {
             Cmd::VerticalTabs => "Abas verticais",
             Cmd::SidebarAutoHide => "Ocultar barra lateral automaticamente",
             Cmd::CopyPath => "Copiar caminho",
+            Cmd::CopyAddress => "Copiar endereço",
             Cmd::CopyAsMenu => "Copiar como",
             Cmd::CopyQuoted => "Copiar caminho entre aspas",
             Cmd::CopyName => "Copiar nome",
@@ -629,6 +633,7 @@ impl Cmd {
             | Cmd::VerticalTabs
             | Cmd::SidebarAutoHide => String::new(),
             Cmd::CopyPath => format!("{m}+Shift+C"),
+            Cmd::CopyAddress => String::new(),
             Cmd::CopyListing => String::new(),
             Cmd::CopyAsMenu => String::new(),
             Cmd::CopyQuoted => String::new(),

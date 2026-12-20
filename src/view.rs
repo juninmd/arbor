@@ -122,7 +122,7 @@ fn place_icon(label: &str) -> (Icon, Color) {
         "Downloads" => (Icon::Download, theme::now().hues.steel),
         "Músicas" | "Música" => (Icon::Audio, theme::now().hues.amber),
         "Vídeos" => (Icon::Video, theme::now().hues.coral),
-        "Mesa" | "Área de trabalho" => (Icon::Grid, theme::now().hues.mint),
+        "Mesa" | "Área de trabalho" => (Icon::Desktop, theme::now().hues.mint),
         _ => (Icon::Folder, theme::now().hues.ice),
     }
 }
@@ -334,7 +334,8 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     .find_map(|(hit, t)| hit.then_some(t))
     {
         fixed = fixed.push(crumb(tab.id, title.into(), tab.path.clone(), true));
-        return address_pill(container(fixed).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse)));
+        let pill = container(fixed).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse));
+        return address_pill(pill, tab);
     }
     // Caminhos \\servidor começam em "Rede", como no Explorer.
     let unc = crate::network::server_root(&tab.path).is_some() || crate::network::share_parent(&tab.path).is_some();
@@ -386,13 +387,17 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     let scroll = scrollable(r).direction(thin_horizontal()).anchor_right().width(Fill).style(theme::scrollbar);
     let inner = row![fixed, scroll].spacing(1).align_y(Alignment::Center).width(Fill);
     let pill = container(inner).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse));
-    address_pill(pill)
+    address_pill(pill, tab)
 }
 
 /// Clique no vazio do endereço passa a digitar, como no Explorer. O cursor de texto também evita
 /// que a mão da barra de título apareça ali sem arrastar a janela.
-fn address_pill<'a>(pill: Container<'a, Message>) -> Element<'a, Message> {
-    mouse_area(pill).on_press(Message::Run(Cmd::GoTo)).interaction(iced::mouse::Interaction::Text).into()
+fn address_pill<'a>(pill: Container<'a, Message>, tab: &Tab) -> Element<'a, Message> {
+    mouse_area(pill)
+        .on_press(Message::Run(Cmd::GoTo))
+        .on_right_press(Message::AddressMenu { tab: tab.id, path: tab.path.clone() })
+        .interaction(iced::mouse::Interaction::Text)
+        .into()
 }
 
 fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
@@ -695,7 +700,6 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     // o arraste troca estes avisos pelos dele (ver `drop_zone`)
     drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
-        .on_double_click(Message::Activate { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
         .into()
 }
@@ -799,11 +803,12 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
             .opacity(if dim { theme::HIDDEN_ALPHA } else { 1.0 })
             .into(),
         _ if mode.shape == Shape::Line => entry_chip(k, art, dim, repo),
+        // Em Ícones o cartão já é a moldura: um segundo quadro tingido em volta da ficha só duplica o fundo.
         _ => container(entry_chip(k, art * 0.48, dim, repo))
             .center_x(if mode.shape == Shape::Icon { Fill } else { art.into() })
             .center_y(art)
             .style(move |_| container::Style {
-                background: Some(theme::alpha(color, if dim { 0.04 } else { 0.08 }).into()),
+                background: (mode.shape != Shape::Icon).then(|| theme::alpha(color, if dim { 0.04 } else { 0.08 }).into()),
                 border: iced::border::rounded(10),
                 ..Default::default()
             })
@@ -875,7 +880,6 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
     let cell = container(cell).padding(if mode.shape == Shape::Line { [2, 5] } else { [5, 5] });
     drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
-        .on_double_click(Message::Activate { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
         .into()
 }
@@ -942,19 +946,18 @@ fn chevron<'a>(dir: PathBuf) -> Element<'a, Message> {
 
 fn crumb<'a>(tab: u64, label: String, path: PathBuf, last: bool) -> Element<'a, Message> {
     let label = text(label).size(theme::TEXT_BODY).wrapping(Wrapping::None).font(if last { theme::UI_BOLD } else { theme::UI });
-    button(label)
-        .padding([4, 7])
-        .on_press(Message::NavigateIn { tab, path })
-        .style(move |t: &Theme, s| {
-            let mut st = theme::ghost(t, s);
-            if last {
-                st.text_color = theme::tokens(t).ink;
-            } else if s == button::Status::Active {
-                st.text_color = theme::tokens(t).ink3;
-            }
-            st
-        })
-        .into()
+    let menu = Message::AddressMenu { tab, path: path.clone() };
+    let b = button(label).padding([4, 7]).on_press(Message::NavigateIn { tab, path }).style(move |t: &Theme, s| {
+        let mut st = theme::ghost(t, s);
+        if last {
+            st.text_color = theme::tokens(t).ink;
+        } else if s == button::Status::Active {
+            st.text_color = theme::tokens(t).ink3;
+        }
+        st
+    });
+    // botão direito num degrau age sobre aquela pasta, como no Explorer
+    mouse_area(b).on_right_press(menu).into()
 }
 
 /// Gráfico de velocidade da cópia: uma barra por meio segundo, escala pelo pico.

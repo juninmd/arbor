@@ -7,6 +7,7 @@ mod compare_dirs;
 mod content;
 mod details;
 mod disk_usage;
+mod double_click;
 mod drag;
 mod export;
 mod flat;
@@ -33,6 +34,8 @@ mod undo_store;
 pub use details::Details;
 pub use drag::{valid_target as drag_valid, Gesture};
 pub use jump::{Jump, JumpKind};
+#[cfg(test)]
+pub use menu::items as menu_items;
 pub use menu::{submenu_of, Menu, MenuKind, Sub};
 pub use playback::Playing;
 pub use sidebar::SidebarGroup;
@@ -140,6 +143,7 @@ pub struct App {
     /// Índice em `view_modes::MODES`: o modo usado quando a aba está em grade.
     pub zoom: usize,
     pub gesture: Gesture,
+    clicks: double_click::Clicks,
     /// Quando um arrasto de aba terminou: o `SelectTab` do mesmo soltar não pode trocar a aba ativa (`tab_drag.rs`).
     tab_dropped: Option<Instant>,
     pub tree: tree::Tree,
@@ -629,6 +633,11 @@ pub enum Message {
         index: Option<usize>,
     },
     SidebarMenu(PathBuf),
+    /// Botão direito na barra de endereço, sobre um degrau ou sobre a pasta aberta.
+    AddressMenu {
+        tab: u64,
+        path: PathBuf,
+    },
     OpenMenu(MenuKind),
     MenuRun(Cmd),
     JumpOpen {
@@ -992,6 +1001,7 @@ impl App {
             maximized: false,
             zoom: crate::view_modes::DEFAULT,
             gesture: Gesture::None,
+            clicks: double_click::Clicks::default(),
             tab_dropped: None,
             // "Este Computador" começa aberto na barra lateral, mostrando os discos
             tree: tree::Tree { open: [computer::path()].into(), ..Default::default() },
@@ -2224,7 +2234,9 @@ impl App {
                 }
             }
             Cmd::GoTo => {
-                let path = if here { String::new() } else { self.tab().path.to_string_lossy().into_owned() };
+                // pelo menu do endereço, o campo começa no degrau clicado
+                let at = self.menu_target.clone().unwrap_or_else(|| self.tab().path.clone());
+                let path = if computer::is_virtual(&at) { String::new() } else { at.to_string_lossy().into_owned() };
                 self.open_prompt(PromptKind::GoTo, path)
             }
             Cmd::ToggleExtensions => {
@@ -2312,6 +2324,13 @@ impl App {
                 let text = self.tab().targets().iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>().join("\n");
                 let text = if text.is_empty() { self.tab().path.to_string_lossy().into_owned() } else { text };
                 Task::batch([iced::clipboard::write(text), self.notify("Caminho copiado", false)])
+            }
+            Cmd::CopyAddress => {
+                let path = self.menu_target.clone().unwrap_or_else(|| self.tab().path.clone());
+                if computer::is_virtual(&path) {
+                    return Task::none();
+                }
+                Task::batch([iced::clipboard::write(path.to_string_lossy().into_owned()), self.notify("Endereço copiado", false)])
             }
             Cmd::Terminal => {
                 // botão direito numa pasta abre o terminal nela; no resto, na pasta aberta
@@ -3316,6 +3335,12 @@ impl App {
                 Task::batch([task, self.open_menu(MenuKind::Item { dir: entry.is_dir }, Some(entry.path))])
             }
             Message::SidebarMenu(path) => self.open_menu(MenuKind::Sidebar, Some(path)),
+            Message::AddressMenu { tab, path } => {
+                if let Some(pane) = self.pane_of(tab) {
+                    self.active = pane;
+                }
+                self.open_menu(MenuKind::Address, Some(path))
+            }
             Message::OpenMenu(kind) => self.open_menu(kind, None),
             Message::MenuRun(cmd) => self.run_from_menu(cmd),
             Message::JumpOpen { kind, dir } => self.open_jump(kind, dir),
@@ -3334,7 +3359,12 @@ impl App {
                 Ok(()) => Task::none(),
                 Err(e) => self.notify(e, true),
             },
-            Message::Click { tab, index } => self.click(tab, index),
+            Message::Click { tab, index } => {
+                if self.clicks.press(tab, index, pointer::get(), Instant::now()) {
+                    return self.update(Message::Activate { tab, index });
+                }
+                self.click(tab, index)
+            }
             Message::Hover { tab, index, over } => {
                 // a saída de um item pode chegar depois da entrada no vizinho: só apaga o que ainda é o dela
                 if over {
@@ -3345,6 +3375,8 @@ impl App {
                 Task::none()
             }
             Message::Activate { tab, index } => {
+                // o botão ainda está apertado: soltar não pode selecionar nem arrastar itens da pasta nova
+                self.gesture = Gesture::None;
                 let Some(pane) = self.pane_of(tab) else { return Task::none() };
                 let entry = self.find_tab(tab).and_then(|t| t.entry_at(index).cloned());
                 match entry {

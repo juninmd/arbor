@@ -181,7 +181,7 @@ pub fn tree(app: &App) -> Column<'_, Message> {
     // Este Computador / Locais (drives)
     col = col.push(rule()).push(group_header(app, SidebarGroup::Computer, Some(app.drives.len())));
     if !app.sidebar.is_collapsed(SidebarGroup::Computer) {
-        col = col.push(node(app, computer::TITLE.into(), &app.computer, Icon::Drive, theme::now().hues.ice, 0));
+        col = col.push(node(app, computer::TITLE.into(), &app.computer, Icon::Computer, theme::now().hues.ice, 0));
         if app.tree.open.contains(&app.computer) {
             for d in &app.drives {
                 col = drive(col, app, d);

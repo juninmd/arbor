@@ -9,6 +9,7 @@ use arbor_core::ops::{Conflict, Op};
 use iced::{Point, Rectangle, Task};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// Distância (px) que separa um clique de um arraste.
 const DRAG_START: f32 = 6.0;
@@ -157,6 +158,9 @@ impl App {
         // macOS: Ctrl+clique é o botão direito.
         if secondary_click(mods) {
             return self.update(Message::ContextMenu { tab: id, index: Some(index) });
+        }
+        if self.clicks.press(id, index, pointer::get(), Instant::now()) {
+            return self.update(Message::Activate { tab: id, index });
         }
         let already = self.find_tab(id).and_then(|t| t.entry_at(index).map(|e| t.selected.contains(&e.path)));
         let collapse = !mods.command() && !mods.shift() && already == Some(true);
