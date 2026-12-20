@@ -56,7 +56,11 @@ fn full(app: &App) -> Element<'_, Message> {
         content = content.push(chrome_view::tab_rows(app, true)).push(chrome_view::new_tab_button(app, true));
     }
     content = content.push(container(super::separator()).padding([6, 10])).push(sidebar_view::tree(app));
-    container(scrollable(content).height(Fill).style(theme::scrollbar)).padding([10, 6]).width(app.open_side_w()).height(Fill).into()
+    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar))
+        .padding([10, 6])
+        .width(app.open_side_w())
+        .height(Fill)
+        .into()
 }
 
 fn rail(app: &App) -> Element<'_, Message> {
@@ -68,7 +72,11 @@ fn rail(app: &App) -> Element<'_, Message> {
         rail_places(app),
     ]
     .spacing(4);
-    container(scrollable(content).height(Fill).style(theme::scrollbar)).padding([10, 6]).width(RAIL_W).height(Fill).into()
+    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar))
+        .padding([10, 6])
+        .width(RAIL_W)
+        .height(Fill)
+        .into()
 }
 
 /// A barra que ocupa lugar no layout: inteira, ou a faixa de ícones (que abre ao entrar o mouse).
@@ -84,20 +92,24 @@ pub fn slot(app: &App) -> Element<'_, Message> {
     mouse_area(r).on_enter(Message::SidebarHover(true)).into()
 }
 
-/// Versão aberta por cima do conteúdo; some quando o mouse sai.
+/// Versão aberta por cima do conteúdo; some quando o mouse sai. Cresce a partir da própria faixa, com o
+/// mesmo fundo dela (vidro sobre o fundo da janela), para parecer a barra se alargando e não outro painel.
 pub fn flyout(app: &App) -> Option<Element<'_, Message>> {
     let open = app.motion.sidebar(std::time::Instant::now());
     if !app.sidebar_hide || !(app.sidebar_hover || open > 0.0) {
         return None;
     }
-    // abre revelando da esquerda para a direita, com o conteúdo já na largura final (sem refluxo)
-    let card =
-        container(super::chrome_view::reveal(full(app), open, app.open_side_w(), true)).height(Fill).clip(true).style(|t: &Theme| {
-            let mut s = theme::glass(t, false);
-            s.background = Some(theme::tokens(t).void.into());
-            s.shadow = Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.45), offset: Vector::new(6.0, 0.0), blur_radius: 18.0 };
-            s
-        });
+    let full_w = app.open_side_w();
+    let w = RAIL_W + (full_w - RAIL_W).max(0.0) * open;
+    let panel = container(full(app)).width(Fill).height(Fill).style(|t| theme::glass(t, false));
+    // conteúdo já na largura final (sem refluxo), cortado na largura atual
+    let body = super::chrome_view::reveal(panel, w / full_w.max(1.0), full_w, true);
+    let shade = 0.35 * open;
+    let card = container(body).width(w).height(Fill).clip(true).style(move |t: &Theme| container::Style {
+        background: Some(theme::tokens(t).void.into()),
+        shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, shade), offset: Vector::new(4.0 * open, 0.0), blur_radius: 14.0 * open },
+        ..Default::default()
+    });
     // só a parte visível recebe o mouse; enquanto fecha, sair já não reabre
     Some(mouse_area(card).on_exit(Message::SidebarHover(false)).into())
 }

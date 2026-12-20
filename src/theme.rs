@@ -313,7 +313,7 @@ pub fn window_border(t: &Theme) -> Border {
 }
 
 /// `top` por cima de `base` já opaca: o resultado não deixa nada aparecer por trás.
-fn over(top: Color, base: Color) -> Color {
+pub fn over(top: Color, base: Color) -> Color {
     let mix = |t: f32, b: f32| t * top.a + b * (1.0 - top.a);
     Color::from_rgb(mix(top.r, base.r), mix(top.g, base.g), mix(top.b, base.b))
 }
@@ -631,6 +631,12 @@ pub fn scrollbar(t: &Theme, status: iced::widget::scrollable::Status) -> iced::w
     s.vertical_rail = rail;
     s.horizontal_rail = rail;
     s
+}
+
+/// Barra vertical fina embutida ao lado do conteúdo, para não cobrir as linhas das laterais.
+pub fn side_scrollbar() -> iced::widget::scrollable::Direction {
+    use iced::widget::scrollable::{Direction, Scrollbar};
+    Direction::Vertical(Scrollbar::new().width(4).scroller_width(4).spacing(2))
 }
 
 // ---------- texto ----------

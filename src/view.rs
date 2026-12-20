@@ -30,8 +30,11 @@ mod computer_view;
 mod crumbs;
 mod details_view;
 mod disk_view;
+mod filmstrip_view;
 mod git_view;
 mod home_view;
+mod menu_style;
+mod menu_view;
 mod mini_player;
 mod preview_view;
 mod sidebar_view;
@@ -1255,8 +1258,8 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         }
         Overlay::Preview { path, content, raw } => preview(app, path, content.as_ref(), *raw),
         Overlay::Conflict { clashes, .. } => conflict_sheet(clashes),
-        Overlay::Menu(m) => return Some(commands_view::menu(app, m)),
-        Overlay::Jump(j) => return Some(commands_view::jump(app, j)),
+        Overlay::Menu(m) => return Some(menu_view::menu(app, m)),
+        Overlay::Jump(j) => return Some(menu_view::jump(app, j)),
         Overlay::Confirm { text: question, action } => sheet(
             column![
                 row![text(tr("Confirmar")).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), close_gap()],
@@ -1554,10 +1557,17 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>, raw: 
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let max_h = (app.window.height - 160.0).max(200.0);
     let max_w = (app.window.width - 160.0).clamp(300.0, 1400.0);
+    // janela baixa demais: a tira roubaria o espaço da própria prévia
+    let strip = filmstrip_view::view(app).filter(|_| max_h - 70.0 - filmstrip_view::HEIGHT >= 240.0);
+    let body_h = max_h - 70.0 - if strip.is_some() { filmstrip_view::HEIGHT + 14.0 } else { 0.0 };
     // o mini player pode estar tocando outro arquivo: a prévia só mostra o que é dela
     let playing = app.playing.as_ref().filter(|p| p.path == path);
-    let body = preview_view::body(content, max_h - 70.0, &theme(app), playing);
-    sheet(column![preview_view::title(name, raw, content), body].spacing(14), max_w)
+    let body = preview_view::body(content, body_h, &theme(app), playing);
+    let mut c = column![preview_view::title(name, raw, content), body].spacing(14);
+    if let Some(strip) = strip {
+        c = c.push(strip);
+    }
+    sheet(c, max_w)
 }
 
 /// Cartão de modal, sempre com o botão de fechar no canto superior direito.
