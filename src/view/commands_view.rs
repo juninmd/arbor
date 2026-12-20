@@ -12,53 +12,70 @@ use iced::{Alignment, Element, Fill, Padding, Theme};
 
 /// Ícone de cada comando: no menu todo item tem o seu, como no Windows 11.
 pub fn icon_of(cmd: Cmd) -> Option<Icon> {
-    use Cmd::*;
     Some(match cmd {
-        NewFolder | Open => Icon::Folder,
-        NewTextFile | ToggleExtensions => Icon::Doc,
-        NewZip | Compress | Extract => Icon::Archive,
-        CreateShortcut | OpenRemote | CopyUrl => Icon::Link,
-        RunAsAdmin => Icon::Shield,
-        Cut => Icon::Cut,
-        Copy | CopyPath | CopyAsMenu | CopyName | CopyStem | CopyQuoted | CopyDir | CopyRelative | DuplicateTab => Icon::Copy,
-        CopyListing => Icon::List,
-        OpenInEditor => Icon::Code,
-        Paste => Icon::Paste,
-        Rename => Icon::Rename,
-        Trash | DeleteNow | Purge | EmptyTrash => Icon::Trash,
-        Restore | Undo | ReopenTab => Icon::Undo,
-        SortName | SortSize | SortModified | SortKind | SortMenu => Icon::Sort,
-        GroupNone | GroupKind | GroupModified | GroupSize => Icon::List,
-        ToggleGrid => Icon::Grid,
-        ToggleHidden | Preview | ViewMenu => Icon::Eye,
-        Details | Properties => Icon::Info,
-        DiskUsage => Icon::Doc,
-        Pin => Icon::Pin,
-        Terminal => Icon::Terminal,
-        OpenInNewTab => Icon::Tab,
-        OpenDefault | OpenWith | Reveal => Icon::External,
-        Up => Icon::Up,
-        Refresh => Icon::Refresh,
-        Palette => Icon::Search,
-        NewMenu | NewTab => Icon::Plus,
-        ThemeMenu | ToggleTheme => Icon::Palette,
-        ShortcutList => Icon::Keyboard,
-        Settings => Icon::Gear,
-        NewWindow | WindowMaximize => Icon::WinMax,
-        CheckUpdates | AddToShelf => Icon::Download,
-        WindowMinimize => Icon::WinMin,
-        WindowClose | CloseTab | CloseOtherTabs | CloseTabsLeft | CloseTabsRight => Icon::WinClose,
-        SelectAll => Icon::SelectAll,
-        InvertSelection => Icon::Invert,
-        SelectMask => Icon::Mask,
-        ColKind | ColSize | ColModified | ColCreated | ColDims => Icon::Columns,
-        ToggleDual | CopyToOther | MoveToOther => Icon::Split,
-        VerticalTabs | SidebarAutoHide => Icon::Sidebar,
-        ZoomIn => Icon::ZoomIn,
-        ZoomOut => Icon::ZoomOut,
-        Eject => Icon::Eject,
-        MapDrive => Icon::Network,
-        LockTab => Icon::Lock,
+        Cmd::NewFolder => Icon::Folder,
+        Cmd::NewTextFile => Icon::Doc,
+        Cmd::NewZip | Cmd::Compress => Icon::Archive,
+        Cmd::Extract => Icon::Extract,
+        Cmd::AddToShelf => Icon::Basket,
+        Cmd::CopyToOther => Icon::Copy,
+        Cmd::MoveToOther => Icon::MoveTo,
+        Cmd::Eject => Icon::Eject,
+        Cmd::MapDrive => Icon::Network,
+        Cmd::SelectAll => Icon::SelectAll,
+        Cmd::InvertSelection => Icon::Invert,
+        Cmd::SelectMask => Icon::Asterisk,
+        Cmd::ZoomIn => Icon::ZoomIn,
+        Cmd::ZoomOut => Icon::ZoomOut,
+        Cmd::ToggleTheme => Icon::Palette,
+        Cmd::CreateShortcut => Icon::Link,
+        Cmd::RunAsAdmin => Icon::Shield,
+        Cmd::Cut => Icon::Cut,
+        Cmd::Copy | Cmd::CopyPath | Cmd::CopyAddress | Cmd::CopyAsMenu => Icon::Copy,
+        Cmd::OpenInEditor => Icon::Code,
+        Cmd::Paste => Icon::Paste,
+        Cmd::Rename => Icon::Rename,
+        Cmd::Trash | Cmd::DeleteNow | Cmd::Purge | Cmd::EmptyTrash => Icon::Trash,
+        Cmd::Restore | Cmd::Undo => Icon::Undo,
+        Cmd::Redo => Icon::Redo,
+        Cmd::SortName | Cmd::SortSize | Cmd::SortModified | Cmd::SortKind => Icon::Sort,
+        Cmd::GroupNone | Cmd::GroupKind | Cmd::GroupModified | Cmd::GroupSize => Icon::Layers,
+        Cmd::ToggleGrid => Icon::Grid,
+        Cmd::ToggleHidden | Cmd::ToggleExtensions | Cmd::Preview => Icon::Eye,
+        Cmd::Details => Icon::PanelRight,
+        Cmd::Properties => Icon::Info,
+        Cmd::DiskUsage => Icon::Pie,
+        Cmd::Pin => Icon::Pin,
+        Cmd::Terminal => Icon::Terminal,
+        Cmd::OpenRemote | Cmd::OpenDefault => Icon::ExternalLink,
+        Cmd::OpenWith => Icon::Apps,
+        Cmd::Reveal => Icon::FolderOpen,
+        Cmd::Open | Cmd::OpenInNewTab => Icon::Folder,
+        Cmd::Up => Icon::Up,
+        Cmd::Refresh => Icon::Refresh,
+        Cmd::Palette => Icon::Bolt,
+        Cmd::NewMenu => Icon::Plus,
+        Cmd::SortMenu => Icon::Sort,
+        Cmd::ViewMenu => Icon::Eye,
+        Cmd::ThemeMenu => Icon::Palette,
+        Cmd::ShortcutList => Icon::Keyboard,
+        Cmd::Settings => Icon::Gear,
+        Cmd::NewTab => Icon::Plus,
+        Cmd::NewWindow => Icon::WinRestore,
+        Cmd::CheckUpdates => Icon::Download,
+        Cmd::WindowMinimize => Icon::WinMin,
+        Cmd::WindowMaximize => Icon::WinMax,
+        Cmd::WindowClose => Icon::WinClose,
+        Cmd::CopyName | Cmd::CopyStem | Cmd::CopyQuoted | Cmd::CopyDir | Cmd::CopyRelative | Cmd::DuplicateTab => Icon::Copy,
+        Cmd::CopyUrl => Icon::Link,
+        Cmd::CopyListing => Icon::List,
+        Cmd::ColKind | Cmd::ColSize | Cmd::ColModified | Cmd::ColCreated | Cmd::ColDims => Icon::Columns,
+        Cmd::ToggleDual => Icon::Split,
+        Cmd::VerticalTabs | Cmd::SidebarAutoHide => Icon::Sidebar,
+        Cmd::LockTab => Icon::Lock,
+        Cmd::CloseTab | Cmd::CloseOtherTabs | Cmd::CloseTabsLeft | Cmd::CloseTabsRight => Icon::WinClose,
+        Cmd::ReopenTab => Icon::Undo,
+        Cmd::GoTo => Icon::Rename,
         _ => return None,
     })
 }
@@ -127,7 +144,7 @@ pub fn bar(app: &App) -> Element<'_, Message> {
         more,
         space().width(Fill),
         super::status(app, app.tab()),
-        labeled(Icon::Doc, tr("Detalhes"), Some(Message::Run(Cmd::Details)), app.details_on),
+        labeled(Icon::PanelRight, tr("Detalhes"), Some(Message::Run(Cmd::Details)), app.details_on),
     ]
     .spacing(6)
     .align_y(Alignment::Center)
@@ -142,9 +159,36 @@ fn trash_bar(app: &App) -> Element<'_, Message> {
             row![icon(ic, 14.0, theme::now().ink2), text(cmd.label()).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
         button(content).padding([5, 10]).on_press_maybe(app.enabled(cmd).then_some(Message::Run(cmd))).style(theme::ghost).into()
     };
-    row![b(Icon::Up, Cmd::Restore), b(Icon::Trash, Cmd::Purge), separator_v(), b(Icon::Trash, Cmd::EmptyTrash)]
+    row![b(Icon::Undo, Cmd::Restore), b(Icon::Trash, Cmd::Purge), separator_v(), b(Icon::Trash, Cmd::EmptyTrash)]
         .spacing(4)
         .align_y(Alignment::Center)
         .padding(Padding::from([0, 10]).bottom(7.0))
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Um menu com ícone em metade das linhas parece quebrado: arquivo, pasta e área vazia levam todos.
+    #[test]
+    fn context_menus_have_an_icon_on_every_line() {
+        for kind in [MenuKind::Item { dir: true }, MenuKind::Item { dir: false }, MenuKind::Background] {
+            for here_virtual in [false, true] {
+                for cmd in crate::app::menu_items(kind, here_virtual).into_iter().flatten() {
+                    assert!(icon_of(cmd).is_some(), "{cmd:?} sem ícone em {kind:?}");
+                }
+            }
+        }
+    }
+
+    /// Atualizar não é "executar" e restaurar não é "subir": cada ação tem o seu desenho.
+    #[test]
+    fn distinct_actions_do_not_share_a_misleading_icon() {
+        assert_ne!(icon_of(Cmd::Refresh), icon_of(Cmd::RunAsAdmin));
+        assert_ne!(icon_of(Cmd::Restore), icon_of(Cmd::Up));
+        assert_ne!(icon_of(Cmd::Properties), icon_of(Cmd::NewTextFile));
+        assert_ne!(icon_of(Cmd::Details), icon_of(Cmd::NewTextFile));
+        assert_ne!(icon_of(Cmd::GroupKind), icon_of(Cmd::SortKind));
+    }
 }

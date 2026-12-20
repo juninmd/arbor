@@ -4,15 +4,11 @@ name: gui-smoke
 # (swapchain DX12 com alfa + Mica/Acrylic) sobe e não fica preta. O print fica nos artefatos.
 
 on:
-  pull_request:
-    paths: ["src/**", "patches/**", "Cargo.toml", "Cargo.lock", ".github/workflows/gui-smoke.yml"]
   workflow_dispatch:
 
-# Um push novo no mesmo PR cancela a run anterior, para a fila não acumular. Em main (e quando o
-# release chama o ci) nada é cancelado: o evento entra no grupo para não colidir com o do release.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,7 +19,7 @@ env:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:

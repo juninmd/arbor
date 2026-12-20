@@ -28,13 +28,13 @@ pub fn tint(cmd: Cmd) -> Color {
     match cmd {
         NewMenu | NewFolder | NewTextFile | NewZip | NewTab | NewWindow | CreateShortcut | DuplicateTab | Compress | Extract => h.mint,
         Cut | Copy | Paste | Rename | CopyPath | CopyAsMenu | CopyName | CopyStem | CopyQuoted | CopyDir | CopyRelative | CopyUrl
-        | CopyListing | CopyToOther | MoveToOther | AddToShelf => h.ice,
-        Undo | Restore | ReopenTab | SelectAll | InvertSelection | SelectMask => h.iris,
+        | CopyListing | CopyAddress | CopyToOther | MoveToOther | AddToShelf => h.ice,
+        Undo | Redo | Restore | ReopenTab | SelectAll | InvertSelection | SelectMask => h.iris,
         SortMenu | ViewMenu | SortName | SortSize | SortModified | SortKind | GroupNone | GroupKind | GroupModified | GroupSize
         | ToggleGrid | ZoomIn | ZoomOut | ToggleHidden | ToggleExtensions | ColKind | ColSize | ColModified | ColCreated | ColDims
         | Preview | ThemeMenu | ToggleTheme => h.amber,
         Terminal | OpenInEditor | OpenRemote | RunAsAdmin | Palette | ShortcutList => h.rose,
-        Open | OpenInNewTab | OpenDefault | OpenWith | Reveal | Pin | LockTab => h.coral,
+        Open | OpenInNewTab | OpenDefault | OpenWith | Reveal | GoTo | Pin | LockTab => h.coral,
         _ => h.steel,
     }
 }

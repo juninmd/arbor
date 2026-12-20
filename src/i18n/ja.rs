@@ -156,6 +156,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Abrir no editor", "エディターで開く"),
     ("Copiado", "コピーしました"),
     ("Copiar caminho", "パスをコピー"),
+    ("Copiar endereço", "アドレスをコピー"),
     ("Copiar listagem (tabela para planilha)", "一覧をコピー（表計算用の表）"),
     ("Abrir terminal aqui", "ここでターミナルを開く"),
     ("Abrir repositório remoto no navegador", "リモートリポジトリをブラウザーで開く"),

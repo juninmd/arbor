@@ -251,7 +251,7 @@ pub fn jump<'a>(app: &'a App, j: &'a Jump) -> Element<'a, Message> {
 #[cfg(test)]
 mod tests {
     use super::super::commands_view::icon_of;
-    use crate::app::{items, MenuKind};
+    use crate::app::{menu_items as items, MenuKind};
 
     #[test]
     fn todo_item_de_menu_tem_icone_menos_os_temas_que_mostram_a_cor() {
@@ -268,6 +268,7 @@ mod tests {
             MenuKind::Window,
             MenuKind::CopyAs,
             MenuKind::Tab,
+            MenuKind::Address,
         ];
         for kind in kinds {
             for here_virtual in [false, true] {

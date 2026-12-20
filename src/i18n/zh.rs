@@ -156,6 +156,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Abrir no editor", "在编辑器中打开"),
     ("Copiado", "已复制"),
     ("Copiar caminho", "复制路径"),
+    ("Copiar endereço", "复制地址"),
     ("Copiar listagem (tabela para planilha)", "复制列表（用于电子表格的表格）"),
     ("Abrir terminal aqui", "在此处打开终端"),
     ("Abrir repositório remoto no navegador", "在浏览器中打开远程仓库"),

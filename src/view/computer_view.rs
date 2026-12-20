@@ -84,7 +84,6 @@ pub(super) fn tile<'a>(
     });
     super::hover_area(tab.id, i, cell)
         .on_press(Message::Click { tab: tab.id, index: i })
-        .on_double_click(Message::Activate { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
         .into()
 }
