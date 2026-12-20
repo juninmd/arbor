@@ -156,6 +156,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Abrir no editor", "Ouvrir dans l’éditeur"),
     ("Copiado", "Copié"),
     ("Copiar caminho", "Copier le chemin"),
+    ("Copiar endereço", "Copier l'adresse"),
     ("Copiar listagem (tabela para planilha)", "Copier la liste (tableau pour tableur)"),
     ("Abrir terminal aqui", "Ouvrir un terminal ici"),
     ("Abrir repositório remoto no navegador", "Ouvrir le dépôt distant dans le navigateur"),

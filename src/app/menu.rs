@@ -31,6 +31,8 @@ pub enum MenuKind {
     CopyAs,
     /// Botão direito numa aba.
     Tab,
+    /// Botão direito na barra de endereço: o alvo é o degrau clicado ou a pasta aberta.
+    Address,
 }
 
 pub struct Menu {
@@ -122,6 +124,18 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             None,
             Some(ReopenTab),
         ],
+        // copiar e editar o endereço primeiro, como no Explorer; depois o que se faz com a pasta
+        MenuKind::Address => vec![
+            Some(CopyAddress),
+            Some(GoTo),
+            None,
+            Some(OpenInNewTab),
+            Some(Terminal),
+            Some(OpenInEditor),
+            Some(Pin),
+            None,
+            Some(Properties),
+        ],
         MenuKind::New => vec![Some(NewFolder), Some(NewTextFile), Some(NewZip)],
         MenuKind::Sort => vec![
             Some(SortName),
@@ -206,6 +220,7 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
         // Mapear unidade é do Windows e, como no Explorer, aparece em "Este Computador".
         (*c == Cmd::MapDrive && (!cfg!(windows) || !here_virtual))
             || (*c == Cmd::RunAsAdmin && !cfg!(windows))
+            || here_virtual && kind == MenuKind::Address && !matches!(c, Cmd::GoTo | Cmd::OpenInNewTab)
             || here_virtual
                 && matches!(kind, MenuKind::Background)
                 && matches!(c, Cmd::Pin | Cmd::Terminal | Cmd::CopyPath | Cmd::CopyAsMenu | Cmd::OpenInEditor)
@@ -254,6 +269,7 @@ impl App {
             // A área do sistema pode ter arquivos de outro app; lê-la a cada quadro custaria caro.
             Cmd::Paste => !here,
             Cmd::MapDrive => cfg!(windows),
+            Cmd::CopyAddress => !here,
             Cmd::CopyRelative => self.tab().git.is_some(),
             Cmd::OpenRemote => self.tab().git.as_ref().is_some_and(|g| g.remote.is_some()),
             Cmd::Undo => !self.undo.is_empty(),
@@ -274,9 +290,14 @@ impl App {
     }
 
     pub(super) fn open_menu(&mut self, kind: MenuKind, target: Option<PathBuf>) -> Task<Message> {
-        let here = computer::is_virtual(&self.tab().path);
+        // na barra de endereço o que conta é o degrau clicado, não a pasta aberta
+        let here = match (&target, kind) {
+            (Some(t), MenuKind::Address) => computer::is_virtual(t),
+            _ => computer::is_virtual(&self.tab().path),
+        };
         let items = if crate::trashbin::is(&self.tab().path) {
             match kind {
+                MenuKind::Address => items(kind, true),
                 MenuKind::Item { .. } => vec![Some(Cmd::Restore), Some(Cmd::Purge), None, Some(Cmd::Properties)],
                 MenuKind::Background => vec![Some(Cmd::EmptyTrash), Some(Cmd::Refresh), Some(Cmd::SelectAll)],
                 k => items(k, here),
@@ -457,7 +478,14 @@ mod tests {
         assert!(bg.contains(&Some(Cmd::SortMenu)) && bg.contains(&Some(Cmd::ViewMenu)) && bg.contains(&Some(Cmd::NewMenu)));
         assert!(!bg.contains(&Some(Cmd::SortName)) && !bg.contains(&Some(Cmd::ToggleGrid)), "ficam nos submenus");
         assert!(bg.len() <= 20, "menu curto: {}", bg.len());
-        for kind in [MenuKind::Background, MenuKind::View, MenuKind::Sort, MenuKind::Item { dir: true }, MenuKind::Item { dir: false }] {
+        for kind in [
+            MenuKind::Background,
+            MenuKind::Address,
+            MenuKind::View,
+            MenuKind::Sort,
+            MenuKind::Item { dir: true },
+            MenuKind::Item { dir: false },
+        ] {
             let v = items(kind, false);
             let cmds: Vec<_> = v.iter().flatten().collect();
             let repeated = cmds.iter().enumerate().any(|(i, c)| cmds[..i].contains(c));
@@ -465,6 +493,15 @@ mod tests {
             assert!(v.first() != Some(&None) && v.last() != Some(&None), "separador na ponta de {kind:?}");
             assert!(!v.windows(2).any(|w| w == [None, None]), "separador duplo em {kind:?}");
         }
+    }
+
+    #[test]
+    fn menu_do_endereco_copia_o_endereco_e_some_com_acoes_de_pasta_real_em_local_virtual() {
+        let real = items(MenuKind::Address, false);
+        assert_eq!(real.first(), Some(&Some(Cmd::CopyAddress)), "copiar o endereço vem primeiro");
+        assert!(real.contains(&Some(Cmd::GoTo)) && real.contains(&Some(Cmd::Terminal)) && real.contains(&Some(Cmd::Properties)));
+        let virt = items(MenuKind::Address, true);
+        assert_eq!(virt, vec![Some(Cmd::GoTo), None, Some(Cmd::OpenInNewTab)]);
     }
 
     #[test]

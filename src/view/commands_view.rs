@@ -35,7 +35,7 @@ pub fn icon_of(cmd: Cmd) -> Option<Icon> {
         Cmd::CreateShortcut => Icon::Link,
         Cmd::RunAsAdmin => Icon::Shield,
         Cmd::Cut => Icon::Cut,
-        Cmd::Copy | Cmd::CopyPath | Cmd::CopyAsMenu => Icon::Copy,
+        Cmd::Copy | Cmd::CopyPath | Cmd::CopyAddress | Cmd::CopyAsMenu => Icon::Copy,
         Cmd::OpenInEditor => Icon::Code,
         Cmd::Paste => Icon::Paste,
         Cmd::Rename => Icon::Rename,

@@ -156,6 +156,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Abrir no editor", "편집기에서 열기"),
     ("Copiado", "복사했습니다"),
     ("Copiar caminho", "경로 복사"),
+    ("Copiar endereço", "주소 복사"),
     ("Copiar listagem (tabela para planilha)", "목록 복사(스프레드시트용 표)"),
     ("Abrir terminal aqui", "여기서 터미널 열기"),
     ("Abrir repositório remoto no navegador", "원격 저장소를 브라우저에서 열기"),
