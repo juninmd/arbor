@@ -56,7 +56,11 @@ fn full(app: &App) -> Element<'_, Message> {
         content = content.push(chrome_view::tab_rows(app, true)).push(chrome_view::new_tab_button(app, true));
     }
     content = content.push(container(super::separator()).padding([6, 10])).push(sidebar_view::tree(app));
-    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar)).padding([10, 6]).width(app.open_side_w()).height(Fill).into()
+    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar))
+        .padding([10, 6])
+        .width(app.open_side_w())
+        .height(Fill)
+        .into()
 }
 
 fn rail(app: &App) -> Element<'_, Message> {
@@ -68,7 +72,11 @@ fn rail(app: &App) -> Element<'_, Message> {
         rail_places(app),
     ]
     .spacing(4);
-    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar)).padding([10, 6]).width(RAIL_W).height(Fill).into()
+    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar))
+        .padding([10, 6])
+        .width(RAIL_W)
+        .height(Fill)
+        .into()
 }
 
 /// A barra que ocupa lugar no layout: inteira, ou a faixa de ícones (que abre ao entrar o mouse).
