@@ -633,6 +633,12 @@ pub fn scrollbar(t: &Theme, status: iced::widget::scrollable::Status) -> iced::w
     s
 }
 
+/// Barra vertical fina embutida ao lado do conteúdo, para não cobrir as linhas das laterais.
+pub fn side_scrollbar() -> iced::widget::scrollable::Direction {
+    use iced::widget::scrollable::{Direction, Scrollbar};
+    Direction::Vertical(Scrollbar::new().width(4).scroller_width(4).spacing(2))
+}
+
 // ---------- texto ----------
 
 pub fn ink2(t: &Theme) -> text::Style {
