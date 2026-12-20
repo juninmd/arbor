@@ -3,19 +3,16 @@ name: bench
 # Desempenho medido em público: as metas do plano viram teste (--check) nas três plataformas, e o arbor é
 # comparado com ls, eza, find, fd e fzf (Linux/macOS) e dir/Get-ChildItem (Windows) na mesma pasta de
 # 100 mil arquivos. Os números vão para o resumo do job e para o artefato bench-<so>.md.
+# No PR roda só Linux; macOS/Windows ficam para dispatch manual.
 
 on:
   pull_request:
     paths: ["src/**", "crates/**", "scripts/bench*", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/bench.yml"]
-  push:
-    branches: [main]
   workflow_dispatch:
 
-# Um push novo no mesmo PR cancela a run anterior, para a fila não acumular. Em main (e quando o
-# release chama o ci) nada é cancelado: o evento entra no grupo para não colidir com o do release.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -30,12 +27,12 @@ jobs:
   bench:
     name: bench (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        # PR mede só no Linux (runner barato, sem fila); as três plataformas rodam em main e no dispatch
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"Linux","os":"ubuntu-latest"}]' || '[{"name":"Linux","os":"ubuntu-latest"},{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
+        # PR mede só no Linux (runner barato, sem fila); as três plataformas rodam só no dispatch manual
+        include: ${{ github.event_name == 'workflow_dispatch' && '[{"name":"Linux","os":"ubuntu-latest"},{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]' || '[{"name":"Linux","os":"ubuntu-latest"}]' }}
     defaults:
       run:
         shell: bash

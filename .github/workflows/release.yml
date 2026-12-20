@@ -10,6 +10,7 @@ name: release
 on:
   push:
     branches: [main]
+  workflow_dispatch: # rodar de novo à mão, se um push falhar
 
 concurrency:
   group: release
@@ -26,8 +27,6 @@ jobs:
   ci:
     if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
     uses: ./.github/workflows/ci.yml
-    with:
-      skip-release-build: true # o job build abaixo já compila o release em todas as plataformas
 
   # plan e build rodam em paralelo com o ci; o publish continua exigindo o ci verde.
   plan:
