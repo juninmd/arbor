@@ -4,7 +4,7 @@ use super::{entry_chip, entry_kind};
 use crate::app::{App, Message};
 use crate::theme::{self, icon, Icon};
 use iced::widget::{button, container, image, row, Row};
-use iced::{Alignment, Border, Color, ContentFit, Element, Fill, Shadow, Theme};
+use iced::{Alignment, Border, Color, ContentFit, Element, Fill, Theme};
 
 /// Altura da tira: a miniatura do arquivo aberto mais a moldura.
 pub const HEIGHT: f32 = 88.0;
@@ -14,6 +14,7 @@ fn side(distance: usize) -> f32 {
     [76.0, 58.0, 48.0, 40.0, 34.0][distance.min(4)]
 }
 
+// Aro de 1–2 px, sem Shadow: sombra com blur sobre o cartão flutuante suja o tiny-skia.
 fn frame(t: &Theme, status: button::Status, current: bool) -> button::Style {
     let k = theme::tokens(t);
     let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
@@ -24,15 +25,7 @@ fn frame(t: &Theme, status: button::Status, current: bool) -> button::Style {
     } else {
         Color::TRANSPARENT
     };
-    button::Style {
-        border: Border { color, width: if current { 2.0 } else { 1.0 }, radius: 10.0.into() },
-        shadow: if current {
-            Shadow { color: theme::alpha(k.accent, 0.35), blur_radius: 12.0, ..Default::default() }
-        } else {
-            Shadow::default()
-        },
-        ..Default::default()
-    }
+    button::Style { border: Border { color, width: if current { 2.0 } else { 1.0 }, radius: 10.0.into() }, ..Default::default() }
 }
 
 fn arrow<'a>(ic: Icon, dir: isize, enabled: bool) -> Element<'a, Message> {
