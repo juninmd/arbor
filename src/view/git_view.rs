@@ -1,6 +1,7 @@
 //! Pílulas da barra de comandos (estado git da pasta, itens ocultos), marca de alteração e painel
 //! interativo de Git com resumo, worktrees e branches locais.
 
+use super::text_w;
 use crate::app::{App, Message, Tab};
 use crate::commands::Cmd;
 use crate::git::{Change, GitInfo};
@@ -73,19 +74,51 @@ fn summary(g: &GitInfo) -> Vec<String> {
 }
 
 fn colored<'a>(s: String, color: Color) -> Element<'a, Message> {
-    text(s).font(theme::MONO).size(theme::TEXT_XS).style(move |_: &Theme| text::Style { color: Some(color) }).into()
+    text(s)
+        .font(theme::MONO)
+        .size(theme::TEXT_XS)
+        .wrapping(Wrapping::None)
+        .style(move |_: &Theme| text::Style { color: Some(color) })
+        .into()
+}
+
+/// Largura estimada da pílula git com a branch cortada em `branch_max` caracteres.
+pub fn pill_width(tab: &Tab, branch_max: usize) -> Option<f32> {
+    let g = tab.git.as_ref()?;
+    let xs = |s: &str| text_w(s, theme::TEXT_XS, true) + 7.0;
+    let mut w = 18.0 + 13.0 + 7.0 + text_w(&super::shorten(&g.branch, branch_max), theme::TEXT_SM, false);
+    if let Some(wt) = &g.worktree {
+        w += 14.0 + text_w(&super::shorten(wt, 18), theme::TEXT_XS, false) + 7.0;
+    } else if g.worktrees.len() > 1 {
+        w += 14.0 + xs(&g.worktrees.len().to_string());
+    }
+    if g.ahead > 0 || g.behind > 0 {
+        w += xs(&format!("↑{} ↓{}", g.ahead, g.behind));
+    }
+    if g.added_lines > 0 || g.removed_lines > 0 {
+        w += xs(&format!("+{}", g.added_lines)) + xs(&format!("−{}", g.removed_lines));
+    }
+    if g.stash > 0 {
+        w += xs(&format!("⚑{}", g.stash));
+    }
+    if g.changed() > 0 {
+        w += xs(&g.changed().to_string()) + 10.0;
+    }
+    Some(w)
 }
 
 /// "⎇ main  ⧉2  ↑2 ↓1  +12 −3  6": clicável, abre o painel de branches e worktrees.
-pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
+pub fn pill<'a>(tab: &Tab, branch_max: usize) -> Option<Element<'a, Message>> {
     let g = tab.git.as_ref()?;
     let k = theme::now();
     let h = k.hues;
     let mut r = Row::new().spacing(7).align_y(Alignment::Center);
-    r = r.push(icon(Icon::Branch, 13.0, h.coral)).push(text(super::shorten(&g.branch, 28)).font(theme::UI_BOLD).size(theme::TEXT_SM));
+    r = r
+        .push(icon(Icon::Branch, 13.0, h.coral))
+        .push(text(super::shorten(&g.branch, branch_max)).font(theme::UI_BOLD).size(theme::TEXT_SM).wrapping(Wrapping::None));
     if let Some(w) = &g.worktree {
         r = r.push(
-            row![icon(Icon::FolderGit, 11.0, k.ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)]
+            row![icon(Icon::FolderGit, 11.0, k.ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS).wrapping(Wrapping::None)]
                 .spacing(3)
                 .align_y(Alignment::Center),
         );
@@ -118,25 +151,46 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     Some(tip(b, summary(g)))
 }
 
-/// Link do remoto ("github.com/o/r"): um clique abre a página no navegador.
-pub fn remote<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
+fn remote_label(tab: &Tab) -> Option<(&str, String)> {
     let url = tab.git.as_ref()?.remote.as_deref()?;
     let label = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let content = row![icon(Icon::Link, 12.0, theme::now().accent), text(super::shorten(label, 34)).size(theme::TEXT_SM)]
+    Some((url, super::shorten(label, 34)))
+}
+
+/// Largura estimada do link do remoto.
+pub fn remote_width(tab: &Tab) -> Option<f32> {
+    remote_label(tab).map(|(_, l)| 18.0 + 12.0 + 5.0 + text_w(&l, theme::TEXT_SM, false))
+}
+
+/// Link do remoto ("github.com/o/r"): um clique abre a página no navegador.
+pub fn remote<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
+    let (url, label) = remote_label(tab)?;
+    let content = row![icon(Icon::Link, 12.0, theme::now().accent), text(label).size(theme::TEXT_SM).wrapping(Wrapping::None)]
         .spacing(5)
         .align_y(Alignment::Center);
     let b = button(content).padding([3, 9]).on_press(Message::Run(Cmd::OpenRemote)).style(theme::pill(theme::now().accent, false));
     Some(tip(b, vec![format!("Abrir no navegador: {url}")]))
 }
 
+fn hidden_label(tab: &Tab) -> Option<String> {
+    match tab.hidden {
+        0 => None,
+        1 => Some("1 oculto".to_string()),
+        n => Some(format!("{} ocultos", arbor_core::human_count(n))),
+    }
+}
+
+/// Largura estimada da pílula de ocultos.
+pub fn hidden_width(tab: &Tab) -> Option<f32> {
+    hidden_label(tab).map(|l| 18.0 + 13.0 + 5.0 + text_w(&l, theme::TEXT_SM, false))
+}
+
 /// "N ocultos": avisa que a pasta tem itens escondidos e liga/desliga com um clique (Ctrl+H).
 pub fn hidden<'a>(tab: &Tab, showing: bool) -> Option<Element<'a, Message>> {
-    if tab.hidden == 0 {
-        return None;
-    }
-    let label = if tab.hidden == 1 { "1 oculto".to_string() } else { format!("{} ocultos", arbor_core::human_count(tab.hidden)) };
+    let label = hidden_label(tab)?;
     let ink = if showing { theme::now().ink } else { theme::now().ink2 };
-    let content = row![icon(Icon::Eye, 13.0, ink), text(label).size(theme::TEXT_SM)].spacing(5).align_y(Alignment::Center);
+    let content =
+        row![icon(Icon::Eye, 13.0, ink), text(label).size(theme::TEXT_SM).wrapping(Wrapping::None)].spacing(5).align_y(Alignment::Center);
     let b = button(content).padding([3, 9]).on_press(Message::Run(Cmd::ToggleHidden)).style(theme::pill(theme::now().accent, showing));
     let what = if showing { "Esconder os itens ocultos" } else { "Mostrar os itens ocultos" };
     Some(tip(b, vec![format!("{what}  {}", Cmd::ToggleHidden.shortcut())]))
