@@ -1,4 +1,5 @@
 //! O que está tocando na prévia: começar, pausar, saltar e parar quando ela fecha ou troca de arquivo.
+//! No modo compacto a reprodução desce para um mini player no rodapé e segue tocando enquanto se navega.
 
 use super::{App, Message, Overlay};
 use crate::media::player::{Event, Player, Spec};
@@ -16,34 +17,67 @@ pub struct Playing {
     pub frame: Option<Handle>,
     /// `None` quando pausado.
     player: Option<Player>,
+    /// No mini player do rodapé: sobrevive à prévia fechar.
+    pub docked: bool,
+    pub duration: f64,
+    /// Capa (ou primeiro quadro) para o mini player.
+    pub poster: Option<Handle>,
+    /// "Artista – Título" quando as tags dizem; senão o nome do arquivo.
+    pub label: String,
+    spec: Spec,
 }
 
 impl Playing {
     pub fn is_running(&self) -> bool {
         self.player.is_some()
     }
+
+    fn open(&self) -> Open {
+        Open { path: self.path.clone(), duration: self.duration, spec: self.spec, poster: self.poster.clone(), label: self.label.clone() }
+    }
 }
 
-/// Dados da mídia aberta na prévia.
+/// Dados da mídia que os controles comandam.
 struct Open {
     path: PathBuf,
     duration: f64,
     spec: Spec,
+    poster: Option<Handle>,
+    label: String,
+}
+
+/// "Artista – Título" das tags, ou o nome do arquivo.
+fn label(path: &std::path::Path, info: &[(String, String)]) -> String {
+    let tag = |k: &str| info.iter().find(|(key, v)| key == k && !v.trim().is_empty()).map(|(_, v)| v.trim());
+    match (tag("Artista"), tag("Título")) {
+        (Some(a), Some(t)) => format!("{a} – {t}"),
+        (None, Some(t)) => t.to_string(),
+        _ => path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned()),
+    }
 }
 
 impl App {
     fn open_media(&self) -> Option<Open> {
-        let Overlay::Preview { path, content: Some(Preview::Media { duration, frame, sound, looping, .. }), .. } = &self.overlay else {
+        let Overlay::Preview { path, content: Some(Preview::Media { duration, frame, sound, looping, poster, info, .. }), .. } =
+            &self.overlay
+        else {
             return None;
         };
         let spec = Spec { video: *frame, sound: *sound, from: 0.0, looping: *looping };
-        Some(Open { path: path.clone(), duration: *duration, spec })
+        Some(Open { path: path.clone(), duration: *duration, spec, poster: poster.clone(), label: label(path, info) })
     }
 
-    /// Toca a mídia da prévia a partir de `from`; `paused` só posiciona.
+    /// Quem os controles comandam: a mídia da prévia aberta ou, sem ela, a do mini player.
+    fn target(&self) -> Option<Open> {
+        self.open_media().or_else(|| self.playing.as_ref().filter(|p| p.docked).map(Playing::open))
+    }
+
+    /// Toca a mídia comandada a partir de `from`; `paused` só posiciona.
     fn play_from(&mut self, from: f64, paused: bool) -> Task<Message> {
-        let Some(open) = self.open_media() else { return Task::none() };
+        let Some(open) = self.target() else { return Task::none() };
         let from = if open.duration > 0.0 { from.clamp(0.0, (open.duration - 0.1).max(0.0)) } else { from.max(0.0) };
+        // tocar outro arquivo com o modo compacto ligado mantém o rodapé
+        let docked = self.playing.as_ref().is_some_and(|p| p.docked);
         let frame = self.playing.take().filter(|p| p.path == open.path).and_then(|p| p.frame);
         self.play_seq += 1;
         let id = self.play_seq;
@@ -53,12 +87,24 @@ impl App {
             let (player, events) = Player::start(&open.path, Spec { from, ..open.spec });
             (Some(player), Some(events))
         };
-        self.playing = Some(Playing { path: open.path, id, position: from, frame, player });
+        self.playing = Some(Playing {
+            path: open.path,
+            id,
+            position: from,
+            frame,
+            player,
+            docked,
+            duration: open.duration,
+            poster: open.poster,
+            label: open.label,
+            spec: open.spec,
+        });
         events.map_or_else(Task::none, |events| Task::run(events, move |e| Message::PlayerEvent(id, e)))
     }
 
     pub(super) fn play_toggle(&mut self) -> Task<Message> {
-        let (position, running) = self.playing.as_ref().map_or((0.0, false), |p| (p.position, p.is_running()));
+        let same = |p: &&Playing| self.target().is_some_and(|o| o.path == p.path);
+        let (position, running) = self.playing.as_ref().filter(same).map_or((0.0, false), |p| (p.position, p.is_running()));
         if running {
             if let Some(p) = &mut self.playing {
                 p.player = None;
@@ -70,14 +116,16 @@ impl App {
 
     /// Salta `delta` segundos, mantendo tocando ou pausado.
     pub(super) fn play_skip(&mut self, delta: f64) -> Task<Message> {
-        let Some(p) = &self.playing else { return Task::none() };
+        let target = self.target().map(|o| o.path);
+        let Some(p) = self.playing.as_ref().filter(|p| target.as_ref() == Some(&p.path)) else { return Task::none() };
         let (to, paused) = (p.position + delta, !p.is_running());
         self.play_from(to, paused)
     }
 
     /// A barra de posição está sendo arrastada: só mostra; o salto acontece ao soltar.
     pub(super) fn play_scrub(&mut self, to: f64) -> Task<Message> {
-        if self.playing.is_none() {
+        let target = self.target().map(|o| o.path);
+        if self.playing.as_ref().is_none_or(|p| target.as_ref() != Some(&p.path)) {
             let task = self.play_from(to, true);
             self.scrubbing = Some(false);
             return task;
@@ -116,20 +164,74 @@ impl App {
         Task::none()
     }
 
-    /// A prévia fechou ou passou a mostrar outra coisa: o som e o vídeo param junto.
+    /// A prévia fechou ou passou a mostrar outra coisa: o som e o vídeo param junto, a menos que estejam no rodapé.
     pub(super) fn stop_orphan_player(&mut self) {
-        let Some(p) = &self.playing else { return };
+        let Some(p) = self.playing.as_ref().filter(|p| !p.docked) else { return };
         if self.open_media().is_none_or(|open| open.path != p.path) {
             self.playing = None;
             self.scrubbing = None;
         }
     }
 
-    /// GIF e companhia começam sozinhos.
+    /// GIF e companhia começam sozinhos, sem calar o que toca no rodapé.
     pub(super) fn autoplay(&mut self) -> Task<Message> {
+        let docked = self.playing.as_ref().is_some_and(|p| p.docked);
         match self.open_media() {
-            Some(open) if open.spec.looping => self.play_from(0.0, false),
+            Some(open) if open.spec.looping && !docked => self.play_from(0.0, false),
             _ => Task::none(),
         }
+    }
+
+    /// Modo compacto: a mídia da prévia desce para o rodapé (começando a tocar, se estava parada) e a prévia fecha.
+    pub(super) fn play_dock(&mut self) -> Task<Message> {
+        let Some(open) = self.open_media() else { return Task::none() };
+        let current = self.playing.as_ref().is_some_and(|p| p.path == open.path);
+        let task = if current && self.playing.as_ref().is_some_and(Playing::is_running) {
+            Task::none()
+        } else {
+            let at = self.playing.as_ref().filter(|_| current).map_or(0.0, |p| p.position);
+            self.play_from(at, false)
+        };
+        if let Some(p) = &mut self.playing {
+            p.docked = true;
+        }
+        self.overlay = Overlay::None;
+        task
+    }
+
+    /// Trocar de arquivo na prévia com o som tocando liga o modo compacto: a música segue no rodapé.
+    pub(super) fn dock_running(&mut self) {
+        let Some(open) = self.open_media().filter(|o| o.spec.sound && !o.spec.looping) else { return };
+        if let Some(p) = self.playing.as_mut().filter(|p| p.path == open.path && p.is_running()) {
+            p.docked = true;
+        }
+    }
+
+    /// Fecha o mini player: a reprodução para.
+    pub(super) fn play_close(&mut self) {
+        self.playing = None;
+        self.scrubbing = None;
+    }
+
+    /// O mini player volta a ser a prévia completa (a reprodução continua).
+    pub(super) fn play_expand(&mut self) -> Task<Message> {
+        let Some(path) = self.playing.as_ref().map(|p| p.path.clone()) else { return Task::none() };
+        self.preview_path(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::label;
+    use std::path::Path;
+
+    #[test]
+    fn rotulo_do_mini_player_usa_as_tags_e_cai_no_nome() {
+        let tag = |k: &str, v: &str| (k.to_string(), v.to_string());
+        let p = Path::new("/m/Anri - Remember Summer Days.mp3");
+        assert_eq!(label(p, &[tag("Título", "Remember Summer Days"), tag("Artista", "Anri")]), "Anri – Remember Summer Days");
+        assert_eq!(label(p, &[tag("Título", "Só título")]), "Só título");
+        assert_eq!(label(p, &[tag("Título", "  "), tag("Artista", "Anri")]), "Anri - Remember Summer Days.mp3", "tag vazia não conta");
+        assert_eq!(label(p, &[]), "Anri - Remember Summer Days.mp3");
     }
 }

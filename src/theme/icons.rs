@@ -77,6 +77,10 @@ pub enum Icon {
     Asterisk,
     ZoomIn,
     ZoomOut,
+    /// Mini player no rodapé.
+    Dock,
+    Rewind,
+    FastForward,
 }
 
 impl Icon {
@@ -202,6 +206,11 @@ impl Icon {
             Icon::Asterisk => r#"<path d="M12 4v16M5.1 8l13.8 8M18.9 8 5.1 16"/>"#,
             Icon::ZoomIn => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/>"#,
             Icon::ZoomOut => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>"#,
+            Icon::Dock => {
+                r#"<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="7" y="13.5" width="10" height="3.5" rx="1" fill="currentColor" fill-opacity=".45"/>"#
+            }
+            Icon::Rewind => r#"<path d="M11 6.5 4.5 12l6.5 5.5zM19.5 6.5 13 12l6.5 5.5z"/>"#,
+            Icon::FastForward => r#"<path d="M13 6.5l6.5 5.5-6.5 5.5zM4.5 6.5 11 12l-6.5 5.5z"/>"#,
         }
     }
 

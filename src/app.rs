@@ -807,8 +807,15 @@ pub enum Message {
     PickTheme(crate::palettes::Palette),
     /// Alternar Formatado/Bruto no preview.
     PreviewRaw(bool),
-    /// Tocar ou pausar a mídia da prévia.
+    /// Tocar ou pausar a mídia da prévia (ou a do mini player).
     PlayToggle,
+    /// Saltar segundos (negativo volta).
+    PlaySkip(f64),
+    /// Modo compacto: segue tocando num mini player no rodapé.
+    PlayDock,
+    /// Mini player: voltar à prévia completa, ou fechar (para de tocar).
+    PlayExpand,
+    PlayClose,
     /// Arrastando a barra de posição, e o fim do arrasto.
     PlayScrub(f64),
     PlayScrubEnd,
@@ -1661,7 +1668,10 @@ impl App {
 
     fn open_preview(&mut self) -> Task<Message> {
         let Some(entry) = self.tab().current() else { return Task::none() };
-        let path = entry.path.clone();
+        self.preview_path(entry.path.clone())
+    }
+
+    fn preview_path(&mut self, path: PathBuf) -> Task<Message> {
         let raw = self.preview_raw;
         self.overlay = Overlay::Preview { path: path.clone(), content: None, raw };
         Task::perform(media::preview(path.clone(), raw), move |content| Message::PreviewLoaded { path: path.clone(), raw, content })
@@ -2905,10 +2915,23 @@ impl App {
                         self.overlay = Overlay::None;
                         Task::none()
                     }
-                    Some(Named::ArrowDown) => self.move_cursor(if self.tab().grid { 100 } else { 1 }, false),
-                    Some(Named::ArrowUp) => self.move_cursor(if self.tab().grid { -100 } else { -1 }, false),
-                    Some(Named::ArrowRight) => self.move_cursor(1, false),
-                    Some(Named::ArrowLeft) => self.move_cursor(-1, false),
+                    // o que está tocando desce para o mini player em vez de parar
+                    Some(Named::ArrowDown) => {
+                        self.dock_running();
+                        self.move_cursor(if self.tab().grid { 100 } else { 1 }, false)
+                    }
+                    Some(Named::ArrowUp) => {
+                        self.dock_running();
+                        self.move_cursor(if self.tab().grid { -100 } else { -1 }, false)
+                    }
+                    Some(Named::ArrowRight) => {
+                        self.dock_running();
+                        self.move_cursor(1, false)
+                    }
+                    Some(Named::ArrowLeft) => {
+                        self.dock_running();
+                        self.move_cursor(-1, false)
+                    }
                     None if matches!(&key, Key::Character(c) if c.eq_ignore_ascii_case("r")) && !mods.command() && !mods.alt() => {
                         self.set_preview_raw(!self.preview_raw)
                     }
@@ -2922,6 +2945,7 @@ impl App {
                         Key::Character(c) if c.eq_ignore_ascii_case("p") || c.eq_ignore_ascii_case("k") => self.play_toggle(),
                         Key::Character(c) if c.eq_ignore_ascii_case("j") => self.play_skip(-10.0),
                         Key::Character(c) if c.eq_ignore_ascii_case("l") => self.play_skip(10.0),
+                        Key::Character(c) if c.eq_ignore_ascii_case("m") => self.play_dock(),
                         _ => Task::none(),
                     },
                     _ => Task::none(),
@@ -3606,12 +3630,24 @@ impl App {
             Message::Pref { key, value } => self.set_pref(key, value),
             Message::PrefReset(key) => self.reset_pref(key),
             Message::PickTheme(p) => self.set_palette(p),
+            // o X de um conflito vale "Cancelar"
+            Message::CloseOverlay if matches!(self.overlay, Overlay::Conflict { .. }) => self.handle(Message::ResolveConflict(None)),
             Message::CloseOverlay => {
+                if matches!(self.overlay, Overlay::DiskUsage { .. }) {
+                    self.disk_stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
                 self.overlay = Overlay::None;
                 Task::none()
             }
             Message::PreviewRaw(raw) => self.set_preview_raw(raw),
             Message::PlayToggle => self.play_toggle(),
+            Message::PlaySkip(delta) => self.play_skip(delta),
+            Message::PlayDock => self.play_dock(),
+            Message::PlayExpand => self.play_expand(),
+            Message::PlayClose => {
+                self.play_close();
+                Task::none()
+            }
             Message::PlayScrub(to) => self.play_scrub(to),
             Message::PlayScrubEnd => self.play_scrub_end(),
             Message::PlayerEvent(id, event) => self.player_event(id, event),

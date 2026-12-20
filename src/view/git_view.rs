@@ -195,7 +195,7 @@ pub fn sheet<'a>(app: &'a App) -> Element<'a, Message> {
             .padding(6)
             .style(theme::tooltip),
         )
-        .push(button(icon(Icon::WinClose, 13.0, k.ink2)).padding(6).on_press(Message::CloseOverlay).style(theme::ghost));
+        .push(super::close_gap());
 
     let head = row![
         icon(Icon::Branch, 18.0, theme::CORAL),

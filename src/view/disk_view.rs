@@ -64,7 +64,7 @@ pub fn sheet<'a>(dir: &'a Path, nodes: Option<&'a [Node]>) -> Element<'a, Messag
                 .on_press(Message::DiskGo(dir.to_path_buf()))
                 .style(theme::ghost),
         )
-        .push(button(text(tr("Fechar")).size(theme::TEXT_SM)).padding([4, 10]).on_press(Message::CloseOverlay).style(theme::ghost));
+        .push(super::close_gap());
     let body: Element<_> = match nodes {
         None => center(text(tr("Medindo…")).size(theme::TEXT_BODY).style(theme::ink3)).width(W).height(H).into(),
         Some([]) => center(text(tr("Pasta vazia")).size(theme::TEXT_BODY).style(theme::ink3)).width(W).height(H).into(),
