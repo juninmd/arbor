@@ -32,12 +32,12 @@ jobs:
       fail-fast: false
       matrix:
         # PR mede só no Linux (runner barato, sem fila); as três plataformas rodam só no dispatch manual
-        include: ${{ github.event_name == 'workflow_dispatch' && '[{"name":"Linux","os":"ubuntu-latest"},{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]' || '[{"name":"Linux","os":"ubuntu-latest"}]' }}
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"name":"Linux","os":"ubuntu-latest"},{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]' || '[{"name":"Linux","os":"ubuntu-latest"}]') }}
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Toolchain fixada em rust-toolchain.toml
@@ -63,7 +63,7 @@ jobs:
         if: always()
         run: |
           { cat suite.md 2>/dev/null; echo; cat compare.md 2>/dev/null; } | tee "bench-${RUNNER_OS}.md" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: bench-${{ runner.os }}
