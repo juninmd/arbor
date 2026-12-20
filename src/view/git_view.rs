@@ -85,11 +85,13 @@ pub fn pill<'a>(tab: &Tab) -> Option<Element<'a, Message>> {
     r = r.push(icon(Icon::Branch, 13.0, h.coral)).push(text(super::shorten(&g.branch, 28)).font(theme::UI_BOLD).size(theme::TEXT_SM));
     if let Some(w) = &g.worktree {
         r = r.push(
-            row![icon(Icon::Copy, 11.0, k.ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)].spacing(3).align_y(Alignment::Center),
+            row![icon(Icon::FolderGit, 11.0, k.ink2), text(super::shorten(w, 18)).size(theme::TEXT_XS)]
+                .spacing(3)
+                .align_y(Alignment::Center),
         );
     } else if g.worktrees.len() > 1 {
         r = r.push(
-            row![icon(Icon::Copy, 11.0, k.ink2), text(g.worktrees.len().to_string()).font(theme::MONO).size(theme::TEXT_XS)]
+            row![icon(Icon::FolderGit, 11.0, k.ink2), text(g.worktrees.len().to_string()).font(theme::MONO).size(theme::TEXT_XS)]
                 .spacing(3)
                 .align_y(Alignment::Center),
         );
@@ -164,7 +166,9 @@ pub fn sheet<'a>(app: &'a App) -> Element<'a, Message> {
     if g.remote.is_some() {
         actions = actions.push(
             button(
-                row![icon(Icon::Link, 13.0, k.accent), text(tr("Abrir remoto")).size(theme::TEXT_SM)].spacing(6).align_y(Alignment::Center),
+                row![icon(Icon::ExternalLink, 13.0, k.accent), text(tr("Abrir remoto")).size(theme::TEXT_SM)]
+                    .spacing(6)
+                    .align_y(Alignment::Center),
             )
             .padding([5, 10])
             .on_press(Message::Run(Cmd::OpenRemote))
@@ -184,7 +188,7 @@ pub fn sheet<'a>(app: &'a App) -> Element<'a, Message> {
         )
         .push(
             tooltip(
-                button(icon(Icon::Bolt, 13.0, k.ink2)).padding(6).on_press(Message::GitRefresh).style(theme::ghost),
+                button(icon(Icon::Refresh, 13.0, k.ink2)).padding(6).on_press(Message::GitRefresh).style(theme::ghost),
                 text(tr("Atualizar Git")).size(theme::TEXT_SM),
                 tooltip::Position::Bottom,
             )
@@ -280,7 +284,7 @@ pub fn sheet<'a>(app: &'a App) -> Element<'a, Message> {
 
     // Worktrees
     let wt_title = row![
-        icon(Icon::Copy, 13.0, k.ink3),
+        icon(Icon::FolderGit, 13.0, k.ink3),
         text(format!("{} ({})", tr("Worktrees do repositório"), g.worktrees.len()))
             .font(theme::UI_BOLD)
             .size(theme::TEXT_XS)

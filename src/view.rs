@@ -122,7 +122,7 @@ fn place_icon(label: &str) -> (Icon, Color) {
         "Downloads" => (Icon::Download, theme::now().hues.steel),
         "Músicas" | "Música" => (Icon::Audio, theme::now().hues.amber),
         "Vídeos" => (Icon::Video, theme::now().hues.coral),
-        "Mesa" | "Área de trabalho" => (Icon::Grid, theme::now().hues.mint),
+        "Mesa" | "Área de trabalho" => (Icon::Desktop, theme::now().hues.mint),
         _ => (Icon::Folder, theme::now().hues.ice),
     }
 }

@@ -55,6 +55,28 @@ pub enum Icon {
     Keyboard,
     Grip,
     Logo,
+    Computer,
+    Desktop,
+    Refresh,
+    Undo,
+    Redo,
+    Shield,
+    Info,
+    PanelRight,
+    Pie,
+    Layers,
+    ExternalLink,
+    Apps,
+    Extract,
+    Basket,
+    FolderOpen,
+    MoveTo,
+    Eject,
+    SelectAll,
+    Invert,
+    Asterisk,
+    ZoomIn,
+    ZoomOut,
 }
 
 impl Icon {
@@ -92,7 +114,9 @@ impl Icon {
             }
             Icon::Usb => r#"<rect x="7" y="10" width="10" height="12" rx="2"/><path d="M9 10V3h6v7M10.5 5.5V7M13.5 5.5V7"/>"#,
             Icon::Disc => r#"<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5"/>"#,
-            Icon::Network => r#"<rect x="3" y="3" width="18" height="9" rx="2"/><path d="M7 7.5h.01M12 12v5M4 21h16M12 17v4"/>"#,
+            Icon::Network => {
+                r#"<rect x="9" y="2.5" width="6" height="5" rx="1.2"/><rect x="2.5" y="16.5" width="6" height="5" rx="1.2"/><rect x="15.5" y="16.5" width="6" height="5" rx="1.2"/><path d="M12 7.5V12M5.5 16.5V14a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v2.5"/>"#
+            }
             Icon::Download => r#"<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/>"#,
             Icon::Cut => {
                 r#"<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>"#
@@ -128,7 +152,7 @@ impl Icon {
             }
             Icon::WinClose => r#"<path d="M6 6l12 12M18 6 6 18"/>"#,
             Icon::Gear => {
-                r#"<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/><circle cx="12" cy="12" r="6.5"/>"#
+                r#"<path d="M10.3 3.3a1.7 1.7 0 0 1 3.4 0l.2 1.3a7.5 7.5 0 0 1 1.9 1.1l1.2-.5a1.7 1.7 0 0 1 2.1.7l.4.7a1.7 1.7 0 0 1-.4 2.2l-1 .8a7.5 7.5 0 0 1 0 2.2l1 .8a1.7 1.7 0 0 1 .4 2.2l-.4.7a1.7 1.7 0 0 1-2.1.7l-1.2-.5a7.5 7.5 0 0 1-1.9 1.1l-.2 1.3a1.7 1.7 0 0 1-3.4 0l-.2-1.3a7.5 7.5 0 0 1-1.9-1.1l-1.2.5a1.7 1.7 0 0 1-2.1-.7l-.4-.7a1.7 1.7 0 0 1 .4-2.2l1-.8a7.5 7.5 0 0 1 0-2.2l-1-.8a1.7 1.7 0 0 1-.4-2.2l.4-.7a1.7 1.7 0 0 1 2.1-.7l1.2.5a7.5 7.5 0 0 1 1.9-1.1z"/><circle cx="12" cy="12" r="3"/>"#
             }
             Icon::Palette => {
                 r#"<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.3-1-1.5-1-2.6 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><path d="M7.5 12h.01M9.5 8h.01M14 7.5h.01" stroke-width="2.6"/>"#
@@ -140,6 +164,44 @@ impl Icon {
             Icon::Logo => {
                 r#"<circle cx="12" cy="7.5" r="5" fill="currentColor" stroke="none"/><circle cx="7.2" cy="11.2" r="3.4" fill="currentColor" fill-opacity=".82" stroke="none"/><circle cx="16.8" cy="11.2" r="3.4" fill="currentColor" fill-opacity=".82" stroke="none"/><path d="M12 12v9.5M12 16l-2.6-1.8M12 17.5l2.6-2" stroke="currentColor" stroke-width="1.9"/>"#
             }
+            Icon::Computer => r#"<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>"#,
+            Icon::Desktop => {
+                r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16h18M7 8h.01M7 11.5h.01M10.5 18h3" stroke-width="2.2"/>"#
+            }
+            Icon::Refresh => r#"<path d="M20 12a8 8 0 0 1-14.2 5M4 12a8 8 0 0 1 14.2-5"/><path d="M19 3v4.5h-4.5M5 21v-4.5h4.5"/>"#,
+            Icon::Undo => r#"<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>"#,
+            Icon::Redo => r#"<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>"#,
+            Icon::Shield => r#"<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/>"#,
+            Icon::Info => r#"<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>"#,
+            Icon::PanelRight => r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>"#,
+            Icon::Pie => r#"<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.6A9 9 0 0 1 21.4 9H15z"/>"#,
+            Icon::Layers => r#"<path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>"#,
+            Icon::ExternalLink => r#"<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>"#,
+            Icon::Apps => {
+                r#"<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>"#
+            }
+            Icon::Extract => {
+                r#"<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M12 17.5V12m0 0-2.5 2.5M12 12l2.5 2.5"/>"#
+            }
+            Icon::Basket => {
+                r#"<path d="m5 10 3.5-6M19 10l-3.5-6M3 10h18l-1.6 8.4a2 2 0 0 1-2 1.6H6.6a2 2 0 0 1-2-1.6zM9.5 14v2.5M14.5 14v2.5"/>"#
+            }
+            Icon::FolderOpen => {
+                r#"<path d="M4 19.5 6.3 11a1.5 1.5 0 0 1 1.5-1H21l-2.4 8.5a1.5 1.5 0 0 1-1.4 1zM4 19.5A1.5 1.5 0 0 1 2.5 18V6A1.5 1.5 0 0 1 4 4.5h4l2 2h6.5A1.5 1.5 0 0 1 18 8v2"/>"#
+            }
+            Icon::MoveTo => {
+                r#"<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M8.5 13.5h7m0 0-2.5-2.5m2.5 2.5L13 16"/>"#
+            }
+            Icon::Eject => r#"<path d="M12 5 4.5 14h15z"/><path d="M5 19h14"/>"#,
+            Icon::SelectAll => {
+                r#"<rect x="3.5" y="3.5" width="17" height="17" rx="2.5" stroke-dasharray="3 2.6"/><path d="m8 12 3 3 5-6"/>"#
+            }
+            Icon::Invert => {
+                r#"<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 3.5v17M12 3.5h6a2.5 2.5 0 0 1 2.5 2.5v12a2.5 2.5 0 0 1-2.5 2.5h-6z" fill="currentColor" fill-opacity=".45"/>"#
+            }
+            Icon::Asterisk => r#"<path d="M12 4v16M5.1 8l13.8 8M18.9 8 5.1 16"/>"#,
+            Icon::ZoomIn => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/>"#,
+            Icon::ZoomOut => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>"#,
         }
     }
 

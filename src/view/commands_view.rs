@@ -19,28 +19,45 @@ pub fn icon_of(cmd: Cmd) -> Option<Icon> {
     Some(match cmd {
         Cmd::NewFolder => Icon::Folder,
         Cmd::NewTextFile => Icon::Doc,
-        Cmd::NewZip => Icon::Archive,
+        Cmd::NewZip | Cmd::Compress => Icon::Archive,
+        Cmd::Extract => Icon::Extract,
+        Cmd::AddToShelf => Icon::Basket,
+        Cmd::CopyToOther => Icon::Copy,
+        Cmd::MoveToOther => Icon::MoveTo,
+        Cmd::Eject => Icon::Eject,
+        Cmd::MapDrive => Icon::Network,
+        Cmd::SelectAll => Icon::SelectAll,
+        Cmd::InvertSelection => Icon::Invert,
+        Cmd::SelectMask => Icon::Asterisk,
+        Cmd::ZoomIn => Icon::ZoomIn,
+        Cmd::ZoomOut => Icon::ZoomOut,
+        Cmd::ToggleTheme => Icon::Palette,
         Cmd::CreateShortcut => Icon::Link,
-        Cmd::RunAsAdmin => Icon::Bolt,
+        Cmd::RunAsAdmin => Icon::Shield,
         Cmd::Cut => Icon::Cut,
         Cmd::Copy | Cmd::CopyPath | Cmd::CopyAsMenu => Icon::Copy,
         Cmd::OpenInEditor => Icon::Code,
         Cmd::Paste => Icon::Paste,
         Cmd::Rename => Icon::Rename,
         Cmd::Trash | Cmd::DeleteNow | Cmd::Purge | Cmd::EmptyTrash => Icon::Trash,
-        Cmd::Restore => Icon::Up,
+        Cmd::Restore | Cmd::Undo => Icon::Undo,
+        Cmd::Redo => Icon::Redo,
         Cmd::SortName | Cmd::SortSize | Cmd::SortModified | Cmd::SortKind => Icon::Sort,
-        Cmd::GroupNone | Cmd::GroupKind | Cmd::GroupModified | Cmd::GroupSize => Icon::Sort,
+        Cmd::GroupNone | Cmd::GroupKind | Cmd::GroupModified | Cmd::GroupSize => Icon::Layers,
         Cmd::ToggleGrid => Icon::Grid,
         Cmd::ToggleHidden | Cmd::ToggleExtensions | Cmd::Preview => Icon::Eye,
-        Cmd::Details | Cmd::Properties | Cmd::DiskUsage => Icon::Doc,
+        Cmd::Details => Icon::PanelRight,
+        Cmd::Properties => Icon::Info,
+        Cmd::DiskUsage => Icon::Pie,
         Cmd::Pin => Icon::Pin,
         Cmd::Terminal => Icon::Terminal,
-        Cmd::OpenRemote => Icon::Link,
+        Cmd::OpenRemote | Cmd::OpenDefault => Icon::ExternalLink,
+        Cmd::OpenWith => Icon::Apps,
+        Cmd::Reveal => Icon::FolderOpen,
         Cmd::Open | Cmd::OpenInNewTab => Icon::Folder,
         Cmd::Up => Icon::Up,
-        Cmd::Refresh => Icon::Bolt,
-        Cmd::Palette => Icon::Search,
+        Cmd::Refresh => Icon::Refresh,
+        Cmd::Palette => Icon::Bolt,
         Cmd::NewMenu => Icon::Plus,
         Cmd::SortMenu => Icon::Sort,
         Cmd::ViewMenu => Icon::Eye,
@@ -48,7 +65,7 @@ pub fn icon_of(cmd: Cmd) -> Option<Icon> {
         Cmd::ShortcutList => Icon::Keyboard,
         Cmd::Settings => Icon::Gear,
         Cmd::NewTab => Icon::Plus,
-        Cmd::NewWindow => Icon::WinMax,
+        Cmd::NewWindow => Icon::WinRestore,
         Cmd::CheckUpdates => Icon::Download,
         Cmd::WindowMinimize => Icon::WinMin,
         Cmd::WindowMaximize => Icon::WinMax,
@@ -121,7 +138,7 @@ pub fn bar(app: &App) -> Element<'_, Message> {
         more,
         space().width(Fill),
         super::status(app, app.tab()),
-        labeled(Icon::Doc, tr("Detalhes"), Some(Message::Run(Cmd::Details)), app.details_on),
+        labeled(Icon::PanelRight, tr("Detalhes"), Some(Message::Run(Cmd::Details)), app.details_on),
     ]
     .spacing(6)
     .align_y(Alignment::Center)
@@ -355,9 +372,36 @@ fn trash_bar(app: &App) -> Element<'_, Message> {
             row![icon(ic, 14.0, theme::now().ink2), text(cmd.label()).size(theme::TEXT_BODY)].spacing(6).align_y(Alignment::Center);
         button(content).padding([5, 10]).on_press_maybe(app.enabled(cmd).then_some(Message::Run(cmd))).style(theme::ghost).into()
     };
-    row![b(Icon::Up, Cmd::Restore), b(Icon::Trash, Cmd::Purge), separator_v(), b(Icon::Trash, Cmd::EmptyTrash)]
+    row![b(Icon::Undo, Cmd::Restore), b(Icon::Trash, Cmd::Purge), separator_v(), b(Icon::Trash, Cmd::EmptyTrash)]
         .spacing(4)
         .align_y(Alignment::Center)
         .padding(Padding::from([0, 10]).bottom(7.0))
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Um menu com ícone em metade das linhas parece quebrado: arquivo, pasta e área vazia levam todos.
+    #[test]
+    fn context_menus_have_an_icon_on_every_line() {
+        for kind in [MenuKind::Item { dir: true }, MenuKind::Item { dir: false }, MenuKind::Background] {
+            for here_virtual in [false, true] {
+                for cmd in crate::app::menu_items(kind, here_virtual).into_iter().flatten() {
+                    assert!(icon_of(cmd).is_some(), "{cmd:?} sem ícone em {kind:?}");
+                }
+            }
+        }
+    }
+
+    /// Atualizar não é "executar" e restaurar não é "subir": cada ação tem o seu desenho.
+    #[test]
+    fn distinct_actions_do_not_share_a_misleading_icon() {
+        assert_ne!(icon_of(Cmd::Refresh), icon_of(Cmd::RunAsAdmin));
+        assert_ne!(icon_of(Cmd::Restore), icon_of(Cmd::Up));
+        assert_ne!(icon_of(Cmd::Properties), icon_of(Cmd::NewTextFile));
+        assert_ne!(icon_of(Cmd::Details), icon_of(Cmd::NewTextFile));
+        assert_ne!(icon_of(Cmd::GroupKind), icon_of(Cmd::SortKind));
+    }
 }
