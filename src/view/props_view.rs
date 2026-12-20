@@ -45,7 +45,8 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
             text(kind).size(theme::TEXT_SM).style(theme::ink3)
         ]
         .spacing(3)
-        .width(Fill)
+        .width(Fill),
+        super::close_gap()
     ]
     .spacing(14)
     .align_y(Alignment::Center);

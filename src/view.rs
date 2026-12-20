@@ -35,6 +35,7 @@ mod git_view;
 mod home_view;
 mod menu_style;
 mod menu_view;
+mod mini_player;
 mod preview_view;
 mod sidebar_view;
 mod unified_side;
@@ -77,7 +78,11 @@ pub fn view(app: &App) -> Element<'_, Message> {
         Some(fly) => stack![body, container(fly).align_left(Fill)].into(),
         None => body.into(),
     };
-    let main: Element<_> = column![chrome_view::titlebar(app), band, separator(), body].width(Fill).height(Fill).into();
+    let mut main = column![chrome_view::titlebar(app), band, separator(), body].width(Fill).height(Fill);
+    if let Some(p) = app.playing.as_ref().filter(|p| p.docked) {
+        main = main.push(separator()).push(mini_player::bar(p));
+    }
+    let main: Element<_> = main.into();
     let main: Element<_> = match notices(app) {
         Some(n) => {
             // sobe 12 px ao aparecer
@@ -1150,7 +1155,7 @@ fn open_with_sheet<'a>(file: &'a Path, apps: Option<&'a [crate::open_with::AppEn
         ]
         .spacing(2)
         .width(Fill),
-        button(icon(Icon::WinClose, 13.0, theme::now().ink2)).padding(6).on_press(Message::CloseOverlay).style(theme::ghost),
+        close_gap(),
     ]
     .spacing(10)
     .align_y(Alignment::Center);
@@ -1232,7 +1237,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
             };
             sheet(
                 column![
-                    text(tr(kind.title())).font(theme::DISPLAY).size(theme::TEXT_TITLE),
+                    row![text(tr(kind.title())).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), close_gap()],
                     input,
                     suggestions,
                     hint,
@@ -1257,7 +1262,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         Overlay::Jump(j) => return Some(menu_view::jump(app, j)),
         Overlay::Confirm { text: question, action } => sheet(
             column![
-                text(tr("Confirmar")).font(theme::DISPLAY).size(theme::TEXT_TITLE),
+                row![text(tr("Confirmar")).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), close_gap()],
                 text(question.as_str()).size(theme::TEXT_BODY),
                 row![
                     space().width(Fill),
@@ -1277,6 +1282,11 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         ),
     };
     Some(stack![scrim(t), center(opaque(card)).padding(Padding::new(40.0).top(40.0 + 2.0 * lift))].into())
+}
+
+/// Espaço que o cabeçalho de um modal deixa livre para o botão de fechar.
+fn close_gap<'a>() -> Element<'a, Message> {
+    space().width(28).into()
 }
 
 /// Já existe item com o mesmo nome no destino: compara os dois lados e o usuário escolhe uma regra para todos.
@@ -1319,7 +1329,7 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
     use arbor_core::ops::Conflict;
     sheet(
         column![
-            text(title).font(theme::DISPLAY).size(theme::TEXT_TITLE),
+            row![text(title).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), close_gap()],
             column(shown).spacing(8),
             more,
             text(tr("Substituir manda o que já existe para a lixeira. Manter os dois cria \"nome (2)\". Só os mais novos substitui onde a origem é mais recente e pula o resto."))
@@ -1496,7 +1506,7 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
     ]
     .spacing(6)
     .align_y(Alignment::Center);
-    sheet(column![container(input).height(48), separator(), list, separator(), foot].spacing(10), 640.0)
+    sheet(column![container(input).height(48).padding(Padding::ZERO.right(30.0)), separator(), list, separator(), foot].spacing(10), 640.0)
 }
 
 fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Message> {
@@ -1540,7 +1550,7 @@ fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Mes
     ]
     .spacing(6)
     .align_y(Alignment::Center);
-    sheet(column![container(input).height(48), separator(), list, separator(), foot].spacing(10), 640.0)
+    sheet(column![container(input).height(48).padding(Padding::ZERO.right(30.0)), separator(), list, separator(), foot].spacing(10), 640.0)
 }
 
 fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>, raw: bool) -> Element<'a, Message> {
@@ -1550,7 +1560,9 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>, raw: 
     // janela baixa demais: a tira roubaria o espaço da própria prévia
     let strip = filmstrip_view::view(app).filter(|_| max_h - 70.0 - filmstrip_view::HEIGHT >= 240.0);
     let body_h = max_h - 70.0 - if strip.is_some() { filmstrip_view::HEIGHT + 14.0 } else { 0.0 };
-    let body = preview_view::body(content, body_h, &theme(app), app.playing.as_ref());
+    // o mini player pode estar tocando outro arquivo: a prévia só mostra o que é dela
+    let playing = app.playing.as_ref().filter(|p| p.path == path);
+    let body = preview_view::body(content, body_h, &theme(app), playing);
     let mut c = column![preview_view::title(name, raw, content), body].spacing(14);
     if let Some(strip) = strip {
         c = c.push(strip);
@@ -1558,7 +1570,11 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>, raw: 
     sheet(c, max_w)
 }
 
+/// Cartão de modal, sempre com o botão de fechar no canto superior direito.
 fn sheet<'a>(content: impl Into<Element<'a, Message>>, width: f32) -> Element<'a, Message> {
+    let x = button(icon(Icon::WinClose, 12.0, theme::now().ink2)).padding(6).on_press(Message::CloseOverlay).style(theme::ghost);
+    let x = tooltip(x, text(tr("Fechar")).size(theme::TEXT_SM), tooltip::Position::Bottom).padding(8).style(theme::tooltip);
+    let content = stack![content.into(), container(x).align_right(Fill).padding(Padding::ZERO.top(-6.0).right(-6.0))];
     container(content).padding(18).max_width(width).style(theme::sheet).into()
 }
 

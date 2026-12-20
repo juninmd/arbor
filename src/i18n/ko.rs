@@ -366,4 +366,10 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Mover aba para a esquerda", "탭을 왼쪽으로 이동"),
     ("Mover aba para a direita", "탭을 오른쪽으로 이동"),
     ("Salvar esta busca na barra lateral", "이 검색을 사이드바에 저장"),
+    ("Compacto", "컴팩트"),
+    ("Continuar ouvindo no rodapé enquanto navega", "탐색하는 동안 하단에서 계속 듣기"),
+    ("Voltar 10 s", "10초 뒤로"),
+    ("Avançar 10 s", "10초 앞으로"),
+    ("Abrir a prévia", "미리 보기 열기"),
+    ("Fechar o player", "플레이어 닫기"),
 ];

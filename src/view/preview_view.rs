@@ -6,7 +6,9 @@ use crate::media::Preview;
 use crate::theme;
 use arbor_core::human_size;
 use iced::widget::text::{Span, Wrapping};
-use iced::widget::{button, center, column, container, image, markdown, rich_text, row, scrollable, slider, span, table, text, Column};
+use iced::widget::{
+    button, center, column, container, image, markdown, rich_text, row, scrollable, slider, span, table, text, tooltip, Column,
+};
 use iced::{Alignment, ContentFit, Element, Fill, Length, Padding, Theme};
 
 use super::kbd;
@@ -81,7 +83,7 @@ const CONTROLS_H: f32 = 44.0;
 
 /// Áudio, vídeo ou GIF: quadro ou capa, forma de onda, dados e os controles.
 fn media<'a>(content: &'a Preview, height: f32, playing: Option<&'a Playing>) -> Element<'a, Message> {
-    let Preview::Media { poster, wave, info, duration, looping, .. } = content else { return column![].into() };
+    let Preview::Media { poster, wave, info, duration, looping, sound, .. } = content else { return column![].into() };
     let running = playing.is_some_and(Playing::is_running);
     let position = playing.map_or(0.0, |p| p.position);
     let controls_h = if *looping { 0.0 } else { CONTROLS_H };
@@ -103,8 +105,16 @@ fn media<'a>(content: &'a Preview, height: f32, playing: Option<&'a Playing>) ->
         let total = if *duration > 0.0 { crate::media::clock(*duration) } else { "--:--".into() };
         let time = text(format!("{} / {total}", crate::media::clock(position.max(0.0)))).font(theme::MONO).size(theme::TEXT_SM);
         let seek = slider(0.0..=duration.max(1.0), position.min(*duration), Message::PlayScrub).step(0.1).on_release(Message::PlayScrubEnd);
-        left =
-            left.push(row![toggle, seek, time, kbd("P".into()), kbd("J".into()), kbd("L".into())].spacing(10).align_y(Alignment::Center));
+        let mut bar = row![toggle, seek, time, kbd("P".into()), kbd("J".into()), kbd("L".into())].spacing(10).align_y(Alignment::Center);
+        if *sound {
+            let dock = button(row![icon(Icon::Dock, 15.0, theme::now().ink2), text(tr("Compacto")).size(theme::TEXT_SM)].spacing(6))
+                .padding([6, 10])
+                .on_press(Message::PlayDock)
+                .style(theme::ghost);
+            let tip = text(tr("Continuar ouvindo no rodapé enquanto navega")).size(theme::TEXT_SM);
+            bar = bar.push(tooltip(dock, tip, tooltip::Position::Top).padding(8).style(theme::tooltip)).push(kbd("M".into()));
+        }
+        left = left.push(bar);
     }
     row![left, info_table(info)].spacing(18).into()
 }
@@ -179,5 +189,6 @@ pub fn title<'a>(name: String, raw: bool, content: Option<&'a Preview>) -> Eleme
         .push(text(tr("abre")).size(theme::TEXT_XS).style(theme::ink3))
         .push(kbd("Espaço".into()))
         .push(text(tr("fecha")).size(theme::TEXT_XS).style(theme::ink3))
+        .push(super::close_gap())
         .into()
 }

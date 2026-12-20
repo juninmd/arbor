@@ -366,4 +366,10 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Mover aba para a esquerda", "タブを左へ移動"),
     ("Mover aba para a direita", "タブを右へ移動"),
     ("Salvar esta busca na barra lateral", "この検索をサイドバーに保存"),
+    ("Compacto", "コンパクト"),
+    ("Continuar ouvindo no rodapé enquanto navega", "閲覧中も下部で再生を続ける"),
+    ("Voltar 10 s", "10 秒戻る"),
+    ("Avançar 10 s", "10 秒進む"),
+    ("Abrir a prévia", "プレビューを開く"),
+    ("Fechar o player", "プレーヤーを閉じる"),
 ];

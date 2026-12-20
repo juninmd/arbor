@@ -366,4 +366,10 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Mover aba para a esquerda", "向左移动标签页"),
     ("Mover aba para a direita", "向右移动标签页"),
     ("Salvar esta busca na barra lateral", "将此搜索保存到侧边栏"),
+    ("Compacto", "紧凑"),
+    ("Continuar ouvindo no rodapé enquanto navega", "浏览时在底部继续收听"),
+    ("Voltar 10 s", "后退 10 秒"),
+    ("Avançar 10 s", "前进 10 秒"),
+    ("Abrir a prévia", "打开预览"),
+    ("Fechar o player", "关闭播放器"),
 ];

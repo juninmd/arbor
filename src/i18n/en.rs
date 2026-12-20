@@ -374,4 +374,10 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Mover aba para a esquerda", "Move tab left"),
     ("Mover aba para a direita", "Move tab right"),
     ("Salvar esta busca na barra lateral", "Save this search in the sidebar"),
+    ("Compacto", "Compact"),
+    ("Continuar ouvindo no rodapé enquanto navega", "Keep listening in the footer while you browse"),
+    ("Voltar 10 s", "Back 10 s"),
+    ("Avançar 10 s", "Forward 10 s"),
+    ("Abrir a prévia", "Open the preview"),
+    ("Fechar o player", "Close the player"),
 ];

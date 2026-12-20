@@ -68,6 +68,8 @@ impl App {
 
     /// Clique numa miniatura: põe o cursor nela e o preview troca de arquivo.
     pub(super) fn strip_pick(&mut self, index: usize) -> Task<Message> {
+        // a setinha da tira também desce para o mini player o que está tocando
+        self.dock_running();
         let tab = self.tab_mut();
         let Some(path) = tab.entry_at(index).map(|e| e.path.clone()) else { return Task::none() };
         tab.cursor = index;

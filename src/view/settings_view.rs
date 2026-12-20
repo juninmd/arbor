@@ -33,11 +33,8 @@ pub fn sheet<'a>(tab: usize, window: iced::Size) -> Element<'a, Message> {
                 .style(move |th, s| theme::win_tab(th, s, selected)),
         )
     });
-    let head = row![
-        text(tr("Configurações")).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill),
-        button(text(tr("Fechar")).size(theme::TEXT_BODY)).padding([6, 14]).on_press(Message::CloseOverlay).style(theme::ghost)
-    ]
-    .align_y(Alignment::Center);
+    let head = row![text(tr("Configurações")).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), super::close_gap()]
+        .align_y(Alignment::Center);
     let body: Element<_> = match current {
         Tab::Shortcuts => shortcuts(),
         tab => {
