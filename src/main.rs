@@ -77,7 +77,8 @@ fn main() -> iced::Result {
     }
     // Já tem uma janela aberta: manda a pasta para ela (vira uma aba nova) e sai.
     let target = instance::start_arg().and_then(|p| std::fs::canonicalize(p).ok());
-    if instance::forward(target.as_deref()) {
+    // Aberto pelo "Reiniciar agora": a janela antiga ainda escuta e engoliria o pedido.
+    if !update::take_restarted() && instance::forward(target.as_deref()) {
         return Ok(());
     }
     instance::listen();
