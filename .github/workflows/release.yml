@@ -36,11 +36,11 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # tags e histórico para planejar a versão
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - id: plan
@@ -50,7 +50,7 @@ jobs:
           node -p "require('./plan.json').notes || ''" > notes.md
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Próxima versão: ${VERSION:-nenhuma}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: notes
           path: notes.md
@@ -78,7 +78,7 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Toolchain fixada em rust-toolchain.toml
@@ -88,7 +88,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: release${{ matrix.target && '-' || '' }}${{ matrix.target }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Versão
@@ -97,7 +97,7 @@ jobs:
         run: cargo build --release ${TARGET:+--target "$TARGET"}
       - name: Empacotar
         run: scripts/package.sh "$VERSION" "$TARGET" "${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: dist-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/*
@@ -114,13 +114,13 @@ jobs:
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: artifacts
       - name: Somas SHA-256

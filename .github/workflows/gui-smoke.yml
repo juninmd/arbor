@@ -21,7 +21,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Toolchain fixada em rust-toolchain.toml
@@ -70,7 +70,7 @@ jobs:
           Write-Output ([Convert]::ToBase64String($ms.ToArray()))
           Write-Output "SHOT-END"
           Stop-Process -Id $p.Id
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: gui-windows
