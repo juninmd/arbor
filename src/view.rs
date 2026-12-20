@@ -122,7 +122,7 @@ fn place_icon(label: &str) -> (Icon, Color) {
         "Downloads" => (Icon::Download, theme::now().hues.steel),
         "Músicas" | "Música" => (Icon::Audio, theme::now().hues.amber),
         "Vídeos" => (Icon::Video, theme::now().hues.coral),
-        "Mesa" | "Área de trabalho" => (Icon::Grid, theme::now().hues.mint),
+        "Mesa" | "Área de trabalho" => (Icon::Desktop, theme::now().hues.mint),
         _ => (Icon::Folder, theme::now().hues.ice),
     }
 }
@@ -793,11 +793,12 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
             .opacity(if dim { theme::HIDDEN_ALPHA } else { 1.0 })
             .into(),
         _ if mode.shape == Shape::Line => entry_chip(k, art, dim, repo),
+        // Em Ícones o cartão já é a moldura: um segundo quadro tingido em volta da ficha só duplica o fundo.
         _ => container(entry_chip(k, art * 0.48, dim, repo))
             .center_x(if mode.shape == Shape::Icon { Fill } else { art.into() })
             .center_y(art)
             .style(move |_| container::Style {
-                background: Some(theme::alpha(color, if dim { 0.04 } else { 0.08 }).into()),
+                background: (mode.shape != Shape::Icon).then(|| theme::alpha(color, if dim { 0.04 } else { 0.08 }).into()),
                 border: iced::border::rounded(10),
                 ..Default::default()
             })

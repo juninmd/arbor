@@ -39,7 +39,7 @@ fn rail_places(app: &App) -> Column<'_, Message> {
         let (ic, color) = place_icon(label);
         col = col.push(rail_place(app, label, path, ic, color));
     }
-    col = col.push(rail_place(app, computer::TITLE, &app.computer, Icon::Drive, hues.ice));
+    col = col.push(rail_place(app, computer::TITLE, &app.computer, Icon::Computer, hues.ice));
     if crate::trashbin::SUPPORTED {
         col = col.push(rail_place(app, crate::trashbin::TITLE, &app.trash, Icon::Trash, hues.steel));
     }
