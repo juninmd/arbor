@@ -310,7 +310,7 @@ pub fn window_border(t: &Theme) -> Border {
 }
 
 /// `top` por cima de `base` já opaca: o resultado não deixa nada aparecer por trás.
-fn over(top: Color, base: Color) -> Color {
+pub fn over(top: Color, base: Color) -> Color {
     let mix = |t: f32, b: f32| t * top.a + b * (1.0 - top.a);
     Color::from_rgb(mix(top.r, base.r), mix(top.g, base.g), mix(top.b, base.b))
 }
@@ -702,6 +702,21 @@ pub enum Icon {
     Keyboard,
     Grip,
     Logo,
+    Check,
+    Undo,
+    Refresh,
+    Info,
+    SelectAll,
+    Invert,
+    Mask,
+    Columns,
+    Split,
+    Eject,
+    External,
+    Tab,
+    Shield,
+    ZoomIn,
+    ZoomOut,
 }
 
 impl Icon {
@@ -784,6 +799,23 @@ impl Icon {
                 r#"<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>"#
             }
             Icon::Grip => r#"<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>"#,
+            Icon::Check => r#"<path d="m5 12.5 4.5 4.5L19 7.5"/>"#,
+            Icon::Undo => r#"<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>"#,
+            Icon::Refresh => r#"<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>"#,
+            Icon::Info => r#"<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>"#,
+            Icon::SelectAll => {
+                r#"<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M11 4h2M11 20h2M4 11v2M20 11v2"/><path d="m8.5 12 2.5 2.5 4.5-5"/>"#
+            }
+            Icon::Invert => r#"<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>"#,
+            Icon::Mask => r#"<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>"#,
+            Icon::Columns => r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>"#,
+            Icon::Split => r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M6.5 12h3m0 0-1.5-1.5M9.5 12l-1.5 1.5"/>"#,
+            Icon::Eject => r#"<path d="M12 5 4.5 14h15zM5 19h14"/>"#,
+            Icon::External => r#"<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>"#,
+            Icon::Tab => r#"<path d="M3 19V8a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8"/><path d="M2 19h20M17 13v4M15 15h4"/>"#,
+            Icon::Shield => r#"<path d="M12 3 5 6v5.5c0 4.4 3 7.9 7 9.5 4-1.6 7-5.1 7-9.5V6z"/><path d="m9 12 2 2 4-4"/>"#,
+            Icon::ZoomIn => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/>"#,
+            Icon::ZoomOut => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>"#,
             Icon::Logo => {
                 r#"<circle cx="12" cy="7.5" r="5" fill="currentColor" stroke="none"/><circle cx="7.2" cy="11.2" r="3.4" fill="currentColor" fill-opacity=".82" stroke="none"/><circle cx="16.8" cy="11.2" r="3.4" fill="currentColor" fill-opacity=".82" stroke="none"/><path d="M12 12v9.5M12 16l-2.6-1.8M12 17.5l2.6-2" stroke="currentColor" stroke-width="1.9"/>"#
             }

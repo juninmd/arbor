@@ -32,6 +32,8 @@ mod details_view;
 mod disk_view;
 mod git_view;
 mod home_view;
+mod menu_style;
+mod menu_view;
 mod preview_view;
 mod sidebar_view;
 mod unified_side;
@@ -1241,8 +1243,8 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         }
         Overlay::Preview { path, content, raw } => preview(app, path, content.as_ref(), *raw),
         Overlay::Conflict { clashes, .. } => conflict_sheet(clashes),
-        Overlay::Menu(m) => return Some(commands_view::menu(app, m)),
-        Overlay::Jump(j) => return Some(commands_view::jump(app, j)),
+        Overlay::Menu(m) => return Some(menu_view::menu(app, m)),
+        Overlay::Jump(j) => return Some(menu_view::jump(app, j)),
         Overlay::Confirm { text: question, action } => sheet(
             column![
                 text(tr("Confirmar")).font(theme::DISPLAY).size(theme::TEXT_TITLE),

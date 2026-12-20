@@ -33,6 +33,8 @@ mod undo_store;
 pub use details::Details;
 pub use drag::{valid_target as drag_valid, Gesture};
 pub use jump::{Jump, JumpKind};
+#[cfg(test)]
+pub use menu::items;
 pub use menu::{submenu_of, Menu, MenuKind, Sub};
 pub use playback::Playing;
 pub use sidebar::SidebarGroup;
