@@ -10,6 +10,7 @@ mod disk_usage;
 mod double_click;
 mod drag;
 mod export;
+mod filmstrip;
 mod flat;
 mod folder_sizes;
 pub mod groups;
@@ -807,6 +808,10 @@ pub enum Message {
     PickTheme(crate::palettes::Palette),
     /// Alternar Formatado/Bruto no preview.
     PreviewRaw(bool),
+    /// Seta da tira de miniaturas do preview (-1 ou +1).
+    PreviewStep(isize),
+    /// Miniatura clicada na tira (índice da vista).
+    PreviewPick(usize),
     /// Tocar ou pausar a mídia da prévia.
     PlayToggle,
     /// Arrastando a barra de posição, e o fim do arrasto.
@@ -1664,7 +1669,9 @@ impl App {
         let path = entry.path.clone();
         let raw = self.preview_raw;
         self.overlay = Overlay::Preview { path: path.clone(), content: None, raw };
-        Task::perform(media::preview(path.clone(), raw), move |content| Message::PreviewLoaded { path: path.clone(), raw, content })
+        let load =
+            Task::perform(media::preview(path.clone(), raw), move |content| Message::PreviewLoaded { path: path.clone(), raw, content });
+        Task::batch([load, self.request_strip_thumbs()])
     }
 
     /// A escolha vale para os próximos arquivos até fechar o app.
@@ -3611,6 +3618,8 @@ impl App {
                 Task::none()
             }
             Message::PreviewRaw(raw) => self.set_preview_raw(raw),
+            Message::PreviewStep(dir) => self.strip_step(dir),
+            Message::PreviewPick(index) => self.strip_pick(index),
             Message::PlayToggle => self.play_toggle(),
             Message::PlayScrub(to) => self.play_scrub(to),
             Message::PlayScrubEnd => self.play_scrub_end(),
@@ -3648,7 +3657,11 @@ impl App {
                     media::Thumb::Skipped => {
                         self.thumbs.remove(&path);
                         let ids: Vec<u64> = self.panes.iter().map(|p| p.tab().id).collect();
-                        return Task::batch(ids.into_iter().map(|id| self.request_thumbs(id)).collect::<Vec<_>>());
+                        let mut tasks: Vec<_> = ids.into_iter().map(|id| self.request_thumbs(id)).collect();
+                        if matches!(self.overlay, Overlay::Preview { .. }) {
+                            tasks.push(self.request_strip_thumbs());
+                        }
+                        return Task::batch(tasks);
                     }
                     media::Thumb::Failed => {}
                 }
