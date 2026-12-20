@@ -11,9 +11,11 @@
 //! no Windows. Cópias em pastas sem permissão de escrita (pacotes do sistema) só recebem o link da release.
 
 mod release;
+mod restart;
 mod signature;
 
 pub use release::Update;
+pub use restart::{restart, take_restarted};
 
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
@@ -129,12 +131,6 @@ fn verify_signature(update: &Update, sums: &str) -> Result<(), String> {
     let Some(key) = signature::pinned()? else { return Ok(()) };
     let url = update.sig_url.as_ref().ok_or("a release não traz a assinatura do SHA256SUMS; a atualização foi recusada")?;
     signature::verify(&key, sums, &get_text(url)?)
-}
-
-/// Abre a versão nova com os mesmos argumentos; quem chama encerra o processo atual em seguida.
-pub fn restart() -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    std::process::Command::new(exe).args(std::env::args_os().skip(1)).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Pasta própria com nome imprevisível, apagada ao fim (e as esquecidas, na próxima verificação).
