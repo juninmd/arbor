@@ -40,8 +40,11 @@ pub fn media(path: &Path, meta: &std::fs::Metadata) -> Option<Preview> {
     }
     if let Some(s) = streams.filter(|s| s.sound || s.frame.is_some()) {
         let poster = crate::thumbs::generate(&crate::thumbs::cache_dir(), path, RENDER).ok().and_then(decoded);
-        // decodifica o arquivo inteiro: só para áudio de tamanho razoável
-        let wave = (s.frame.is_none() && meta.len() <= WAVE_MAX).then(|| player::waveform(path)).flatten().and_then(decoded);
+        // Só a do cache: gerar decodifica o áudio inteiro, então vem depois, sem segurar a prévia (`wave`).
+        let wave = (s.frame.is_none() && meta.len() <= WAVE_MAX)
+            .then(|| crate::thumbs::cached_waveform(&crate::thumbs::cache_dir(), path))
+            .flatten()
+            .and_then(decoded);
         return Some(Preview::Media { poster, wave, info, duration: s.duration, frame: s.frame, sound: s.sound, looping: false });
     }
     let rendered =
@@ -69,6 +72,12 @@ fn decoded(bytes: Vec<u8>) -> Option<Handle> {
 
 /// Forma de onda só até este tamanho.
 const WAVE_MAX: u64 = 300 * 1024 * 1024;
+
+/// Forma de onda gerada (ou lida do cache); `None` com arquivo grande demais ou sem o ffmpeg.
+pub fn wave(path: &Path) -> Option<Handle> {
+    std::fs::metadata(path).ok().filter(|m| m.len() <= WAVE_MAX)?;
+    crate::thumbs::waveform(&crate::thumbs::cache_dir(), path).and_then(decoded)
+}
 
 /// O que dá para tocar, segundo o ffprobe.
 #[derive(Debug, Default, PartialEq)]
