@@ -1,5 +1,5 @@
 //! Arrastar abas: reordenar dentro da barra e soltar fora dela para abrir a aba em outra janela.
-//! O gesto nasce no clique da aba (`SelectTab`) e usa o mesmo mouse armado dos outros arrastos (`pointer`).
+//! O gesto nasce no aperto da aba (`TabPress`) e usa o mesmo mouse armado dos outros arrastos (`pointer`).
 
 use super::drag::Gesture;
 use super::{App, Message};
@@ -39,7 +39,10 @@ pub fn active_after(active: usize, from: usize, to: usize) -> usize {
 }
 
 impl App {
+    /// O `mouse_area` do arrasto captura o aperto, então o botão da aba nunca dispara: a aba é ativada aqui, como nos navegadores.
     pub(super) fn tab_press(&mut self, pane: usize, index: usize) {
+        self.active = pane;
+        self.panes[pane].active = index.min(self.panes[pane].tabs.len() - 1);
         let at = pointer::get();
         self.gesture = Gesture::Tab { pane, index, from_x: at.x, moved: false };
         pointer::arm(true);
