@@ -372,4 +372,9 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Avançar 10 s", "Avanti di 10 s"),
     ("Abrir a prévia", "Apri l’anteprima"),
     ("Fechar o player", "Chiudi il lettore"),
+    ("Faixa anterior", "Traccia precedente"),
+    ("Próxima faixa", "Traccia successiva"),
+    ("Recolher a playlist", "Nascondi la playlist"),
+    ("Mostrar a playlist", "Mostra la playlist"),
+    ("Playlist da pasta", "Playlist della cartella"),
 ];

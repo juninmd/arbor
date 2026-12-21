@@ -78,7 +78,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     };
     let mut main = column![chrome_view::titlebar(app), band, separator(), body].width(Fill).height(Fill);
     if let Some(p) = app.playing.as_ref().filter(|p| p.docked) {
-        main = main.push(separator()).push(mini_player::bar(p));
+        main = main.push(separator()).push(mini_player::bar(p, app.playlist_open));
     }
     let main: Element<_> = main.into();
     let main: Element<_> = match notices(app) {

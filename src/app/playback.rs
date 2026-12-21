@@ -25,6 +25,8 @@ pub struct Playing {
     /// "Artista – Título" quando as tags dizem; senão o nome do arquivo.
     pub label: String,
     spec: Spec,
+    /// Playlist do mini player: os arquivos de áudio e vídeo da pasta, na ordem da vista.
+    pub queue: Vec<PathBuf>,
 }
 
 impl Playing {
@@ -32,22 +34,27 @@ impl Playing {
         self.player.is_some()
     }
 
-    fn open(&self) -> Open {
+    /// Posição do arquivo tocando na playlist.
+    pub fn index(&self) -> Option<usize> {
+        self.queue.iter().position(|q| *q == self.path)
+    }
+
+    pub(super) fn open(&self) -> Open {
         Open { path: self.path.clone(), duration: self.duration, spec: self.spec, poster: self.poster.clone(), label: self.label.clone() }
     }
 }
 
 /// Dados da mídia que os controles comandam.
-struct Open {
-    path: PathBuf,
-    duration: f64,
-    spec: Spec,
-    poster: Option<Handle>,
-    label: String,
+pub(super) struct Open {
+    pub path: PathBuf,
+    pub duration: f64,
+    pub spec: Spec,
+    pub poster: Option<Handle>,
+    pub label: String,
 }
 
 /// "Artista – Título" das tags, ou o nome do arquivo.
-fn label(path: &std::path::Path, info: &[(String, String)]) -> String {
+pub(super) fn label(path: &std::path::Path, info: &[(String, String)]) -> String {
     let tag = |k: &str| info.iter().find(|(key, v)| key == k && !v.trim().is_empty()).map(|(_, v)| v.trim());
     match (tag("Artista"), tag("Título")) {
         (Some(a), Some(t)) => format!("{a} – {t}"),
@@ -75,10 +82,16 @@ impl App {
     /// Toca a mídia comandada a partir de `from`; `paused` só posiciona.
     fn play_from(&mut self, from: f64, paused: bool) -> Task<Message> {
         let Some(open) = self.target() else { return Task::none() };
+        self.play_open(open, from, paused)
+    }
+
+    /// Toca `open` a partir de `from`; o rodapé e a playlist continuam como estavam.
+    pub(super) fn play_open(&mut self, open: Open, from: f64, paused: bool) -> Task<Message> {
         let from = if open.duration > 0.0 { from.clamp(0.0, (open.duration - 0.1).max(0.0)) } else { from.max(0.0) };
         // tocar outro arquivo com o modo compacto ligado mantém o rodapé
-        let docked = self.playing.as_ref().is_some_and(|p| p.docked);
-        let frame = self.playing.take().filter(|p| p.path == open.path).and_then(|p| p.frame);
+        let old = self.playing.take();
+        let docked = old.as_ref().is_some_and(|p| p.docked);
+        let (frame, queue) = old.map_or((None, Vec::new()), |p| (p.frame.filter(|_| p.path == open.path), p.queue));
         self.play_seq += 1;
         let id = self.play_seq;
         let (player, events) = if paused {
@@ -98,7 +111,9 @@ impl App {
             poster: open.poster,
             label: open.label,
             spec: open.spec,
+            queue,
         });
+        self.ensure_queue();
         events.map_or_else(Task::none, |events| Task::run(events, move |e| Message::PlayerEvent(id, e)))
     }
 
@@ -146,6 +161,7 @@ impl App {
 
     pub(super) fn player_event(&mut self, id: u64, event: Event) -> Task<Message> {
         let Some(p) = self.playing.as_mut().filter(|p| p.id == id && p.is_running()) else { return Task::none() };
+        let next = p.docked && p.index().is_some_and(|i| i + 1 < p.queue.len());
         match event {
             Event::Frame(frame, at) => {
                 p.frame = Some(frame);
@@ -155,6 +171,10 @@ impl App {
             Event::Ended => {
                 p.player = None;
                 p.position = 0.0;
+                // no rodapé a playlist segue para o próximo da pasta
+                if next {
+                    return self.play_step(1);
+                }
             }
             Event::Failed(e) => {
                 self.playing = None;
@@ -184,7 +204,11 @@ impl App {
 
     /// Modo compacto: a mídia da prévia desce para o rodapé (começando a tocar, se estava parada) e a prévia fecha.
     pub(super) fn play_dock(&mut self) -> Task<Message> {
-        let Some(open) = self.open_media() else { return Task::none() };
+        // sem mídia na prévia, Shift+Espaço só fecha, como o Espaço
+        let Some(open) = self.open_media() else {
+            self.overlay = Overlay::None;
+            return Task::none();
+        };
         let current = self.playing.as_ref().is_some_and(|p| p.path == open.path);
         let task = if current && self.playing.as_ref().is_some_and(Playing::is_running) {
             Task::none()
@@ -195,6 +219,7 @@ impl App {
         if let Some(p) = &mut self.playing {
             p.docked = true;
         }
+        self.ensure_queue();
         self.overlay = Overlay::None;
         task
     }
@@ -205,6 +230,7 @@ impl App {
         if let Some(p) = self.playing.as_mut().filter(|p| p.path == open.path && p.is_running()) {
             p.docked = true;
         }
+        self.ensure_queue();
     }
 
     /// Fecha o mini player: a reprodução para.

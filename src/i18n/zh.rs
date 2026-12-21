@@ -372,4 +372,9 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Avançar 10 s", "前进 10 秒"),
     ("Abrir a prévia", "打开预览"),
     ("Fechar o player", "关闭播放器"),
+    ("Faixa anterior", "上一曲"),
+    ("Próxima faixa", "下一曲"),
+    ("Recolher a playlist", "收起播放列表"),
+    ("Mostrar a playlist", "显示播放列表"),
+    ("Playlist da pasta", "文件夹播放列表"),
 ];
