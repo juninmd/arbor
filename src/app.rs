@@ -853,6 +853,8 @@ pub enum Message {
     DiskGo(PathBuf),
     /// Texto para o aviso do rodapé, vindo de uma tarefa em segundo plano.
     Info(String),
+    /// Itens de um compactado já extraídos para o cache, prontos para a área de transferência.
+    ArchiveCopied(Result<Vec<PathBuf>, String>),
     /// Resultado de abrir um arquivo de dentro de um compactado.
     Opened {
         name: String,
@@ -1444,17 +1446,15 @@ impl App {
         // Compactados abrem como pasta (Shift+Enter abre no app do sistema).
         if entry.is_dir || (archive::is_archive(&entry.path) && entry.path.is_file()) {
             self.navigate(pane, entry.path)
-        } else if let Some((file, inner)) = archive::split(&entry.path) {
-            // Arquivo de dentro de um compactado: extrai para uma pasta temporária e abre de lá.
+        } else if archive::split(&entry.path).is_some() {
+            // Arquivo de dentro de um compactado: extrai para o cache e abre de lá.
             let name = entry.name.clone();
+            let path = entry.path;
             Task::perform(
                 async move {
                     tokio::task::spawn_blocking(move || {
-                        let dir = std::env::temp_dir().join(format!("arbor-{}", std::process::id()));
-                        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-                        let out = archive::extract(&file, &[inner], &dir, |_, _| true).map_err(|e| e.to_string())?;
-                        let path = out.into_iter().next().ok_or("nada extraído")?;
-                        launch::open(&path)
+                        let real = arbor_core::materialize::real(&path).map_err(|e| e.to_string())?;
+                        launch::open(&real)
                     })
                     .await
                     .map_err(|e| e.to_string())
@@ -1819,6 +1819,25 @@ impl App {
         Task::batch(tasks)
     }
 
+    /// Copiar/recortar: guarda no arbor e também na área de transferência do sistema.
+    fn put_on_clip(&mut self, cut: bool, items: Vec<PathBuf>) -> Task<Message> {
+        let n = items.len();
+        if n == 0 {
+            return Task::none();
+        }
+        // Recortar fica marcado só aqui (vira mover ao colar no arbor).
+        let shared = self.sysclip.set_files(&items).is_ok();
+        self.clip = Some((cut, items));
+        let verb = match (cut, n == 1) {
+            (true, true) => "recortado",
+            (true, false) => "recortados",
+            (false, true) => "copiado",
+            (false, false) => "copiados",
+        };
+        let only_here = if shared { "" } else { " (só no arbor: a área do sistema não respondeu)" };
+        self.notify(format!("{} {verb}. {} cola.{only_here}", arbor_core::count_of(n, "item", "itens"), Cmd::Paste.shortcut()), !shared)
+    }
+
     /// A pasta atual é o interior de um compactado: (compactado, caminho interno).
     fn in_archive(&self) -> Option<(PathBuf, PathBuf)> {
         archive::split(&self.tab().path)
@@ -1842,6 +1861,27 @@ impl App {
                         return self.notify("Escolha uma pasta comum como destino", true);
                     }
                     return self.start(Op::Extract { archive: file, members, dest });
+                }
+                // Outros apps só leem do disco: o que vai para a área de transferência é a cópia extraída.
+                Cmd::Copy => {
+                    let items = self.tab().targets();
+                    if items.is_empty() {
+                        return Task::none();
+                    }
+                    let wait =
+                        self.notify(format!("Preparando {} para copiar…", arbor_core::count_of(items.len(), "item", "itens")), false);
+                    let extract = Task::perform(
+                        async move {
+                            tokio::task::spawn_blocking(move || {
+                                items.iter().map(|p| arbor_core::materialize::real(p).map_err(|e| e.to_string())).collect()
+                            })
+                            .await
+                            .map_err(|e| e.to_string())
+                            .and_then(|r| r)
+                        },
+                        Message::ArchiveCopied,
+                    );
+                    return Task::batch([wait, extract]);
                 }
                 Cmd::MoveToOther | Cmd::Cut | Cmd::Paste | Cmd::Rename | Cmd::NewFolder | Cmd::Trash | Cmd::Compress => {
                     return self.notify("Dentro de um compactado é só leitura: use Extrair (Ctrl+E)", true);
@@ -2113,24 +2153,7 @@ impl App {
             }
             Cmd::Copy | Cmd::Cut => {
                 let items = self.tab().targets();
-                let n = items.len();
-                if n == 0 {
-                    return Task::none();
-                }
-                // Também vai para o sistema; recortar fica marcado só aqui (vira mover ao colar no arbor).
-                let shared = self.sysclip.set_files(&items).is_ok();
-                self.clip = Some((cmd == Cmd::Cut, items));
-                let verb = match (cmd == Cmd::Cut, n == 1) {
-                    (true, true) => "recortado",
-                    (true, false) => "recortados",
-                    (false, true) => "copiado",
-                    (false, false) => "copiados",
-                };
-                let only_here = if shared { "" } else { " (só no arbor: a área do sistema não respondeu)" };
-                self.notify(
-                    format!("{} {verb}. {} cola.{only_here}", arbor_core::count_of(n, "item", "itens"), Cmd::Paste.shortcut()),
-                    !shared,
-                )
+                self.put_on_clip(cmd == Cmd::Cut, items)
             }
             Cmd::Paste => {
                 let system = self.sysclip.files();
@@ -3745,6 +3768,10 @@ impl App {
                 }
             },
             Message::Info(text) => self.notify(text, false),
+            Message::ArchiveCopied(result) => match result {
+                Ok(items) => self.put_on_clip(false, items),
+                Err(e) => self.notify(format!("Não copiou: {e}"), true),
+            },
             Message::Opened { name, result } => match result {
                 Ok(()) => Task::none(),
                 Err(e) => self.notify(format!("Não abriu {name}: {e}"), true),

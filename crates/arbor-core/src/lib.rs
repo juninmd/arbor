@@ -14,6 +14,7 @@ pub mod iso;
 pub mod journal;
 pub mod limiter;
 pub mod lockers;
+pub mod materialize;
 pub mod ops;
 pub mod rename;
 pub mod scan;
