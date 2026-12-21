@@ -21,13 +21,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Toolchain fixada em rust-toolchain.toml
         run: rustup toolchain install
       # mesma chave do build release do ci.yml: reaproveita as dependências já compiladas
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: release
       - run: cargo build --release --locked
@@ -70,7 +70,7 @@ jobs:
           Write-Output ([Convert]::ToBase64String($ms.ToArray()))
           Write-Output "SHOT-END"
           Stop-Process -Id $p.Id
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: gui-windows

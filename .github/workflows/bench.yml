@@ -37,12 +37,12 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Toolchain fixada em rust-toolchain.toml
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Concorrentes
         run: |
           case "$RUNNER_OS" in
@@ -63,7 +63,7 @@ jobs:
         if: always()
         run: |
           { cat suite.md 2>/dev/null; echo; cat compare.md 2>/dev/null; } | tee "bench-${RUNNER_OS}.md" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: bench-${{ runner.os }}

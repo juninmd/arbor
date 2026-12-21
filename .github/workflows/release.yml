@@ -36,11 +36,11 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0 # tags e histórico para planejar a versão
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
       - id: plan
@@ -50,7 +50,7 @@ jobs:
           node -p "require('./plan.json').notes || ''" > notes.md
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Próxima versão: ${VERSION:-nenhuma}"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: notes
           path: notes.md
@@ -78,17 +78,17 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Toolchain fixada em rust-toolchain.toml
         run: |
           rustup toolchain install
           if [ -n "$TARGET" ]; then rustup target add "$TARGET"; fi
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: release${{ matrix.target && '-' || '' }}${{ matrix.target }}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
       - name: Versão
@@ -97,7 +97,7 @@ jobs:
         run: cargo build --release ${TARGET:+--target "$TARGET"}
       - name: Empacotar
         run: scripts/package.sh "$VERSION" "$TARGET" "${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: dist-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/*
@@ -114,13 +114,13 @@ jobs:
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           path: artifacts
       - name: Somas SHA-256
@@ -141,7 +141,7 @@ jobs:
             node scripts/update-sign.mjs sign out/SHA256SUMS.txt > out/SHA256SUMS.txt.sig
           fi
       # Proveniência assinada (Sigstore): `gh attestation verify <arquivo> --repo juninmd/arbor`
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: out/arbor-*
       - name: Commit da versão, tag e release
