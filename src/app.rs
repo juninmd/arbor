@@ -19,6 +19,7 @@ mod menu;
 mod motion;
 mod nest;
 mod playback;
+mod playlist;
 mod properties;
 pub mod rate;
 mod repos;
@@ -128,6 +129,10 @@ pub struct App {
     /// Áudio ou vídeo da prévia, tocando ou pausado.
     pub playing: Option<Playing>,
     play_seq: u64,
+    /// Arquivo que Shift+Espaço ou a playlist pediu para tocar no rodapé (só vale o último).
+    compact_want: Option<PathBuf>,
+    /// Lista da playlist aberta sobre o mini player.
+    pub playlist_open: bool,
     /// Arrastando a posição: se voltava a tocar ao soltar.
     scrubbing: Option<bool>,
     /// Item sob o mouse (aba, índice), para o realce.
@@ -824,6 +829,16 @@ pub enum Message {
     /// Arrastando a barra de posição, e o fim do arrasto.
     PlayScrub(f64),
     PlayScrubEnd,
+    /// Playlist do mini player: anterior (-1) ou próximo (+1), item clicado e mostrar/recolher a lista.
+    PlayStep(isize),
+    PlayPick(usize),
+    PlaylistToggle,
+    /// Mídia lida para tocar direto no rodapé (Shift+Espaço ou playlist); `fallback` abre a prévia se não tocar.
+    CompactLoaded {
+        path: PathBuf,
+        content: Preview,
+        fallback: bool,
+    },
     PlayerEvent(u64, crate::media::player::Event),
     /// Link clicado num Markdown do preview.
     PreviewLink(String),
@@ -1010,6 +1025,8 @@ impl App {
             preview_raw: false,
             playing: None,
             play_seq: 0,
+            compact_want: None,
+            playlist_open: false,
             scrubbing: None,
             details: None,
             inline_rename: None,
@@ -2945,6 +2962,8 @@ impl App {
             Overlay::Prompt { .. } => return self.prompt_key(named),
             Overlay::Preview { .. } => {
                 return match named {
+                    // Shift+Espaço na prévia: desce para o mini player
+                    Some(Named::Space) if mods.shift() => self.play_dock(),
                     Some(Named::Escape | Named::Space) => {
                         self.overlay = Overlay::None;
                         Task::none()
@@ -3173,6 +3192,7 @@ impl App {
             // Finder: Return renomeia; abrir é ⌘O ou ⌘↓
             Some(Named::Enter) if mac && !cmd_mod && !mods.shift() => return self.run(Cmd::Rename),
             Some(Named::Enter) => return self.run(if mods.shift() { Cmd::OpenDefault } else { Cmd::Open }),
+            Some(Named::Space) if mods.shift() => return self.play_compact(),
             Some(Named::Space) => return self.run(Cmd::Preview),
             // Finder: ⌘⌫ move para o Lixo, ⌥⌘⌫ exclui direto
             Some(Named::Backspace) if mac && cmd_mod && mods.alt() => return self.run(Cmd::DeleteNow),
@@ -3687,6 +3707,13 @@ impl App {
             }
             Message::PlayScrub(to) => self.play_scrub(to),
             Message::PlayScrubEnd => self.play_scrub_end(),
+            Message::PlayStep(dir) => self.play_step(dir),
+            Message::PlayPick(index) => self.play_pick(index),
+            Message::PlaylistToggle => {
+                self.playlist_open = !self.playlist_open;
+                Task::none()
+            }
+            Message::CompactLoaded { path, content, fallback } => self.compact_loaded(path, content, fallback),
             Message::PlayerEvent(id, event) => self.player_event(id, event),
             Message::PreviewLink(url) => {
                 // o documento não é confiável: só endereços de rede e e-mail, nunca arquivos ou programas

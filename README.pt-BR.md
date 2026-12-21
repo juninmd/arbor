@@ -324,6 +324,7 @@ abriu + 4 s / a cada 6 h ──► GET releases/latest ──► tag mais nova? 
 | `Enter` / duplo clique | Abrir |
 | `Shift+Enter` | Abrir com o app do sistema |
 | `Espaço` | Preview (as setas trocam o arquivo) |
+| `Shift+Espaço` | Toca áudio ou vídeo direto no mini player, com a pasta como playlist |
 | `Backspace` | Pasta acima |
 | digitar | Filtrar a pasta (`Esc` limpa); com `*` ou `?` vira curinga (`*.jpg;*.png`) |
 | `Num +` / `Num −` / `Num *` | Selecionar / tirar da seleção por máscara / inverter seleção |

@@ -375,4 +375,9 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Avançar 10 s", "10초 앞으로"),
     ("Abrir a prévia", "미리 보기 열기"),
     ("Fechar o player", "플레이어 닫기"),
+    ("Faixa anterior", "이전 트랙"),
+    ("Próxima faixa", "다음 트랙"),
+    ("Recolher a playlist", "재생 목록 숨기기"),
+    ("Mostrar a playlist", "재생 목록 보기"),
+    ("Playlist da pasta", "폴더 재생 목록"),
 ];

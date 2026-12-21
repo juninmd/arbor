@@ -337,6 +337,7 @@ opened + 4 s / every 6 h ──► GET releases/latest ──► newer tag? ─�
 | `Enter` / double click | Open |
 | `Shift+Enter` | Open with the system app |
 | `Space` | Preview (arrows switch the file, `R` toggles raw) |
+| `Shift+Space` | Play audio or video straight in the mini player, with the folder as the playlist |
 | `Backspace` | Folder up |
 | type | Filter the folder (`Esc` clears); with `*` or `?` it becomes a wildcard (`*.jpg;*.png`) |
 | `Num +` / `Num −` / `Num *` | Select / deselect by mask / invert selection |

@@ -81,6 +81,9 @@ pub enum Icon {
     Dock,
     Rewind,
     FastForward,
+    /// Faixa anterior e próxima da playlist.
+    Previous,
+    Next,
     Check,
     Columns,
     Split,
@@ -214,6 +217,8 @@ impl Icon {
             }
             Icon::Rewind => r#"<path d="M11 6.5 4.5 12l6.5 5.5zM19.5 6.5 13 12l6.5 5.5z"/>"#,
             Icon::FastForward => r#"<path d="M13 6.5l6.5 5.5-6.5 5.5zM4.5 6.5 11 12l-6.5 5.5z"/>"#,
+            Icon::Previous => r#"<path d="M6 5.5v13M18.5 6.5 10 12l8.5 5.5z"/>"#,
+            Icon::Next => r#"<path d="M18 5.5v13M5.5 6.5 14 12l-8.5 5.5z"/>"#,
             Icon::Check => r#"<path d="m5 12.5 4.5 4.5L19 7.5"/>"#,
             Icon::Columns => r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>"#,
             Icon::Split => r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>"#,

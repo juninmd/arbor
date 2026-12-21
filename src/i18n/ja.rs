@@ -375,4 +375,9 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Avançar 10 s", "10 秒進む"),
     ("Abrir a prévia", "プレビューを開く"),
     ("Fechar o player", "プレーヤーを閉じる"),
+    ("Faixa anterior", "前のトラック"),
+    ("Próxima faixa", "次のトラック"),
+    ("Recolher a playlist", "プレイリストを隠す"),
+    ("Mostrar a playlist", "プレイリストを表示"),
+    ("Playlist da pasta", "フォルダーのプレイリスト"),
 ];
