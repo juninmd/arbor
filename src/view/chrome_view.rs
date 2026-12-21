@@ -265,7 +265,7 @@ pub fn titlebar(app: &App) -> Element<'_, Message> {
     }
     bar = bar.push(logo);
     let mut bar = bar.push(container(tabs).width(tabs_w)).push(grip).align_y(Alignment::Center).push(chrome_button(
-        Icon::Search,
+        Icon::Bolt,
         Message::Run(Cmd::Palette),
         tr("Comandos  Ctrl+Shift+P"),
     ));
