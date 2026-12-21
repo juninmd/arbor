@@ -5,27 +5,44 @@ use crate::i18n::tr;
 use crate::media::Preview;
 use crate::theme;
 use arbor_core::human_size;
+use iced::alignment::Horizontal;
 use iced::widget::text::{Span, Wrapping};
 use iced::widget::{
-    button, center, column, container, image, markdown, rich_text, row, scrollable, slider, span, table, text, tooltip, Column,
+    button, center, column, container, image, markdown, rich_text, row, scrollable, slider, space, span, table, text, tooltip, Column,
 };
-use iced::{Alignment, ContentFit, Element, Fill, Length, Padding, Theme};
+use iced::{Alignment, ContentFit, Element, Fill, FillPortion, Length, Padding, Theme};
 
-use super::kbd;
+use super::{kbd, preview_style};
 use crate::theme::{icon, Icon};
 
+/// Cartão "Detalhes": rótulo à esquerda, valor à direita e um filete entre as linhas.
 fn info_table(info: &[(String, String)]) -> Element<'_, Message> {
-    let mut c = Column::new().spacing(8);
-    for (k, v) in info {
+    let mut c =
+        Column::new().push(text(tr("Detalhes")).font(theme::UI_BOLD).size(theme::TEXT_XS).style(theme::ink3)).push(space().height(4));
+    for (i, (k, v)) in info.iter().enumerate() {
+        if i > 0 {
+            c = c.push(container(space()).width(Fill).height(1).style(preview_style::rule));
+        }
         c = c.push(
             row![
-                text(tr(k.as_str())).size(theme::TEXT_SM).style(theme::ink3).width(Fill),
-                text(v.as_str()).font(theme::MONO).size(theme::TEXT_SM)
+                text(tr(k.as_str())).size(theme::TEXT_SM).style(theme::ink3).width(FillPortion(2)),
+                text(v.as_str()).font(theme::MONO).size(theme::TEXT_SM).width(FillPortion(3)).align_x(Horizontal::Right)
             ]
-            .spacing(10),
+            .spacing(10)
+            .padding([7, 0]),
         );
     }
-    scrollable(c).width(270).style(theme::scrollbar).into()
+    container(scrollable(c.padding([12, 14])).style(theme::scrollbar)).width(280).style(preview_style::info_card).into()
+}
+
+/// Palco com a imagem: `height` é a altura total, moldura incluída.
+fn staged<'a>(content: impl Into<Element<'a, Message>>, height: f32) -> Element<'a, Message> {
+    container(content).center_x(Fill).center_y(height).padding(STAGE_PAD).style(preview_style::stage).into()
+}
+
+/// Ficha grande colorida no centro, para pasta, erro e tipo sem imagem.
+fn badge<'a>(ic: Icon, color: iced::Color) -> Element<'a, Message> {
+    container(icon(ic, 34.0, color)).center_x(64).center_y(64).style(theme::chip_soft(color, 1.0)).into()
 }
 
 /// Caixa com rolagem usada por texto, código, Markdown e tabelas.
@@ -39,14 +56,8 @@ fn boxed<'a>(content: impl Into<Element<'a, Message>>, truncated: bool, height: 
     } else {
         scrollable::Direction::default()
     };
-    let area = scrollable(c.padding(14)).direction(direction).height(Length::Fixed(height)).width(Fill).style(theme::scrollbar);
-    container(area)
-        .style(|t: &Theme| iced::widget::container::Style {
-            background: Some(theme::alpha(theme::tokens(t).void, 0.45).into()),
-            border: iced::border::rounded(12),
-            ..Default::default()
-        })
-        .into()
+    let area = scrollable(c.padding([14, 18])).direction(direction).height(Length::Fixed(height)).width(Fill).style(theme::scrollbar);
+    container(area).style(preview_style::stage).into()
 }
 
 fn markdown_body<'a>(items: &'a [markdown::Item], look: &Theme) -> Element<'a, Message> {
@@ -79,7 +90,9 @@ fn grid<'a>(header: &'a [String], rows: &'a [Vec<String>], more: usize) -> Eleme
 }
 
 const WAVE_H: f32 = 84.0;
-const CONTROLS_H: f32 = 44.0;
+const CONTROLS_H: f32 = 64.0;
+/// Respiro entre a moldura do palco e a imagem.
+const STAGE_PAD: f32 = 10.0;
 
 /// Áudio, vídeo ou GIF: quadro ou capa, forma de onda, dados e os controles.
 fn media<'a>(content: &'a Preview, height: f32, playing: Option<&'a Playing>) -> Element<'a, Message> {
@@ -90,8 +103,11 @@ fn media<'a>(content: &'a Preview, height: f32, playing: Option<&'a Playing>) ->
     let wave_h = if wave.is_some() { WAVE_H } else { 0.0 };
     let stage_h = (height - controls_h - wave_h).max(80.0);
     let stage: Element<_> = match playing.and_then(|p| p.frame.as_ref()).or(poster.as_ref()) {
-        Some(frame) => image(frame.clone()).content_fit(ContentFit::Contain).width(Fill).height(stage_h).border_radius(12).into(),
-        None => center(icon(Icon::Audio, 72.0, theme::now().hues.ice)).width(Fill).height(stage_h).into(),
+        Some(frame) => staged(
+            image(frame.clone()).content_fit(ContentFit::Contain).width(Fill).height(stage_h - 2.0 * STAGE_PAD).border_radius(8),
+            stage_h,
+        ),
+        None => staged(icon(Icon::Audio, 72.0, theme::now().hues.ice), stage_h),
     };
     let mut left = Column::new().spacing(8).width(Fill).push(stage);
     if let Some(wave) = wave {
@@ -99,9 +115,9 @@ fn media<'a>(content: &'a Preview, height: f32, playing: Option<&'a Playing>) ->
     }
     if !*looping {
         let toggle = button(icon(if running { Icon::Pause } else { Icon::Play }, 16.0, theme::now().ink))
-            .padding([8, 12])
+            .padding(10)
             .on_press(Message::PlayToggle)
-            .style(theme::pill(theme::now().accent, running));
+            .style(preview_style::play);
         let total = if *duration > 0.0 { crate::media::clock(*duration) } else { "--:--".into() };
         let time = text(format!("{} / {total}", crate::media::clock(position.max(0.0)))).font(theme::MONO).size(theme::TEXT_SM);
         let seek = slider(0.0..=duration.max(1.0), position.min(*duration), Message::PlayScrub).step(0.1).on_release(Message::PlayScrubEnd);
@@ -114,7 +130,7 @@ fn media<'a>(content: &'a Preview, height: f32, playing: Option<&'a Playing>) ->
             let tip = text(tr("Continuar ouvindo no rodapé enquanto navega")).size(theme::TEXT_SM);
             bar = bar.push(tooltip(dock, tip, tooltip::Position::Top).padding(8).style(theme::tooltip)).push(kbd("M".into()));
         }
-        left = left.push(bar);
+        left = left.push(container(bar).padding([8, 12]).width(Fill).style(preview_style::tray));
     }
     row![left, info_table(info)].spacing(18).into()
 }
@@ -125,7 +141,10 @@ pub fn body<'a>(content: Option<&'a Preview>, height: f32, look: &Theme, playing
         Some(content @ Preview::Media { .. }) => media(content, height, playing),
         None => center(text(tr("Carregando…")).style(theme::ink3)).height(240).into(),
         Some(Preview::Image { handle, info, .. }) => row![
-            image(handle.clone()).content_fit(ContentFit::ScaleDown).width(Fill).height(Length::Fixed(height)).border_radius(12),
+            staged(
+                image(handle.clone()).content_fit(ContentFit::ScaleDown).width(Fill).height(height - 2.0 * STAGE_PAD).border_radius(8),
+                height
+            ),
             info_table(info)
         ]
         .spacing(18)
@@ -148,7 +167,7 @@ pub fn body<'a>(content: Option<&'a Preview>, height: f32, look: &Theme, playing
             let plus = if *more { "+" } else { "" };
             center(
                 column![
-                    icon(Icon::Folder, 64.0, theme::now().hues.ice),
+                    badge(Icon::Folder, theme::now().hues.ice),
                     text(format!("{dirs}{plus} pastas · {files}{plus} arquivos · {}{plus}", human_size(*bytes)))
                         .size(theme::TEXT_BODY)
                         .style(theme::ink2)
@@ -160,35 +179,52 @@ pub fn body<'a>(content: Option<&'a Preview>, height: f32, look: &Theme, playing
             .into()
         }
         Some(Preview::Other { info }) => {
-            column![center(text(tr("Sem imagem para este tipo")).style(theme::ink3)).height(120), info_table(info)].into()
+            let empty = column![badge(Icon::File, theme::now().hues.steel), text(tr("Sem imagem para este tipo")).style(theme::ink3)]
+                .spacing(12)
+                .align_x(Alignment::Center);
+            row![staged(empty, 220.0), info_table(info)].spacing(18).into()
         }
         Some(Preview::Error(e)) => {
-            center(text(tr("Não foi possível mostrar: {}").replace("{}", tr(e))).style(theme::danger)).height(160).into()
+            let why = text(tr("Não foi possível mostrar: {}").replace("{}", tr(e))).style(theme::danger);
+            staged(column![badge(Icon::Info, theme::now().danger), why].spacing(12).align_x(Alignment::Center), 200.0)
         }
     }
 }
 
-/// Nome do arquivo, o seletor Formatado/Bruto e os atalhos.
-pub fn title<'a>(name: String, raw: bool, content: Option<&'a Preview>) -> Element<'a, Message> {
+/// Ficha do tipo, nome, linha de dados (tipo · tamanho · posição) e o seletor Formatado/Bruto.
+pub fn title<'a>(
+    chip: Option<Element<'a, Message>>,
+    name: String,
+    sub: String,
+    raw: bool,
+    content: Option<&'a Preview>,
+) -> Element<'a, Message> {
     let mode = |label: &'static str, value: bool| {
         button(text(tr(label)).size(theme::TEXT_SM))
-            .padding(Padding::from([3, 10]))
+            .padding(Padding::from([4, 12]))
             .on_press(Message::PreviewRaw(value))
-            .style(move |t: &Theme, s| theme::place(t, s, raw == value))
+            .style(move |t: &Theme, s| preview_style::segment(t, s, raw == value))
     };
-    let mut line = row![text(name).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill).wrapping(Wrapping::None)]
-        .spacing(6)
-        .align_y(Alignment::Center);
+    let names = column![
+        text(name).font(theme::DISPLAY).size(theme::TEXT_HEAD).wrapping(Wrapping::None),
+        text(sub).size(theme::TEXT_SM).style(theme::ink3).wrapping(Wrapping::None)
+    ]
+    .spacing(2)
+    .width(Fill)
+    .clip(true);
+    let mut line = row![].push(chip).push(names).spacing(12).align_y(Alignment::Center);
     // pasta não tem conteúdo bruto
     if !matches!(content, Some(Preview::Folder { .. })) {
-        line = line.push(mode("Formatado", false)).push(mode("Bruto", true)).push(kbd("R".into()));
+        let modes = container(row![mode("Formatado", false), mode("Bruto", true)].spacing(2)).padding(3).style(preview_style::segments);
+        line = line.push(modes).push(kbd("R".into()));
     }
-    line.push(kbd("↑↓".into()))
-        .push(text(tr("navega")).size(theme::TEXT_XS).style(theme::ink3))
-        .push(kbd("Enter".into()))
-        .push(text(tr("abre")).size(theme::TEXT_XS).style(theme::ink3))
-        .push(kbd("Espaço".into()))
-        .push(text(tr("fecha")).size(theme::TEXT_XS).style(theme::ink3))
-        .push(super::close_gap())
-        .into()
+    line.push(super::close_gap()).into()
+}
+
+/// Rodapé discreto com os atalhos da prévia.
+pub fn hints<'a>() -> Element<'a, Message> {
+    let hint = |key: &'static str, label: &'static str| {
+        row![kbd(key.into()), text(tr(label)).size(theme::TEXT_XS).style(theme::ink3)].spacing(6).align_y(Alignment::Center)
+    };
+    container(row![hint("↑↓", "navega"), hint("Enter", "abre"), hint("Espaço", "fecha")].spacing(18)).center_x(Fill).into()
 }

@@ -56,5 +56,5 @@ pub fn view(app: &App) -> Option<Element<'_, Message>> {
     let bar = row![arrow(Icon::Left, -1, at > 0), container(strip).center_x(Fill), arrow(Icon::Right, 1, at + 1 < all.len())]
         .align_y(Alignment::Center)
         .height(HEIGHT);
-    Some(bar.into())
+    Some(container(bar).padding([0, 4]).style(super::preview_style::tray).into())
 }
