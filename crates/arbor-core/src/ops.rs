@@ -227,12 +227,15 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
         }
         Op::Trash { paths } => {
             trash::delete_all(&paths).map_err(|e| {
+                if no_recycle_bin(&e) {
+                    return trash_error(e);
+                }
                 // Diz quem está segurando, se for isso (a lixeira não devolve o código do sistema).
                 match paths.iter().map(|p| (p, crate::lockers::who_uses(p))).find(|(_, w)| !w.is_empty()) {
                     Some((p, who)) => {
                         io::Error::other(format!("{} está em uso por {}. Feche e tente de novo.", name(p), crate::lockers::describe(&who)))
                     }
-                    None => io::Error::other(e),
+                    None => trash_error(e),
                 }
             })?;
             Ok(Outcome {
@@ -314,6 +317,30 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
     }
 }
 
+/// Erro de mandar para a lixeira num local que não tem uma (pasta como `C:\tmp`, alguns pendrives e redes no Windows).
+/// O app reconhece este texto e oferece excluir de vez.
+pub const NO_TRASH: &str = "Este local não tem Lixeira.";
+
+/// HRESULT do Windows para "the Recycle Bin is not available on this drive".
+const E_NO_RECYCLE_BIN: i32 = 0x8027_0036_u32 as i32;
+
+fn no_recycle_bin(e: &trash::Error) -> bool {
+    matches!(e, trash::Error::Os { code, .. } if *code == E_NO_RECYCLE_BIN)
+}
+
+/// Texto legível no lugar do `Debug` que o `Display` do crate `trash` imprime.
+fn trash_error(e: trash::Error) -> io::Error {
+    if no_recycle_bin(&e) {
+        return io::Error::other(NO_TRASH);
+    }
+    match e {
+        trash::Error::Os { description, .. } | trash::Error::Unknown { description } => {
+            io::Error::other(description.trim_start_matches("windows error: ").to_string())
+        }
+        e => io::Error::other(e),
+    }
+}
+
 /// Para onde vai `src` dentro de `dest`, seguindo a regra de conflito. `None` = pular.
 fn resolve(dest: &Path, src: &Path, conflict: Conflict) -> io::Result<Option<PathBuf>> {
     let target = dest.join(name(src));
@@ -326,7 +353,7 @@ fn resolve(dest: &Path, src: &Path, conflict: Conflict) -> io::Result<Option<Pat
         // Colar na própria pasta (inclusive por link/..): "substituir" apagaria a origem antes da cópia.
         Conflict::Replace if same_file(&target, src) => Ok(Some(unique_dest(dest, &name(src)))),
         Conflict::Replace => {
-            trash::delete(&target).map_err(io::Error::other)?;
+            trash::delete(&target).map_err(trash_error)?;
             Ok(Some(target))
         }
     }
@@ -389,7 +416,7 @@ fn run_undo(undo: Undo, ctx: &mut Ctx) -> io::Result<Outcome> {
         Undo::Created(paths) => {
             let existing = still_there(paths);
             if !existing.is_empty() {
-                trash::delete_all(&existing).map_err(io::Error::other)?;
+                trash::delete_all(&existing).map_err(trash_error)?;
             }
             Ok(Outcome { summary: format!("Desfeito: {} na lixeira", count(existing.len())), undo: None, created: vec![] })
         }
@@ -579,6 +606,18 @@ mod tests {
 
     fn ctx() -> Ctx<'static> {
         Ctx::new(Arc::new(AtomicBool::new(false)), |_, _, _| {})
+    }
+
+    #[test]
+    fn lixeira_ausente_vira_aviso_que_o_app_reconhece_sem_o_dump_do_crate() {
+        // O erro real do print: C:\tmp no Windows, HRESULT 0x80270036.
+        let desc = "windows error: C:\\tmp: the Recycle Bin is not available on this drive (0x80270036)".to_string();
+        let e = trash::Error::Os { code: -2144927690, description: desc };
+        assert_eq!(trash_error(e).to_string(), NO_TRASH);
+        // Outro erro do sistema: só a descrição, sem "Error during a `trash` operation: Os { ... }".
+        let e = trash::Error::Os { code: 5, description: "windows error: Acesso negado".into() };
+        assert_eq!(trash_error(e).to_string(), "Acesso negado");
+        assert!(!no_recycle_bin(&trash::Error::Unknown { description: "0x80270036".into() }));
     }
 
     #[test]

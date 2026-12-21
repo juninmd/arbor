@@ -26,6 +26,10 @@ impl Cards {
         if undo {
             self.forget_undo();
         }
+        // O mesmo erro de novo (tentou de novo, ou várias operações iguais): um cartão só, que sobe para o topo.
+        if error {
+            self.items.retain(|c| !(c.error && c.text == text));
+        }
         self.next += 1;
         let id = self.next;
         self.items.push(Card { id, text, detail, error, undo });
@@ -90,6 +94,21 @@ mod tests {
         assert!(c.items.iter().any(|x| x.id == err), "o erro sobrevive enquanto há cartões comuns para descartar");
         c.dismiss(err);
         assert!(c.items.iter().all(|x| !x.error));
+    }
+
+    #[test]
+    fn erro_repetido_vira_um_cartao_so() {
+        let mut c = Cards::default();
+        for _ in 0..3 {
+            c.push("Erro: sem lixeira".into(), String::new(), true, false);
+        }
+        c.push("Erro: outro".into(), String::new(), true, false);
+        let last = c.push("Erro: sem lixeira".into(), String::new(), true, false);
+        assert_eq!(c.items.iter().map(|x| x.text.as_str()).collect::<Vec<_>>(), ["Erro: outro", "Erro: sem lixeira"]);
+        assert_eq!(c.items.last().map(|x| x.id), Some(last), "o repetido sobe para o topo com id novo");
+        c.push("ok".into(), String::new(), false, false);
+        c.push("ok".into(), String::new(), false, false);
+        assert_eq!(c.items.iter().filter(|x| x.text == "ok").count(), 2, "sucesso repetido continua aparecendo");
     }
 
     #[test]
