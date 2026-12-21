@@ -2,7 +2,9 @@
 
 use super::{App, Message, Overlay};
 use crate::commands::Cmd;
+use crate::i18n::tr;
 use crate::{computer, trashbin};
+use arbor_core::ops::{self, Op};
 use arbor_core::{Entry, Snapshot};
 use iced::Task;
 use std::path::PathBuf;
@@ -99,6 +101,30 @@ impl App {
             }),
             Irreversible::Sync { sources, dest } => self.start_sync(sources, dest),
         }
+    }
+
+    /// Mandar para a Lixeira falhou porque o local não tem uma: pergunta se exclui de vez o que ficou.
+    pub(super) fn no_trash_here(&mut self, op: Op) -> Task<Message> {
+        let Op::Trash { paths } = op else { return self.notify(tr(ops::NO_TRASH), true) };
+        let mut paths: Vec<PathBuf> = paths.into_iter().filter(|p| p.symlink_metadata().is_ok()).collect();
+        // Outra exclusão no mesmo local já está perguntando: junta numa pergunta só.
+        match &self.overlay {
+            Overlay::Confirm { action: Irreversible::DeleteNow(asked), .. } => {
+                paths.retain(|p| !asked.contains(p));
+                paths.splice(0..0, asked.iter().cloned());
+            }
+            Overlay::None => {}
+            _ => return self.notify(tr(ops::NO_TRASH), true),
+        }
+        if paths.is_empty() {
+            return self.notify(tr(ops::NO_TRASH), true);
+        }
+        let text = match paths.len() {
+            1 => tr("Este local não tem Lixeira. Excluir 1 item permanentemente? Não dá para desfazer.").to_string(),
+            n => tr("Este local não tem Lixeira. Excluir {} itens permanentemente? Não dá para desfazer.").replace("{}", &n.to_string()),
+        };
+        self.overlay = Overlay::Confirm { text, action: Irreversible::DeleteNow(paths) };
+        Task::none()
     }
 
     pub(super) fn on_trash_done(&mut self, result: Result<String, String>) -> Task<Message> {

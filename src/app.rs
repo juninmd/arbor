@@ -3742,6 +3742,7 @@ impl App {
                             let id = self.cards.push(outcome.summary, detail, false, undoable);
                             Task::perform(tokio::time::sleep(Duration::from_secs(8)), move |_| Message::CardDismiss(id))
                         }
+                        Err(e) if e == arbor_core::ops::NO_TRASH => self.no_trash_here(job.op),
                         Err(e) => {
                             self.cards.push(format!("Erro: {e}"), detail, true, false);
                             Task::none()
