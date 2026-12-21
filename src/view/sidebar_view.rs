@@ -16,7 +16,16 @@ const INDENT: f32 = 14.0;
 /// Limite de profundidade desenhada: protege contra laços de links simbólicos abertos à mão.
 const MAX_DEPTH: usize = 24;
 
-fn node<'a>(app: &'a App, label: String, path: &Path, ic: Icon, color: Color, depth: usize) -> Element<'a, Message> {
+/// `detail` vai abaixo do nome, dentro do botão: seleção e hover cobrem o item inteiro.
+fn node<'a>(
+    app: &'a App,
+    label: String,
+    path: &Path,
+    ic: Icon,
+    color: Color,
+    depth: usize,
+    detail: Option<Element<'a, Message>>,
+) -> Element<'a, Message> {
     let active = app.tab().path == path;
     let open = app.tree.open.contains(path);
     // Este Computador é virtual mas abre: dentro dele ficam os discos
@@ -29,8 +38,12 @@ fn node<'a>(app: &'a App, label: String, path: &Path, ic: Icon, color: Color, de
             .style(theme::ghost)
             .into()
     };
-    let content =
+    let head =
         row![icon(ic, 16.0, color), text(label).size(theme::TEXT_BODY).wrapping(Wrapping::None)].spacing(10).align_y(Alignment::Center);
+    let content: Element<_> = match detail {
+        Some(d) => column![head, container(d).padding(Padding::new(0.0).left(26.0))].spacing(4).into(),
+        None => head.into(),
+    };
     let b = button(content)
         .on_press(Message::Navigate(path.to_path_buf()))
         .width(Fill)
@@ -74,7 +87,7 @@ fn pin_drop<'a>(hot: bool) -> Element<'a, Message> {
 
 /// O nó e, se aberto, suas subpastas (recursivo).
 fn branch<'a>(
-    mut col: Column<'a, Message>,
+    col: Column<'a, Message>,
     app: &'a App,
     label: String,
     path: &'a PathBuf,
@@ -82,7 +95,11 @@ fn branch<'a>(
     color: Color,
     depth: usize,
 ) -> Column<'a, Message> {
-    col = col.push(node(app, label, path, ic, color, depth));
+    subtree(col.push(node(app, label, path, ic, color, depth, None)), app, path, depth)
+}
+
+/// Subpastas de um nó aberto, abaixo dele.
+fn subtree<'a>(mut col: Column<'a, Message>, app: &'a App, path: &'a PathBuf, depth: usize) -> Column<'a, Message> {
     if depth >= MAX_DEPTH || !app.tree.open.contains(path) {
         return col;
     }
@@ -103,8 +120,12 @@ fn branch<'a>(
 /// Disco dentro de Este Computador: nome e, quando o volume responde, a barra de uso.
 fn drive<'a>(col: Column<'a, Message>, app: &'a App, d: &'a Drive) -> Column<'a, Message> {
     let (ic, color) = super::drive_look(d.media);
-    let col = branch(col, app, d.label.clone(), &d.path, ic, color, 1);
-    let Some((free, total)) = d.space.filter(|(_, t)| *t > 0) else { return col };
+    let usage = d.space.filter(|(_, t)| *t > 0).map(|(free, total)| usage(app, free, total));
+    subtree(col.push(node(app, d.label.clone(), &d.path, ic, color, 1, usage)), app, &d.path, 1)
+}
+
+/// Barra de uso e espaço livre de um disco.
+fn usage<'a>(app: &App, free: u64, total: u64) -> Element<'a, Message> {
     let used = 1.0 - free as f32 / total as f32;
     let full = used > 0.9;
     // barra estreita: o total sai para a linha caber inteira
@@ -113,12 +134,12 @@ fn drive<'a>(col: Column<'a, Message>, app: &'a App, d: &'a Drive) -> Column<'a,
     } else {
         format!("{} livres de {}", human_size(free), human_size(total))
     };
-    let usage = column![
+    column![
         progress_bar(0.0..=1.0, used).length(Fill).girth(3).style(if full { theme::progress_full } else { theme::progress }),
-        text(space_left).size(theme::TEXT_XS).style(theme::ink3).wrapping(iced::widget::text::Wrapping::None),
+        text(space_left).size(theme::TEXT_XS).style(theme::ink3).wrapping(Wrapping::None),
     ]
-    .spacing(3);
-    col.push(container(usage).padding(Padding::new(0.0).left(INDENT + 46.0).right(10.0).bottom(4.0)))
+    .spacing(3)
+    .into()
 }
 
 fn rule<'a>() -> Element<'a, Message> {
@@ -146,7 +167,7 @@ pub fn tree(app: &App) -> Column<'_, Message> {
     let places_count = 1 + app.places.len();
     col = col.push(group_header(app, SidebarGroup::Places, Some(places_count)));
     if !app.sidebar.is_collapsed(SidebarGroup::Places) {
-        col = col.push(node(app, crate::home::TITLE.into(), &app.home, Icon::Home, theme::now().hues.ice, 0));
+        col = col.push(node(app, crate::home::TITLE.into(), &app.home, Icon::Home, theme::now().hues.ice, 0, None));
         for (label, path) in &app.places {
             let (ic, color) = place_icon(label);
             col = branch(col, app, label.clone(), path, ic, color, 0);
@@ -181,7 +202,7 @@ pub fn tree(app: &App) -> Column<'_, Message> {
     // Este Computador / Locais (drives)
     col = col.push(rule()).push(group_header(app, SidebarGroup::Computer, Some(app.drives.len())));
     if !app.sidebar.is_collapsed(SidebarGroup::Computer) {
-        col = col.push(node(app, computer::TITLE.into(), &app.computer, Icon::Computer, theme::now().hues.ice, 0));
+        col = col.push(node(app, computer::TITLE.into(), &app.computer, Icon::Computer, theme::now().hues.ice, 0, None));
         if app.tree.open.contains(&app.computer) {
             for d in &app.drives {
                 col = drive(col, app, d);
@@ -193,9 +214,9 @@ pub fn tree(app: &App) -> Column<'_, Message> {
     let sys_count = 1 + usize::from(crate::trashbin::SUPPORTED);
     col = col.push(rule()).push(group_header(app, SidebarGroup::System, Some(sys_count)));
     if !app.sidebar.is_collapsed(SidebarGroup::System) {
-        col = col.push(node(app, crate::discovery::TITLE.into(), &app.network, Icon::Network, theme::now().hues.iris, 0));
+        col = col.push(node(app, crate::discovery::TITLE.into(), &app.network, Icon::Network, theme::now().hues.iris, 0, None));
         if crate::trashbin::SUPPORTED {
-            col = col.push(node(app, crate::trashbin::TITLE.into(), &app.trash, Icon::Trash, theme::now().hues.steel, 0));
+            col = col.push(node(app, crate::trashbin::TITLE.into(), &app.trash, Icon::Trash, theme::now().hues.steel, 0, None));
         }
     }
     col

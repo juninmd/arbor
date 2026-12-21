@@ -89,6 +89,11 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 }
 
 impl Preview {
+    /// Só áudio, ainda sem a forma de onda: ela vem numa segunda leitura (`wave`).
+    pub fn needs_wave(&self) -> bool {
+        matches!(self, Preview::Media { wave: None, frame: None, sound: true, .. })
+    }
+
     /// Começo do conteúdo em texto simples, para o painel de detalhes.
     pub fn head(&self, lines: usize) -> Option<String> {
         let first = |s: &str| s.lines().take(lines).collect::<Vec<_>>().join("\n");
@@ -103,9 +108,48 @@ impl Preview {
     }
 }
 
+/// Onde um arquivo está sendo mostrado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Spot {
+    Preview,
+    Details,
+}
+
+/// O arquivo mostrado agora em cada lugar. Passando rápido pelos arquivos, o pedido de quem já ficou para trás desiste
+/// antes de começar, em vez de ocupar a fila na frente do arquivo onde o usuário parou.
+static FOCUS: LazyLock<Mutex<HashMap<Spot, PathBuf>>> = LazyLock::new(Mutex::default);
+
+pub fn focus(spot: Spot, path: &Path) {
+    if let Ok(mut f) = FOCUS.lock() {
+        f.insert(spot, path.to_path_buf());
+    }
+}
+
+pub fn in_focus(path: &Path) -> bool {
+    FOCUS.lock().map_or(true, |f| f.values().any(|p| p == path))
+}
+
 /// `raw` pede o arquivo como está no disco (texto, ou hexadecimal se for binário), sem formatação.
-pub async fn preview(path: PathBuf, raw: bool) -> Preview {
-    blocking(move || if raw { load_raw(&path) } else { load_preview(&path) }).await.unwrap_or_else(|| Preview::Error("falhou".into()))
+pub fn preview(path: PathBuf, raw: bool) -> impl std::future::Future<Output = Preview> {
+    focus(Spot::Preview, &path);
+    async move {
+        let job = move || {
+            if !in_focus(&path) {
+                // descartado na chegada: a prévia já mostra outro arquivo
+                Preview::Error(String::new())
+            } else if raw {
+                load_raw(&path)
+            } else {
+                load_preview(&path)
+            }
+        };
+        blocking(job).await.unwrap_or_else(|| Preview::Error("falhou".into()))
+    }
+}
+
+/// Forma de onda de um áudio, depois da prévia: decodificar o arquivo inteiro leva ~1 s a cada 5 min de música.
+pub async fn wave(path: PathBuf) -> Option<Handle> {
+    blocking(move || in_focus(&path).then(|| rich::wave(&path)).flatten()).await.flatten()
 }
 
 /// Resultado de um pedido de miniatura.
@@ -153,6 +197,10 @@ pub fn is_image(path: &Path) -> bool {
 }
 
 pub fn load_preview(path: &Path) -> Preview {
+    let path = &match arbor_core::materialize::real(path) {
+        Ok(p) => p,
+        Err(e) => return Preview::Error(format!("não foi possível ler: {e}")),
+    };
     let Ok(meta) = std::fs::metadata(path) else { return Preview::Error("não foi possível ler".into()) };
     if meta.is_dir() {
         return folder(path);
@@ -198,6 +246,10 @@ fn bare(meta: &std::fs::Metadata) -> Preview {
 }
 
 pub fn load_raw(path: &Path) -> Preview {
+    let path = &match arbor_core::materialize::real(path) {
+        Ok(p) => p,
+        Err(e) => return Preview::Error(format!("não foi possível ler: {e}")),
+    };
     let Ok(meta) = std::fs::metadata(path) else { return Preview::Error("não foi possível ler".into()) };
     if meta.is_dir() {
         return folder(path);
@@ -250,6 +302,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn preview_de_arquivo_dentro_de_zip() {
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("notas");
+        std::fs::create_dir(&src).unwrap();
+        std::fs::write(src.join("a.rs"), "fn main() {}\n").unwrap();
+        let zip = d.path().join("pacote.zip");
+        arbor_core::archive::compress_zip(&[src], &zip, |_, _| true).unwrap();
+        let inside = zip.join("notas/a.rs");
+        assert!(matches!(load_preview(&inside), Preview::Code { .. }), "lê a cópia extraída, não o caminho virtual");
+        assert!(matches!(load_raw(&inside), Preview::Text { content, .. } if content == "fn main() {}\n"));
+        assert!(matches!(load_preview(&zip.join("notas/sumiu.rs")), Preview::Error(_)));
+    }
+
+    #[test]
     fn preview_de_texto_e_pasta() {
         let d = tempfile::tempdir().unwrap();
         let t = d.path().join("a.rs");
@@ -279,6 +345,31 @@ mod tests {
 
     fn pollster_block<T>(f: impl std::future::Future<Output = T>) -> T {
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(f)
+    }
+
+    #[test]
+    fn audio_aparece_sem_esperar_a_forma_de_onda() {
+        if std::process::Command::new("ffmpeg").arg("-version").output().is_err() {
+            eprintln!("ffmpeg ausente: teste da forma de onda não roda nesta máquina");
+            return;
+        }
+        let d = tempfile::tempdir().unwrap();
+        let song = d.path().join("faixa.mp3");
+        let ok = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-f", "lavfi", "-i", "sine=f=440:d=20", "-c:a", "libmp3lame"])
+            .arg(&song)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        assert!(load_preview(&song).needs_wave(), "decodificar o áudio inteiro não pode segurar a prévia");
+
+        focus(Spot::Details, &d.path().join("outro.mp3"));
+        focus(Spot::Preview, &d.path().join("outro.mp3"));
+        assert!(pollster_block(wave(song.clone())).is_none(), "o cursor já passou: desiste sem rodar o ffmpeg");
+
+        focus(Spot::Preview, &song);
+        assert!(pollster_block(wave(song.clone())).is_some(), "em foco: gera a onda");
+        assert!(!load_preview(&song).needs_wave(), "da segunda vez a onda vem do cache, junto com a prévia");
     }
 
     #[test]
