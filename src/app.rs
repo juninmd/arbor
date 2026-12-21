@@ -832,6 +832,10 @@ pub enum Message {
         raw: bool,
         content: Preview,
     },
+    WaveLoaded {
+        path: PathBuf,
+        wave: Option<iced::widget::image::Handle>,
+    },
     Thumb {
         path: PathBuf,
         thumb: media::Thumb,
@@ -3587,6 +3591,7 @@ impl App {
             Message::DragOver(target) => self.drag_over(target),
             Message::DragLeave { from, back } => self.drag_leave(from, back),
             Message::DetailsLoaded { path, preview, props, link } => self.on_details(path, preview, props, link),
+            Message::WaveLoaded { path, wave } => self.on_wave(path, wave),
             Message::GoToLinkTarget(target) => {
                 if target.is_dir() {
                     self.navigate(self.active, target)
@@ -3672,8 +3677,9 @@ impl App {
             Message::PreviewLoaded { path, raw, content: loaded } => {
                 if let Overlay::Preview { path: p, content, raw: shown } = &mut self.overlay {
                     if *p == path && *shown == raw {
+                        let wave = if loaded.needs_wave() { details::load_wave(path) } else { Task::none() };
                         *content = Some(loaded);
-                        return self.autoplay();
+                        return Task::batch([self.autoplay(), wave]);
                     }
                 }
                 Task::none()

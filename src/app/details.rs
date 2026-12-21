@@ -96,12 +96,17 @@ impl App {
             (Some(w), Some(d)) if d.path == w => Task::none(),
             (Some(w), _) => {
                 self.details = Some(Details { path: w.clone(), preview: None, props: vec![], link: None, hash: None });
+                media::focus(media::Spot::Details, &w);
                 let path = w.clone();
                 Task::perform(
                     async move {
-                        tokio::task::spawn_blocking(move || (media::load_preview(&w), props::props(&w), read_link_info(&w)))
-                            .await
-                            .unwrap_or_else(|_| (Preview::Error("falhou".into()), vec![], None))
+                        tokio::task::spawn_blocking(move || {
+                            // o cursor já passou: o resultado seria descartado
+                            let preview = if media::in_focus(&w) { media::load_preview(&w) } else { Preview::Error(String::new()) };
+                            (preview, props::props(&w), read_link_info(&w))
+                        })
+                        .await
+                        .unwrap_or_else(|_| (Preview::Error("falhou".into()), vec![], None))
                     },
                     move |(preview, props, link)| Message::DetailsLoaded { path: path.clone(), preview, props, link },
                 )
@@ -120,10 +125,26 @@ impl App {
         props: Vec<(String, String)>,
         link: Option<LinkInfo>,
     ) -> Task<Message> {
-        if let Some(d) = self.details.as_mut().filter(|d| d.path == path) {
-            d.preview = Some(preview);
-            d.props = props;
-            d.link = link;
+        let Some(d) = self.details.as_mut().filter(|d| d.path == path) else { return Task::none() };
+        let task = if preview.needs_wave() { load_wave(path) } else { Task::none() };
+        d.preview = Some(preview);
+        d.props = props;
+        d.link = link;
+        task
+    }
+
+    /// A forma de onda chega depois da prévia; serve ao painel e à prévia (Espaço) se ainda mostram o arquivo.
+    pub(super) fn on_wave(&mut self, path: PathBuf, wave: Option<iced::widget::image::Handle>) -> Task<Message> {
+        let Some(wave) = wave else { return Task::none() };
+        let details = self.details.as_mut().filter(|d| d.path == path).and_then(|d| d.preview.as_mut());
+        let preview = match &mut self.overlay {
+            super::Overlay::Preview { path: p, content, .. } if *p == path => content.as_mut(),
+            _ => None,
+        };
+        for p in details.into_iter().chain(preview) {
+            if let Preview::Media { wave: slot @ None, .. } = p {
+                *slot = Some(wave.clone());
+            }
         }
         Task::none()
     }
@@ -145,6 +166,10 @@ impl App {
         }
         Task::none()
     }
+}
+
+pub(super) fn load_wave(path: PathBuf) -> Task<Message> {
+    Task::perform(media::wave(path.clone()), move |wave| Message::WaveLoaded { path: path.clone(), wave })
 }
 
 #[cfg(test)]

@@ -100,6 +100,29 @@ pub fn prune_cache() {
     });
 }
 
+/// Chave de tamanho da forma de onda no cache (as miniaturas usam de `MIN_SIZE` para cima).
+const WAVE_KEY: u32 = 0;
+
+/// Forma de onda já guardada; não roda nada.
+pub fn cached_waveform(cache: &Path, path: &Path) -> Option<Vec<u8>> {
+    let file = cache_file(cache, path, WAVE_KEY, "png").ok()?;
+    std::fs::read(file).ok().filter(|b| b.ends_with(PNG_END))
+}
+
+/// Forma de onda (PNG) pelo ffmpeg, guardada no cache: decodificar o áudio inteiro leva ~1 s a cada 5 min.
+pub fn waveform(cache: &Path, path: &Path) -> Option<Vec<u8>> {
+    if let Some(hit) = cached_waveform(cache, path) {
+        return Some(hit);
+    }
+    let png = crate::media::player::waveform(path)?;
+    if let Ok(file) = cache_file(cache, path, WAVE_KEY, "png") {
+        if let Err(e) = write_atomic(&file, &png) {
+            eprintln!("arbor: gravar forma de onda no cache falhou: {e}");
+        }
+    }
+    Some(png)
+}
+
 /// JPEG com o lado maior até `size`.
 pub fn generate(cache: &Path, path: &Path, size: u32) -> Result<Vec<u8>, String> {
     let kind = source(path).ok_or("sem miniatura para este tipo")?;
@@ -144,7 +167,6 @@ pub fn generate(cache: &Path, path: &Path, size: u32) -> Result<Vec<u8>, String>
 }
 
 /// Fim do bloco IEND: um PNG cortado no meio da gravação não termina assim.
-#[cfg(windows)]
 const PNG_END: &[u8] = &[0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
 
 fn cache_file(dir: &Path, src: &Path, size: u32, ext: &str) -> Result<PathBuf, String> {
