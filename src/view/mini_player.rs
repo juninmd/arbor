@@ -36,9 +36,7 @@ fn line(p: &Playing, list_open: bool, width: f32) -> Element<'_, Message> {
         None => container(icon(Icon::Audio, 20.0, theme::now().hues.ice)).center(COVER).style(theme::kbd).into(),
     };
     // nome comprido é recortado no espaço dele, sem passar por cima dos botões
-    let name = container(text(p.label.as_str()).size(theme::TEXT_BODY).wrapping(Wrapping::None))
-        .width(Length::FillPortion(2))
-        .clip(true);
+    let name = container(text(p.label.as_str()).size(theme::TEXT_BODY).wrapping(Wrapping::None)).width(Length::FillPortion(2)).clip(true);
     let toggle = button(icon(if running { Icon::Pause } else { Icon::Play }, 15.0, theme::now().ink))
         .padding([7, 11])
         .on_press(Message::PlayToggle)

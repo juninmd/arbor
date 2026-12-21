@@ -67,11 +67,7 @@ impl App {
     /// Lê a mídia sem abrir a prévia; `fallback` abre a prévia se ela não tocar.
     fn load_compact(&mut self, path: PathBuf, fallback: bool) -> Task<Message> {
         self.compact_want = Some(path.clone());
-        Task::perform(media::preview(path.clone(), false), move |content| Message::CompactLoaded {
-            path: path.clone(),
-            content,
-            fallback,
-        })
+        Task::perform(media::preview(path.clone(), false), move |content| Message::CompactLoaded { path: path.clone(), content, fallback })
     }
 
     pub(super) fn compact_loaded(&mut self, path: PathBuf, content: Preview, fallback: bool) -> Task<Message> {
