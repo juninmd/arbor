@@ -64,7 +64,9 @@ impl App {
             return None;
         };
         let spec = Spec { video: *frame, sound: *sound, from: 0.0, looping: *looping };
-        Some(Open { path: path.clone(), duration: *duration, spec, poster: poster.clone(), label: label(path, info) })
+        // Dentro de um compactado o player lê a cópia que a prévia já extraiu.
+        let path = arbor_core::materialize::real(path).unwrap_or_else(|_| path.clone());
+        Some(Open { path: path.clone(), duration: *duration, spec, poster: poster.clone(), label: label(&path, info) })
     }
 
     /// Quem os controles comandam: a mídia da prévia aberta ou, sem ela, a do mini player.

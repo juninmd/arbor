@@ -197,6 +197,10 @@ pub fn is_image(path: &Path) -> bool {
 }
 
 pub fn load_preview(path: &Path) -> Preview {
+    let path = &match arbor_core::materialize::real(path) {
+        Ok(p) => p,
+        Err(e) => return Preview::Error(format!("não foi possível ler: {e}")),
+    };
     let Ok(meta) = std::fs::metadata(path) else { return Preview::Error("não foi possível ler".into()) };
     if meta.is_dir() {
         return folder(path);
@@ -242,6 +246,10 @@ fn bare(meta: &std::fs::Metadata) -> Preview {
 }
 
 pub fn load_raw(path: &Path) -> Preview {
+    let path = &match arbor_core::materialize::real(path) {
+        Ok(p) => p,
+        Err(e) => return Preview::Error(format!("não foi possível ler: {e}")),
+    };
     let Ok(meta) = std::fs::metadata(path) else { return Preview::Error("não foi possível ler".into()) };
     if meta.is_dir() {
         return folder(path);
@@ -292,6 +300,20 @@ fn folder(path: &Path) -> Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_de_arquivo_dentro_de_zip() {
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("notas");
+        std::fs::create_dir(&src).unwrap();
+        std::fs::write(src.join("a.rs"), "fn main() {}\n").unwrap();
+        let zip = d.path().join("pacote.zip");
+        arbor_core::archive::compress_zip(&[src], &zip, |_, _| true).unwrap();
+        let inside = zip.join("notas/a.rs");
+        assert!(matches!(load_preview(&inside), Preview::Code { .. }), "lê a cópia extraída, não o caminho virtual");
+        assert!(matches!(load_raw(&inside), Preview::Text { content, .. } if content == "fn main() {}\n"));
+        assert!(matches!(load_preview(&zip.join("notas/sumiu.rs")), Preview::Error(_)));
+    }
 
     #[test]
     fn preview_de_texto_e_pasta() {
