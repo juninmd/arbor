@@ -209,11 +209,22 @@ fn copy_symlink(src: &Path, dst: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(fs::read_link(src)?, dst)
 }
 
+/// `read_link` devolve o alvo de uma junção como `\\?\C:\...`, que não serve de alvo para outra.
+#[cfg(windows)]
+fn plain(target: &Path) -> PathBuf {
+    match target.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => target.to_path_buf(),
+    }
+}
+
 #[cfg(windows)]
 fn copy_symlink(src: &Path, dst: &Path) -> io::Result<()> {
     let target = fs::read_link(src)?;
     if src.is_dir() {
-        std::os::windows::fs::symlink_dir(target, dst)
+        // Link de pasta exige administrador ou modo de desenvolvedor; a junção não, mas só guarda caminho absoluto.
+        std::os::windows::fs::symlink_dir(&target, dst)
+            .or_else(|_| junction::create(plain(&dst.parent().unwrap_or(dst).join(&target)), dst))
     } else {
         std::os::windows::fs::symlink_file(target, dst)
     }
@@ -362,6 +373,20 @@ mod tests {
                 fs::write(sub.join(format!("f{f}.txt")), format!("{d}-{f}")).unwrap();
             }
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn folder_with_a_junction_copies_without_admin() {
+        let d = tempfile::tempdir().unwrap();
+        let (real, src) = (d.path().join("real"), d.path().join("src"));
+        fs::create_dir(&real).unwrap();
+        fs::create_dir(&src).unwrap();
+        fs::write(real.join("a.txt"), "a").unwrap();
+        junction::create(&real, src.join("link")).unwrap();
+        copy_tree(&src, &d.path().join("dst"), &mut ctx_with(Options::default())).unwrap();
+        assert_eq!(fs::read_to_string(d.path().join("dst/link/a.txt")).unwrap(), "a");
+        assert!(fs::symlink_metadata(d.path().join("dst/link")).unwrap().file_type().is_symlink(), "continua um link");
     }
 
     #[test]

@@ -26,6 +26,8 @@ grep-searcher = "0.1.18"
 grep-regex = "0.1.15"
 
 [target.'cfg(windows)'.dependencies]
+# recria links de pasta sem administrador nem modo de desenvolvedor (node_modules do pnpm, perfis de usuário)
+junction = "2"
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_RestartManager"] }
 
 [dev-dependencies]

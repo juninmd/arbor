@@ -265,6 +265,13 @@ impl App {
         let here = computer::is_virtual(&self.tab().path);
         let in_trash = crate::trashbin::is(&self.tab().path);
         let has_target = self.tab().current().is_some();
+        if self.in_archive().is_some() {
+            match cmd {
+                Cmd::Extract => return true,
+                cmd if cmd.writes_here() => return false,
+                _ => {}
+            }
+        }
         match cmd {
             // A área do sistema pode ter arquivos de outro app; lê-la a cada quadro custaria caro.
             Cmd::Paste => !here,

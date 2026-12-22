@@ -184,7 +184,8 @@ mod tests {
                 assert_eq!(k.matches('\n').count(), v.matches('\n').count(), "quebras de linha diferentes em {k:?} ({lang:?})");
             }
         }
-        assert!(en::TABLE.iter().all(|(k, v)| k != v), "texto em inglês igual ao português: falta traduzir");
+        // "1 item" é igual nos dois idiomas
+        assert!(en::TABLE.iter().all(|(k, v)| k != v || *k == "1 item"), "texto em inglês igual ao português: falta traduzir");
     }
 
     #[test]

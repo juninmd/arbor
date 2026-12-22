@@ -52,7 +52,7 @@ use arbor_core::frecency::Frecency;
 use arbor_core::group::GroupBy;
 use arbor_core::ops::{self, Conflict, JobEvent, Op, Undo};
 use arbor_core::search::Mask;
-use arbor_core::{archive, fuzzy, rename, sort_entries, Entry, Snapshot, Sort, SortKey};
+use arbor_core::{archive, filename, fuzzy, rename, sort_entries, Entry, Snapshot, Sort, SortKey};
 use iced::advanced::widget::operation::focusable;
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::widget::image::Handle;
@@ -82,6 +82,8 @@ pub struct App {
     pub panes: [Pane; 2],
     pub active: usize,
     pub dual: bool,
+    /// Aba à mostra em cada painel depois da última mensagem (`reread_shown`).
+    shown: [Option<u64>; 2],
     /// Painel duplo com navegação sincronizada (ver `sync_nav`).
     pub sync_nav: bool,
     pub overlay: Overlay,
@@ -93,6 +95,8 @@ pub struct App {
     /// Operações desfeitas que Ctrl+Y refaz. Uma operação nova limpa a pilha.
     redo: Vec<Op>,
     clip: Option<(bool, Vec<PathBuf>)>,
+    /// Arquivos soltos por outro app, à espera do resto do mesmo gesto.
+    dropped: Vec<PathBuf>,
     sysclip: crate::sysclip::SysClip,
     pub toast: Option<Toast>,
     pub cards: cards::Cards,
@@ -636,6 +640,8 @@ pub enum Message {
     Modifiers(Modifiers),
     Resized(Size),
     Dropped(PathBuf),
+    /// Todos os arquivos soltos de uma vez já chegaram.
+    DropEnded,
     Run(Cmd),
     ContextMenu {
         tab: u64,
@@ -985,7 +991,7 @@ pub enum Message {
 
 impl App {
     pub fn boot() -> (App, Task<Message>) {
-        let start = instance::start_arg().and_then(|p| std::fs::canonicalize(p).ok()).and_then(start_dir).unwrap_or_else(computer::path);
+        let start = instance::start_arg().and_then(start_dir).unwrap_or_else(computer::path);
         let second = dirs::download_dir().filter(|d| d.is_dir()).unwrap_or_else(|| start.clone());
         let has_arg = std::env::args_os().nth(1).is_some();
         let restore = session::restore_enabled();
@@ -1002,6 +1008,7 @@ impl App {
             sync_nav: false,
             closed: vec![],
             saved: None,
+            shown: [None; 2],
             restore,
             overlay: Overlay::None,
             jobs: vec![],
@@ -1009,6 +1016,7 @@ impl App {
             undo: undo_store::load(),
             redo: vec![],
             clip: None,
+            dropped: vec![],
             sysclip: Default::default(),
             toast: None,
             cards: Default::default(),
@@ -1425,16 +1433,20 @@ impl App {
 
     fn navigate_one(&mut self, pane: usize, path: PathBuf) -> Task<Message> {
         let tab = self.panes[pane].tab_mut();
-        if tab.path == path {
+        let same = tab.path == path;
+        // na busca e na visão plana `path` é a pasta de partida: pedir por ela sai dos resultados
+        if same && tab.search.is_none() {
             return Task::none();
         }
         if tab.locked {
             return self.new_tab_at(pane, path);
         }
-        let tab = self.panes[pane].tab_mut();
-        let old = std::mem::replace(&mut tab.path, path.clone());
-        tab.back.push(old);
-        tab.forward.clear();
+        if !same {
+            let tab = self.panes[pane].tab_mut();
+            let old = std::mem::replace(&mut tab.path, path.clone());
+            tab.back.push(old);
+            tab.forward.clear();
+        }
         self.load(pane, path, false)
     }
 
@@ -1746,6 +1758,13 @@ impl App {
     /// Copiar/mover: pergunta antes se algum nome já existe no destino.
     fn transfer(&mut self, op: Op) -> Task<Message> {
         let (Op::Copy { sources, dest, .. } | Op::Move { sources, dest, .. }) = &op else { return self.start(op) };
+        if archive::split(dest).is_some() {
+            return self.notify(ARCHIVE_READ_ONLY, true);
+        }
+        // Arrastado de dentro de um compactado: os itens não existem no disco, então copiar é extrair.
+        if let Some(extract) = extract_op(sources, dest) {
+            return self.start(extract);
+        }
         let names = ops::conflicts(sources, dest);
         if names.is_empty() {
             return self.start(op);
@@ -1859,8 +1878,8 @@ impl App {
         if n == 0 {
             return Task::none();
         }
-        // Recortar fica marcado só aqui (vira mover ao colar no arbor).
-        let shared = self.sysclip.set_files(&items).is_ok();
+        // No Linux e no macOS o recorte fica marcado só aqui; no Windows o Explorer também o respeita.
+        let shared = self.sysclip.set_files(&items, cut).is_ok();
         self.clip = Some((cut, items));
         let verb = match (cut, n == 1) {
             (true, true) => "recortado",
@@ -1917,9 +1936,7 @@ impl App {
                     );
                     return Task::batch([wait, extract]);
                 }
-                Cmd::MoveToOther | Cmd::Cut | Cmd::Paste | Cmd::Rename | Cmd::NewFolder | Cmd::Trash | Cmd::Compress => {
-                    return self.notify("Dentro de um compactado é só leitura: use Extrair (Ctrl+E)", true);
-                }
+                cmd if cmd.writes_here() => return self.notify(ARCHIVE_READ_ONLY, true),
                 _ => {}
             }
         }
@@ -1943,13 +1960,11 @@ impl App {
                     return self.notify("Selecione um zip, 7z, rar, iso ou tar para extrair", false);
                 }
                 let dir = self.tab().path.clone();
+                let dests = extract_dests(&dir, &archives);
                 let tasks: Vec<_> = archives
                     .into_iter()
-                    .map(|file| {
-                        let stem = folder_name(&file);
-                        let dest = ops::unique_dest(&dir, &stem);
-                        self.start(Op::Extract { archive: file, members: vec![], dest })
-                    })
+                    .zip(dests)
+                    .map(|(archive, dest)| self.start(Op::Extract { archive, members: vec![], dest }))
                     .collect();
                 Task::batch(tasks)
             }
@@ -2198,6 +2213,7 @@ impl App {
                 let conflict = Conflict::KeepBoth;
                 if cut {
                     self.clip = None;
+                    self.sysclip.clear();
                     self.transfer(Op::Move { sources, dest, conflict })
                 } else {
                     self.transfer(Op::Copy { sources, dest, conflict })
@@ -2719,8 +2735,8 @@ impl App {
         if value.is_empty() {
             return iced::advanced::widget::operate(focusable::unfocus());
         }
-        if value.contains(['/', '\\']) {
-            return self.notify("O nome não pode ter barras", true);
+        if let Err(e) = filename::check(&value) {
+            return self.notify(e, true);
         }
         let to = renamed(&from, &value);
         if to == from {
@@ -2826,6 +2842,12 @@ impl App {
             return Task::none();
         }
         let dir = self.tab().path.clone();
+        if matches!(kind, PromptKind::Rename | PromptKind::NewFolder | PromptKind::NewFile) {
+            if let Err(e) = filename::check(&value) {
+                self.overlay = Overlay::Prompt { kind, value };
+                return self.notify(e, true);
+            }
+        }
         match kind {
             PromptKind::Search => self.start_search(value),
             PromptKind::ContentSearch => self.start_search(format!("{}{value}", arbor_core::search::CONTENT)),
@@ -2852,9 +2874,6 @@ impl App {
             },
             PromptKind::Rename => {
                 let Some(from) = self.tab().current().map(|e| e.path.clone()) else { return Task::none() };
-                if value.contains(['/', '\\']) {
-                    return self.notify("O nome não pode ter barras", true);
-                }
                 let to = renamed(&from, &value);
                 if to == from {
                     return Task::none();
@@ -2866,9 +2885,6 @@ impl App {
                 self.start(Op::Mkdir { path })
             }
             PromptKind::NewFile => {
-                if value.contains(['/', '\\']) {
-                    return self.notify("O nome não pode ter barras", true);
-                }
                 let path = ops::unique_dest(&dir, &value);
                 self.tab_mut().focus_on_load = vec![path.clone()];
                 Task::perform(
@@ -2935,6 +2951,12 @@ impl App {
             _ => None,
         };
         // Overlays primeiro.
+        // Num diálogo sem campo de texto, Enter capturado é o mesmo Enter que rodou o comando na paleta:
+        // não pode fechar, abrir nem confirmar o que acabou de aparecer.
+        let has_field = matches!(self.overlay, Overlay::None | Overlay::Palette { .. } | Overlay::Frecent { .. } | Overlay::Prompt { .. });
+        if captured && named == Some(Named::Enter) && !has_field {
+            return Task::none();
+        }
         match &mut self.overlay {
             Overlay::Palette { query, selected } => {
                 let n = Self::palette_items(query).len();
@@ -3045,8 +3067,7 @@ impl App {
             Overlay::Jump(_) => return self.jump_key(named),
             Overlay::Confirm { .. } => {
                 return match named {
-                    // Enter capturado é o mesmo Enter que rodou o comando na paleta: não confirma sozinho.
-                    Some(Named::Enter) if !captured => self.confirmed(),
+                    Some(Named::Enter) => self.confirmed(),
                     Some(Named::Escape) => {
                         self.overlay = Overlay::None;
                         Task::none()
@@ -3099,8 +3120,13 @@ impl App {
             // Finder: ⌘↑ sobe uma pasta, ⌘↓ abre
             Some(Named::ArrowUp) if mac && cmd_mod && !captured => return self.go_up(),
             Some(Named::ArrowDown) if mac && cmd_mod && !captured => return self.run(Cmd::Open),
-            Some(Named::ArrowDown) => return self.move_cursor(if grid { 100 } else { 1 }, mods.shift()),
-            Some(Named::ArrowUp) => return self.move_cursor(if grid { -100 } else { -1 }, mods.shift()),
+            // Descer do filtro leva o foco para a lista: com o cursor preso no campo, Ctrl+C, Delete e Enter agiriam nele.
+            Some(Named::ArrowDown | Named::ArrowUp) => {
+                let step = if grid { 100 } else { 1 };
+                let moved = self.move_cursor(if named == Some(Named::ArrowDown) { step } else { -step }, mods.shift());
+                let leave = if self.inline_rename.is_none() { iced::advanced::widget::operate(focusable::unfocus()) } else { Task::none() };
+                return Task::batch([moved, leave]);
+            }
             Some(Named::PageDown) => return self.move_cursor(1000, mods.shift()),
             Some(Named::PageUp) => return self.move_cursor(-1000, mods.shift()),
             Some(Named::ArrowLeft) if mods.alt() && mods.shift() && !captured => return self.run(Cmd::MoveTabLeft),
@@ -3269,7 +3295,7 @@ impl App {
         }
         self.stop_orphan_player();
         self.observe_motion(before);
-        Task::batch([task, self.refresh_details()])
+        Task::batch([task, self.reread_shown(), self.refresh_details()])
     }
 
     fn handle(&mut self, message: Message) -> Task<Message> {
@@ -3398,11 +3424,21 @@ impl App {
             Message::InlineRenameSubmit => self.commit_inline_rename(),
             Message::DirSizes { tab, dir, sizes } => self.on_dir_sizes(tab, dir, sizes),
             Message::Dropped(path) => {
-                let dest = self.tab().path.clone();
-                if computer::is_virtual(&dest) || path.parent() == Some(dest.as_path()) {
+                // O sistema avisa um arquivo por vez; juntos viram uma operação, um conflito e um desfazer.
+                self.dropped.push(path);
+                if self.dropped.len() > 1 {
                     return Task::none();
                 }
-                self.transfer(Op::Copy { sources: vec![path], dest, conflict: Conflict::KeepBoth })
+                Task::perform(async { tokio::time::sleep(DROP_WINDOW).await }, |()| Message::DropEnded)
+            }
+            Message::DropEnded => {
+                let dest = self.tab().path.clone();
+                let mut sources = std::mem::take(&mut self.dropped);
+                sources.retain(|p| p.parent() != Some(dest.as_path()));
+                if computer::is_virtual(&dest) || sources.is_empty() {
+                    return Task::none();
+                }
+                self.transfer(Op::Copy { sources, dest, conflict: Conflict::KeepBoth })
             }
             Message::Run(cmd) => self.run(cmd),
             Message::ContextMenu { tab, index } => {
@@ -3979,6 +4015,26 @@ fn folder_name(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or(name)
 }
 
+const ARCHIVE_READ_ONLY: &str = "Dentro de um compactado é só leitura: use Extrair (Ctrl+E)";
+
+/// `sources` como membros de um mesmo compactado a extrair em `dest`; `None` se forem arquivos comuns.
+fn extract_op(sources: &[PathBuf], dest: &Path) -> Option<Op> {
+    let inside: Vec<_> =
+        sources.iter().map(|p| archive::split(p).filter(|(_, inner)| !inner.as_os_str().is_empty())).collect::<Option<_>>()?;
+    let file = inside.first()?.0.clone();
+    let same = inside.iter().all(|(f, _)| *f == file);
+    same.then(|| Op::Extract { archive: file, members: inside.into_iter().map(|(_, m)| m).collect(), dest: dest.to_path_buf() })
+}
+
+/// Uma pasta para cada compactado. As extrações rodam juntas e a pasta ainda não existe: sem lembrar as já escolhidas,
+/// `fotos.zip` e `fotos.7z` iriam para a mesma e um sobrescreveria os arquivos do outro.
+fn extract_dests(dir: &Path, archives: &[PathBuf]) -> Vec<PathBuf> {
+    archives.iter().fold(Vec::with_capacity(archives.len()), |mut taken, file| {
+        taken.push(ops::unique_dest_where(dir, &folder_name(file), &taken));
+        taken
+    })
+}
+
 /// Novo caminho na pasta do próprio item, que numa busca ou na visão plana não é a pasta da aba.
 fn renamed(from: &Path, name: &str) -> PathBuf {
     from.with_file_name(name)
@@ -3996,6 +4052,9 @@ fn start_dir(p: PathBuf) -> Option<PathBuf> {
 fn scan_trash() -> Task<Message> {
     Task::perform(async { tokio::task::spawn_blocking(trashbin::list).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::TrashListed)
 }
+
+/// Quanto esperar pelos outros arquivos do mesmo arrasto: chegam em sequência, no mesmo instante.
+const DROP_WINDOW: Duration = Duration::from_millis(120);
 
 /// Pendrive entrou ou saiu: o Explorer percebe em segundos, sem F5.
 const DRIVES_EVERY: Duration = Duration::from_secs(4);
@@ -4084,6 +4143,75 @@ mod tests {
         let file = std::fs::canonicalize(std::env::current_exe().unwrap()).unwrap();
         assert_eq!(start_dir(dir.clone()), Some(dir));
         assert_eq!(start_dir(file.clone()), file.parent().map(Path::to_path_buf));
+    }
+
+    #[test]
+    fn dragging_out_of_an_archive_extracts_and_plain_files_still_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let zip = dir.path().join("a.zip");
+        std::fs::write(&zip, b"").unwrap();
+        let out = dir.path().join("fora");
+        match extract_op(&[zip.join("x.txt"), zip.join("sub/y.txt")], &out) {
+            Some(Op::Extract { archive, members, dest }) => {
+                assert_eq!((archive, dest), (zip.clone(), out.clone()));
+                assert_eq!(members, [PathBuf::from("x.txt"), PathBuf::from("sub/y.txt")]);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(extract_op(std::slice::from_ref(&zip), &out).is_none(), "o próprio zip é um arquivo comum");
+        assert!(extract_op(&[zip.join("x.txt"), dir.path().join("b.txt")], &out).is_none());
+    }
+
+    #[test]
+    fn going_to_the_folder_where_the_search_started_leaves_the_results() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        let pane = app.active;
+        let path = std::env::temp_dir();
+        app.tab_mut().path = path.clone();
+        app.tab_mut().search = Some(("a.txt".into(), false));
+        let _ = app.navigate(pane, path.clone());
+        assert!(app.tab().search.is_none() && app.tab().path == path && app.tab().back.is_empty());
+    }
+
+    #[test]
+    fn the_enter_that_ran_a_palette_command_does_not_close_its_dialog() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        app.overlay = Overlay::DiskUsage { dir: PathBuf::from("/qa"), nodes: None };
+        let _ = app.on_key(Key::Named(Named::Enter), Modifiers::default(), None, true);
+        assert!(matches!(app.overlay, Overlay::DiskUsage { .. }));
+        let _ = app.on_key(Key::Named(Named::Enter), Modifiers::default(), None, false);
+        assert!(matches!(app.overlay, Overlay::None), "um Enter novo ainda fecha");
+    }
+
+    #[test]
+    fn files_dropped_together_become_one_operation() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        app.tab_mut().path = dir.path().to_path_buf();
+        for p in ["/fora/a", "/fora/b"].map(PathBuf::from).into_iter().chain([dir.path().join("ja-esta-aqui")]) {
+            let _ = app.handle(Message::Dropped(p));
+        }
+        assert!(app.jobs.is_empty(), "espera o resto do gesto");
+        let _ = app.handle(Message::DropEnded);
+        assert_eq!(app.jobs.len(), 1);
+        match &app.jobs[0].op {
+            Op::Copy { sources, .. } => assert_eq!(sources, &["/fora/a", "/fora/b"].map(PathBuf::from)),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn each_archive_extracts_to_its_own_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = ["fotos.zip", "fotos.7z", "fotos.tar.gz", "outro.zip"].map(|n| dir.path().join(n));
+        let names: Vec<_> = extract_dests(dir.path(), &files).iter().map(|p| ops::name(p)).collect();
+        assert_eq!(names, ["fotos", "fotos (2)", "fotos (3)", "outro"]);
     }
 
     #[test]
