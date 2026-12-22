@@ -3086,8 +3086,13 @@ impl App {
             // Finder: ⌘↑ sobe uma pasta, ⌘↓ abre
             Some(Named::ArrowUp) if mac && cmd_mod && !captured => return self.go_up(),
             Some(Named::ArrowDown) if mac && cmd_mod && !captured => return self.run(Cmd::Open),
-            Some(Named::ArrowDown) => return self.move_cursor(if grid { 100 } else { 1 }, mods.shift()),
-            Some(Named::ArrowUp) => return self.move_cursor(if grid { -100 } else { -1 }, mods.shift()),
+            // Descer do filtro leva o foco para a lista: com o cursor preso no campo, Ctrl+C, Delete e Enter agiriam nele.
+            Some(Named::ArrowDown | Named::ArrowUp) => {
+                let step = if grid { 100 } else { 1 };
+                let moved = self.move_cursor(if named == Some(Named::ArrowDown) { step } else { -step }, mods.shift());
+                let leave = if self.inline_rename.is_none() { iced::advanced::widget::operate(focusable::unfocus()) } else { Task::none() };
+                return Task::batch([moved, leave]);
+            }
             Some(Named::PageDown) => return self.move_cursor(1000, mods.shift()),
             Some(Named::PageUp) => return self.move_cursor(-1000, mods.shift()),
             Some(Named::ArrowLeft) if mods.alt() && mods.shift() && !captured => return self.run(Cmd::MoveTabLeft),
