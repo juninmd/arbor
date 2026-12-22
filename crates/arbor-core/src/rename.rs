@@ -52,7 +52,7 @@ pub fn plan(pattern: &str, items: &[Item]) -> Result<Vec<(PathBuf, PathBuf)>, St
             None => render(pattern, item, &name, k + 1)?,
         };
         let new = new.trim().to_string();
-        validate(&new)?;
+        crate::filename::check(&new)?;
         let to = item.path.with_file_name(&new);
         if !targets.insert(to.clone()) {
             return Err(format!("Dois itens ficariam com o nome \"{new}\"; use {{n}} no modelo"));
@@ -130,20 +130,6 @@ fn render(pattern: &str, item: &Item, name: &str, n: usize) -> Result<String, St
         }
     }
     Ok(out)
-}
-
-fn validate(name: &str) -> Result<(), String> {
-    if name.is_empty() || name == "." || name == ".." {
-        return Err("O nome não pode ficar vazio".into());
-    }
-    if name.contains(['/', '\\']) {
-        return Err("O nome não pode ter barras".into());
-    }
-    #[cfg(windows)]
-    if name.contains(['<', '>', ':', '"', '|', '?', '*']) {
-        return Err("O Windows não aceita < > : \" | ? * em nomes".into());
-    }
-    Ok(())
 }
 
 #[cfg(test)]
