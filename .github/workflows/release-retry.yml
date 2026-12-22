@@ -1,0 +1,47 @@
+name: release-retry
+
+# Roda de novo os jobs que o GitHub cancelou por falta de runner ("The job was not acquired by Runner").
+# Disparado pelo job `retry` do release.yml, porque uma execução não pode reexecutar a si mesma antes de terminar.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Execução do release a conferir
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # lê a ponta da main
+      actions: write # reexecuta os jobs
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::run_id inválido"; exit 1; }
+          RUN="repos/$REPO/actions/runs/$RUN_ID"
+          for _ in $(seq 60); do
+            [ "$(gh api "$RUN" --jq .status)" = completed ] && break
+            sleep 10
+          done
+          read -r STATUS CONCLUSION SHA < <(gh api "$RUN" --jq '[.status, .conclusion // "-", .head_sha] | join(" ")')
+          if [ "$STATUS" != completed ]; then echo "::error::o release $RUN_ID não terminou"; exit 1; fi
+          if [ "$CONCLUSION" != failure ]; then echo "Conclusão $CONCLUSION: nada a repetir"; exit 0; fi
+          # só fila: algum job cancelado sem nunca ter tido runner, e nenhum que falhou de verdade
+          QUEUE_ONLY="$(gh api "$RUN/jobs?per_page=100" --jq '
+            (.jobs | any(.conclusion == "cancelled" and (.runner_name // "") == ""))
+            and (.jobs | all(.conclusion != "failure" and .conclusion != "timed_out"))')"
+          if [ "$QUEUE_ONLY" != true ]; then echo "Falha de verdade: não repete"; exit 0; fi
+          # se main andou, a release do push mais novo já leva estes commits; repetir esta disputaria a mesma versão
+          if [ "$(gh api "repos/$REPO/commits/main" --jq .sha)" != "$SHA" ]; then echo "main andou: não repete"; exit 0; fi
+          gh api -X POST "$RUN/rerun-failed-jobs"
+          echo "::notice::faltou runner; release $RUN_ID reexecutado"
