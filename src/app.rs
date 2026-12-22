@@ -1930,13 +1930,11 @@ impl App {
                     return self.notify("Selecione um zip, 7z, rar, iso ou tar para extrair", false);
                 }
                 let dir = self.tab().path.clone();
+                let dests = extract_dests(&dir, &archives);
                 let tasks: Vec<_> = archives
                     .into_iter()
-                    .map(|file| {
-                        let stem = folder_name(&file);
-                        let dest = ops::unique_dest(&dir, &stem);
-                        self.start(Op::Extract { archive: file, members: vec![], dest })
-                    })
+                    .zip(dests)
+                    .map(|(archive, dest)| self.start(Op::Extract { archive, members: vec![], dest }))
                     .collect();
                 Task::batch(tasks)
             }
@@ -3959,6 +3957,15 @@ fn folder_name(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or(name)
 }
 
+/// Uma pasta para cada compactado. As extrações rodam juntas e a pasta ainda não existe: sem lembrar as já escolhidas,
+/// `fotos.zip` e `fotos.7z` iriam para a mesma e um sobrescreveria os arquivos do outro.
+fn extract_dests(dir: &Path, archives: &[PathBuf]) -> Vec<PathBuf> {
+    archives.iter().fold(Vec::with_capacity(archives.len()), |mut taken, file| {
+        taken.push(ops::unique_dest_where(dir, &folder_name(file), &taken));
+        taken
+    })
+}
+
 /// Novo caminho na pasta do próprio item, que numa busca ou na visão plana não é a pasta da aba.
 fn renamed(from: &Path, name: &str) -> PathBuf {
     from.with_file_name(name)
@@ -4064,6 +4071,14 @@ mod tests {
         let file = std::fs::canonicalize(std::env::current_exe().unwrap()).unwrap();
         assert_eq!(start_dir(dir.clone()), Some(dir));
         assert_eq!(start_dir(file.clone()), file.parent().map(Path::to_path_buf));
+    }
+
+    #[test]
+    fn each_archive_extracts_to_its_own_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = ["fotos.zip", "fotos.7z", "fotos.tar.gz", "outro.zip"].map(|n| dir.path().join(n));
+        let names: Vec<_> = extract_dests(dir.path(), &files).iter().map(|p| ops::name(p)).collect();
+        assert_eq!(names, ["fotos", "fotos (2)", "fotos (3)", "outro"]);
     }
 
     #[test]
