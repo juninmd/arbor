@@ -326,6 +326,25 @@ pub const ALL: &[Cmd] = &[
 ];
 
 impl Cmd {
+    /// Cria, apaga ou muda algo na pasta aberta: não vale onde ela é só leitura (dentro de um compactado).
+    pub fn writes_here(self) -> bool {
+        matches!(
+            self,
+            Cmd::Cut
+                | Cmd::Paste
+                | Cmd::Rename
+                | Cmd::NewFolder
+                | Cmd::NewTextFile
+                | Cmd::NewZip
+                | Cmd::Trash
+                | Cmd::DeleteNow
+                | Cmd::MoveToOther
+                | Cmd::Compress
+                | Cmd::CreateShortcut
+                | Cmd::CreateChecksums
+        )
+    }
+
     /// Rótulo no idioma atual (ver `i18n`).
     pub fn label(self) -> &'static str {
         crate::i18n::tr(self.mac_label().unwrap_or_else(|| self.pt_label()))

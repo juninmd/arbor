@@ -1733,6 +1733,13 @@ impl App {
     /// Copiar/mover: pergunta antes se algum nome já existe no destino.
     fn transfer(&mut self, op: Op) -> Task<Message> {
         let (Op::Copy { sources, dest, .. } | Op::Move { sources, dest, .. }) = &op else { return self.start(op) };
+        if archive::split(dest).is_some() {
+            return self.notify(ARCHIVE_READ_ONLY, true);
+        }
+        // Arrastado de dentro de um compactado: os itens não existem no disco, então copiar é extrair.
+        if let Some(extract) = extract_op(sources, dest) {
+            return self.start(extract);
+        }
         let names = ops::conflicts(sources, dest);
         if names.is_empty() {
             return self.start(op);
@@ -1904,9 +1911,7 @@ impl App {
                     );
                     return Task::batch([wait, extract]);
                 }
-                Cmd::MoveToOther | Cmd::Cut | Cmd::Paste | Cmd::Rename | Cmd::NewFolder | Cmd::Trash | Cmd::Compress => {
-                    return self.notify("Dentro de um compactado é só leitura: use Extrair (Ctrl+E)", true);
-                }
+                cmd if cmd.writes_here() => return self.notify(ARCHIVE_READ_ONLY, true),
                 _ => {}
             }
         }
@@ -3957,6 +3962,17 @@ fn folder_name(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or(name)
 }
 
+const ARCHIVE_READ_ONLY: &str = "Dentro de um compactado é só leitura: use Extrair (Ctrl+E)";
+
+/// `sources` como membros de um mesmo compactado a extrair em `dest`; `None` se forem arquivos comuns.
+fn extract_op(sources: &[PathBuf], dest: &Path) -> Option<Op> {
+    let inside: Vec<_> =
+        sources.iter().map(|p| archive::split(p).filter(|(_, inner)| !inner.as_os_str().is_empty())).collect::<Option<_>>()?;
+    let file = inside.first()?.0.clone();
+    let same = inside.iter().all(|(f, _)| *f == file);
+    same.then(|| Op::Extract { archive: file, members: inside.into_iter().map(|(_, m)| m).collect(), dest: dest.to_path_buf() })
+}
+
 /// Uma pasta para cada compactado. As extrações rodam juntas e a pasta ainda não existe: sem lembrar as já escolhidas,
 /// `fotos.zip` e `fotos.7z` iriam para a mesma e um sobrescreveria os arquivos do outro.
 fn extract_dests(dir: &Path, archives: &[PathBuf]) -> Vec<PathBuf> {
@@ -4071,6 +4087,23 @@ mod tests {
         let file = std::fs::canonicalize(std::env::current_exe().unwrap()).unwrap();
         assert_eq!(start_dir(dir.clone()), Some(dir));
         assert_eq!(start_dir(file.clone()), file.parent().map(Path::to_path_buf));
+    }
+
+    #[test]
+    fn dragging_out_of_an_archive_extracts_and_plain_files_still_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let zip = dir.path().join("a.zip");
+        std::fs::write(&zip, b"").unwrap();
+        let out = dir.path().join("fora");
+        match extract_op(&[zip.join("x.txt"), zip.join("sub/y.txt")], &out) {
+            Some(Op::Extract { archive, members, dest }) => {
+                assert_eq!((archive, dest), (zip.clone(), out.clone()));
+                assert_eq!(members, [PathBuf::from("x.txt"), PathBuf::from("sub/y.txt")]);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(extract_op(std::slice::from_ref(&zip), &out).is_none(), "o próprio zip é um arquivo comum");
+        assert!(extract_op(&[zip.join("x.txt"), dir.path().join("b.txt")], &out).is_none());
     }
 
     #[test]
