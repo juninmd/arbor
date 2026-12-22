@@ -32,14 +32,39 @@ pub fn arg_path(arg: &str) -> PathBuf {
             let decoded = if cfg!(windows) { decoded.trim_start_matches('/').to_string() } else { decoded };
             PathBuf::from(decoded)
         }
-        // `"C:\"` vira `C:"` na linha de comando do Windows (a barra escapa a aspa).
-        None => PathBuf::from(arg.trim_end_matches('"')),
+        None if cfg!(windows) => PathBuf::from(windows_arg(arg)),
+        None => PathBuf::from(arg),
     }
 }
 
-/// A pasta (ou arquivo) pedida na linha de comando, ignorando opções como `--new-window`.
+/// O Windows chama `"arbor.exe" "D:\"`: a barra escapa a aspa e o argumento chega como `D:"`. Só cortar a aspa
+/// deixaria `D:`, que é a pasta atual da unidade, não a raiz.
+fn windows_arg(arg: &str) -> String {
+    let arg = arg.trim_end_matches('"');
+    let plain = match arg.strip_prefix(r"\\?\") {
+        Some(rest) => rest.strip_prefix(r"UNC\").map_or_else(|| rest.to_string(), |unc| format!(r"\\{unc}")),
+        None => arg.to_string(),
+    };
+    match plain.as_bytes() {
+        [letter, b':'] if letter.is_ascii_alphabetic() => plain + r"\",
+        _ => plain,
+    }
+}
+
+/// A pasta (ou arquivo) pedida na linha de comando, absoluta, ignorando opções como `--new-window`.
+/// `None` também quando ela não existe.
 pub fn start_arg() -> Option<PathBuf> {
-    std::env::args().skip(1).find(|a| !a.starts_with("--")).map(|a| arg_path(&a))
+    std::env::args().skip(1).find(|a| !a.starts_with("--")).and_then(|a| existing(&arg_path(&a)))
+}
+
+/// Caminho absoluto de algo que existe. No Windows não usa `canonicalize`: ele devolve `\\?\C:\...`, que suja o
+/// endereço, separa discos iguais em `same_volume` e muitos programas recusam.
+fn existing(path: &Path) -> Option<PathBuf> {
+    if cfg!(windows) {
+        std::path::absolute(path).ok().filter(|p| p.exists())
+    } else {
+        std::fs::canonicalize(path).ok()
+    }
 }
 
 fn percent_decode(s: &str) -> String {
@@ -225,8 +250,32 @@ mod tests {
             assert_eq!(arg_path("file://localhost/tmp"), PathBuf::from("/tmp"));
         }
         assert_eq!(arg_path("/x/y"), PathBuf::from("/x/y"));
-        assert_eq!(arg_path("C:\\\""), PathBuf::from("C:\\"));
         assert_eq!(percent_decode("a%2"), "a%2");
         assert_eq!(percent_decode("%C3%A7"), "ç");
+    }
+
+    #[test]
+    fn drive_root_from_explorer_stays_the_root() {
+        // `"D:\"` na linha de comando chega assim
+        assert_eq!(windows_arg("D:\""), r"D:\");
+        assert_eq!(windows_arg("D:"), r"D:\");
+        assert_eq!(windows_arg("D:\\Fotos\""), r"D:\Fotos");
+        assert_eq!(windows_arg(r"D:\Fotos"), r"D:\Fotos");
+    }
+
+    #[test]
+    fn verbatim_prefix_is_dropped() {
+        assert_eq!(windows_arg(r"\\?\C:\Users"), r"C:\Users");
+        assert_eq!(windows_arg(r"\\?\UNC\nas\fotos"), r"\\nas\fotos");
+        assert_eq!(windows_arg(r"\\nas\fotos"), r"\\nas\fotos");
+    }
+
+    #[test]
+    fn start_folder_is_absolute_without_verbatim_prefix() {
+        let dir = tempfile::tempdir().unwrap();
+        let found = existing(&dir.path().join(".")).unwrap();
+        assert!(found.is_absolute() && found.is_dir());
+        assert!(!found.to_string_lossy().starts_with(r"\\?\"), "{found:?}");
+        assert_eq!(existing(&dir.path().join("sumiu")), None);
     }
 }

@@ -974,7 +974,7 @@ pub enum Message {
 
 impl App {
     pub fn boot() -> (App, Task<Message>) {
-        let start = instance::start_arg().and_then(|p| std::fs::canonicalize(p).ok()).and_then(start_dir).unwrap_or_else(computer::path);
+        let start = instance::start_arg().and_then(start_dir).unwrap_or_else(computer::path);
         let second = dirs::download_dir().filter(|d| d.is_dir()).unwrap_or_else(|| start.clone());
         let has_arg = std::env::args_os().nth(1).is_some();
         let restore = session::restore_enabled();
