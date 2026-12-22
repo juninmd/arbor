@@ -68,15 +68,15 @@ jobs:
           - { name: Windows x64, os: windows-latest, arch: x86_64 }
           - { name: Linux x64, os: ubuntu-22.04, arch: x86_64 } # glibc 2.35: roda em distros mais antigas
           - { name: Linux arm64, os: ubuntu-22.04-arm, arch: aarch64 }
-          - { name: macOS Apple Silicon, os: macos-latest, arch: aarch64 }
-          # o runner macos-13 (Intel) foi aposentado: compila para x86_64 a partir do Apple Silicon
-          - { name: macOS Intel, os: macos-latest, arch: x86_64, target: x86_64-apple-darwin }
+          # os dois macOS no mesmo runner: a fila do macos-latest esgota, e cada job a mais é outra chance de o GitHub cancelar
+          - { name: macOS, os: macos-latest, arch: universal, targets: aarch64-apple-darwin x86_64-apple-darwin }
     defaults:
       run:
         shell: bash
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      TARGET: ${{ matrix.target }}
+      TARGETS: ${{ matrix.targets }}
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -84,19 +84,23 @@ jobs:
       - name: Toolchain fixada em rust-toolchain.toml
         run: |
           rustup toolchain install
-          if [ -n "$TARGET" ]; then rustup target add "$TARGET"; fi
+          for t in $TARGETS; do rustup target add "$t"; done
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          shared-key: release${{ matrix.target && '-' || '' }}${{ matrix.target }}
+          shared-key: release${{ matrix.targets && '-macos' || '' }}
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
       - name: Versão
         run: node scripts/release.mjs stamp "$VERSION"
       - name: Build
-        run: cargo build --release ${TARGET:+--target "$TARGET"}
+        run: |
+          if [ -z "$TARGETS" ]; then cargo build --release; fi
+          for t in $TARGETS; do cargo build --release --target "$t"; done
       - name: Empacotar
-        run: scripts/package.sh "$VERSION" "$TARGET" "${{ matrix.arch }}"
+        run: |
+          if [ -z "$TARGETS" ]; then scripts/package.sh "$VERSION" "" "$ARCH"; fi
+          for t in $TARGETS; do scripts/package.sh "$VERSION" "$t" "${t%%-*}"; done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: dist-${{ matrix.os }}-${{ matrix.arch }}
@@ -165,3 +169,19 @@ jobs:
             git rebase --abort 2>/dev/null || true
           fi
           gh release create "v${V}" out/* --target "$TARGET" --title "arbor v${V}" --notes-file artifacts/notes/notes.md
+
+  # O GitHub às vezes não entrega runner e cancela o job após 15 min na fila. O release-retry.yml confere se foi só
+  # isso e roda de novo; falha de verdade (build, teste) continua vermelha.
+  retry:
+    needs: [ci, plan, build, publish]
+    if: ${{ always() && (contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'failure')) && fromJSON(github.run_attempt) < 5 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispara o release-retry.yml
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: gh workflow run release-retry.yml -f run_id="$RUN_ID"
