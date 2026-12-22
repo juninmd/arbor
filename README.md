@@ -280,6 +280,9 @@ milliseconds. **Not measured here:** Windows and macOS (each platform's numbers 
 
 ## Command line
 
+`arbor [folder or file] [--new-window]` opens the window; `--help` and `--version` answer in the terminal. An unknown
+option exits with 2 instead of opening a tab.
+
 `arbor --json ls [folder] [--all]` prints one JSON object per line (`name`, `path`, `kind`, `size`, `modified` in Unix
 seconds, `hidden`; `modified` is `null` if the system gives no date), in the interface's natural order. No window; exits
 with 1 if the folder does not open and 2 on wrong usage.
