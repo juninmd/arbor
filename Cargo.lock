@@ -181,6 +181,7 @@ dependencies = [
  "arboard",
  "arbor-core",
  "bzip2",
+ "clipboard-win",
  "dirs",
  "ed25519-compact",
  "fast_image_resize",

@@ -1865,8 +1865,8 @@ impl App {
         if n == 0 {
             return Task::none();
         }
-        // Recortar fica marcado só aqui (vira mover ao colar no arbor).
-        let shared = self.sysclip.set_files(&items).is_ok();
+        // No Linux e no macOS o recorte fica marcado só aqui; no Windows o Explorer também o respeita.
+        let shared = self.sysclip.set_files(&items, cut).is_ok();
         self.clip = Some((cut, items));
         let verb = match (cut, n == 1) {
             (true, true) => "recortado",
@@ -2198,6 +2198,7 @@ impl App {
                 let conflict = Conflict::KeepBoth;
                 if cut {
                     self.clip = None;
+                    self.sysclip.clear();
                     self.transfer(Op::Move { sources, dest, conflict })
                 } else {
                     self.transfer(Op::Copy { sources, dest, conflict })
