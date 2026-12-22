@@ -6,6 +6,7 @@ mod cards;
 mod compare_dirs;
 mod content;
 mod details;
+pub mod diff_files;
 mod disk_usage;
 mod double_click;
 mod drag;
@@ -547,6 +548,8 @@ pub enum Overlay {
         /// Mostra o arquivo como está, sem a visão formatada.
         raw: bool,
     },
+    /// Diff de dois arquivos de texto (Espaço com dois selecionados).
+    Diff(diff_files::Pair),
     /// "Propriedades" do item: `None` enquanto lê o disco.
     /// Treemap da pasta: `None` enquanto mede.
     DiskUsage {
@@ -848,6 +851,16 @@ pub enum Message {
     PlayerEvent(u64, crate::media::player::Event),
     /// Link clicado num Markdown do preview.
     PreviewLink(String),
+    DiffLoaded {
+        old: PathBuf,
+        new: PathBuf,
+        content: Result<crate::text_diff::Outcome, crate::text_diff::Failure>,
+    },
+    DiffScrolled(Viewport),
+    /// Troca os lados do diff aberto.
+    DiffSwap,
+    /// Leva o par do diff aberto para a ferramenta externa.
+    DiffExternal,
     PreviewLoaded {
         path: PathBuf,
         raw: bool,
@@ -2002,6 +2015,8 @@ impl App {
                 if matches!(self.overlay, Overlay::Preview { .. }) {
                     self.overlay = Overlay::None;
                     Task::none()
+                } else if let Some((old, new)) = self.same_kind_pair() {
+                    self.open_diff(old, new, true)
                 } else {
                     self.open_preview()
                 }
@@ -3025,6 +3040,7 @@ impl App {
                     _ => Task::none(),
                 };
             }
+            Overlay::Diff(_) => return self.diff_key(named, &key),
             Overlay::DiskUsage { .. } => {
                 if matches!(named, Some(Named::Escape | Named::Enter)) {
                     self.disk_stop.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -3759,6 +3775,10 @@ impl App {
                 }
                 Task::none()
             }
+            Message::DiffLoaded { old, new, content } => self.on_diff(old, new, content),
+            Message::DiffScrolled(v) => self.diff_scrolled(v.absolute_offset().y),
+            Message::DiffSwap => self.diff_swap(),
+            Message::DiffExternal => self.diff_external(),
             Message::PreviewLoaded { path, raw, content: loaded } => {
                 if let Overlay::Preview { path: p, content, raw: shown } = &mut self.overlay {
                     if *p == path && *shown == raw {

@@ -87,6 +87,9 @@ pub enum Icon {
     Check,
     Columns,
     Split,
+    /// Mais e menos, como nas linhas de um diff.
+    Diff,
+    Swap,
 }
 
 impl Icon {
@@ -107,6 +110,8 @@ impl Icon {
             Icon::Home => r#"<path d="m3 11 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>"#,
             Icon::Search => r#"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>"#,
             Icon::Bolt => r#"<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>"#,
+            Icon::Diff => r#"<path d="M12 4v9M7.5 8.5h9M7.5 19h9"/>"#,
+            Icon::Swap => r#"<path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>"#,
             Icon::Left => r#"<path d="m15 6-6 6 6 6"/>"#,
             Icon::Right => r#"<path d="m9 6 6 6-6 6"/>"#,
             Icon::Up => r#"<path d="m6 15 6-6 6 6"/>"#,

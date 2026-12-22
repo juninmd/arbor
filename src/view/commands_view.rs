@@ -45,6 +45,7 @@ pub fn icon_of(cmd: Cmd) -> Option<Icon> {
         Cmd::Details => Icon::PanelRight,
         Cmd::Properties => Icon::Info,
         Cmd::DiskUsage => Icon::Pie,
+        Cmd::CompareFiles => Icon::Diff,
         Cmd::Pin => Icon::Pin,
         Cmd::Terminal => Icon::Terminal,
         Cmd::OpenRemote | Cmd::OpenDefault => Icon::ExternalLink,

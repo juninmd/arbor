@@ -181,8 +181,10 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 * **`?`** abre a paleta com todos os comandos e atalhos; no arquivo `keys`, `preset = vim` liga Alt+H/J/K/L.
 * **Procurar duplicados** (paleta): abre uma aba com os arquivos repetidos da pasta e das subpastas, do que mais
   desperdiça espaço para o que menos. Compara tamanho, depois hash e por fim byte a byte: nunca acusa falso positivo.
-* **Comparar dois arquivos** (paleta, com dois selecionados ou um em cada painel): diz na hora se são idênticos;
-  se não, abre o Meld, WinMerge, KDiff3, VS Code… (ou o programa de `diff =` em `settings`).
+* **Diff de dois arquivos na prévia:** selecione dois arquivos de texto da mesma extensão e aperte `Espaço` para ver as
+  linhas removidas e adicionadas, como no `git diff` (o mais antigo é o lado `-`; `X` inverte). O menu de contexto e a
+  paleta ("Comparar dois arquivos") aceitam extensões diferentes ou um arquivo em cada painel. `E` abre o Meld, WinMerge,
+  KDiff3, VS Code… (ou o programa de `diff =` em `settings`), que também recebe os binários que diferem.
 * **Somas SHA-256** (paleta): "Criar soma SHA-256" grava `nome.sha256` (ou `checksums.sha256` para vários) no
   formato do `sha256sum`; "Conferir somas" diz quais arquivos mudaram ou sumiram.
 * **Cópia confiável:** grava em `.nome.arbor-part`, confere o tamanho e só então renomeia. Cancelar nunca deixa
@@ -323,7 +325,7 @@ abriu + 4 s / a cada 6 h ──► GET releases/latest ──► tag mais nova? 
 |---|---|
 | `Enter` / duplo clique | Abrir |
 | `Shift+Enter` | Abrir com o app do sistema |
-| `Espaço` | Preview (as setas trocam o arquivo) |
+| `Espaço` | Preview (as setas trocam o arquivo); com dois arquivos da mesma extensão, o diff |
 | `Shift+Espaço` | Toca áudio ou vídeo direto no mini player, com a pasta como playlist |
 | `Backspace` | Pasta acima |
 | digitar | Filtrar a pasta (`Esc` limpa); com `*` ou `?` vira curinga (`*.jpg;*.png`) |

@@ -1,6 +1,6 @@
-//! Comparar dois arquivos (Total Commander "Comparar por conteúdo", Dolphin com o Kompare): primeiro uma
-//! conferência byte a byte, que já responde "idênticos"; se diferem, abre a ferramenta de diff configurada
-//! (`diff = programa` no arquivo `settings`) ou a primeira conhecida no PATH.
+//! Comparar dois arquivos fora do arbor (binários, ou a tecla E no diff da prévia): primeiro uma conferência
+//! byte a byte, que já responde "idênticos"; se diferem, abre a ferramenta de diff configurada (`diff = programa` no
+//! arquivo `settings`) ou a primeira conhecida no PATH.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};

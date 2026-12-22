@@ -20,6 +20,8 @@ default-run = "arbor"
 
 [dependencies]
 log = "0.4"
+# diff de dois arquivos na prévia (src/text_diff.rs); sem dependências próprias
+similar = "3"
 arbor-core = { path = "crates/arbor-core" }
 mimalloc = { version = "0.1", default-features = false }
 iced = { version = "0.14", features = ["tokio", "image", "svg", "advanced", "markdown", "highlighter"] }

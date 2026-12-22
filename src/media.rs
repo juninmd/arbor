@@ -20,6 +20,7 @@ pub mod player;
 mod rich;
 mod textual;
 pub use rich::clock;
+pub use textual::decode_text;
 
 #[derive(Debug, Clone)]
 pub enum Preview {

@@ -383,4 +383,12 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Recolher a playlist", "收起播放列表"),
     ("Mostrar a playlist", "显示播放列表"),
     ("Playlist da pasta", "文件夹播放列表"),
+    ("Ver diferenças", "查看差异"),
+    ("Inverter os lados", "交换两侧"),
+    ("Abrir no programa de diff", "在差异工具中打开"),
+    ("Arquivos idênticos", "文件相同"),
+    ("Só mudam as quebras de linha ou a codificação", "仅换行符或编码不同"),
+    ("Arquivos grandes demais para comparar aqui (limite de {})", "文件过大，无法在此比较（上限 {}）"),
+    ("… (mostrando as primeiras {} linhas)", "…（显示前 {} 行）"),
+    ("rola", "滚动"),
 ];

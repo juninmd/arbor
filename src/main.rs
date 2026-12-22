@@ -50,6 +50,7 @@ mod shelf;
 mod shortcut;
 mod stall;
 mod sysclip;
+mod text_diff;
 mod theme;
 mod thumbs;
 mod trashbin;
