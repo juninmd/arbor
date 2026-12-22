@@ -2,7 +2,7 @@
 
 English · **[Português](README.pt-BR.md)**
 
-<img src="docs/header.png" alt="arbor: the file explorer that never waits for the disk" width="100%" />
+<img src="docs/readme/en/header.webp" alt="arbor: the file explorer that never waits for the disk" width="100%" />
 
 <br/>
 
@@ -18,7 +18,7 @@ English · **[Português](README.pt-BR.md)**
 
 <br/>
 
-<img src="docs/arbor.png" alt="arbor in dual-pane mode: documents on the left, photos on the right, tabs in the title bar" width="920" />
+<img src="docs/readme/en/hero.webp" alt="arbor in dual-pane mode: documents on the left, photos on the right, tabs in the title bar" width="920" />
 
 </div>
 
@@ -36,7 +36,7 @@ English · **[Português](README.pt-BR.md)**
 > **F5** refreshes every view, and the default theme, *Fluent Dark*, has the clean look of Windows 11 with arbor's smooth animations.
 
 <div align="center">
-<img src="docs/arbor-fluent.png" alt="Default Fluent Dark theme, inspired by Windows 11: tabs in the title bar, file list and sidebar" width="920" />
+<img src="docs/readme/en/explorer.webp" alt="Default Fluent Dark theme, inspired by Windows 11: tabs in the title bar, file list and sidebar" width="920" />
 </div>
 
 ### One app, three systems
@@ -59,7 +59,7 @@ Settings turns it all off). The context menu is modern: a row of quick actions (
 top, with destructive items in red.
 
 <div align="center">
-<img src="docs/menu-contexto-moderno.png" alt="Modern context menu: row of quick-action icons on top, then labeled items with shortcuts" width="720" />
+<img src="docs/readme/en/context-menu.webp" alt="Modern context menu: row of quick-action icons on top, then labeled items with shortcuts" width="720" />
 </div>
 
 ---
@@ -79,9 +79,107 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
 
 ## Contents
 
-[Features](#features) · [Performance](#performance) · [Install](#install) · [Auto update](#auto-update) ·
+[Screenshots](#screenshots) · [Features](#features) · [Performance](#performance) · [Install](#install) · [Auto update](#auto-update) ·
 [Shortcuts](#shortcuts) · [Architecture](#architecture) · [Development](#development) · [Releases](#releases) ·
 [Roadmap](#roadmap) · [License](#license)
+
+## Screenshots
+
+Every picture is the real app, retaken with `scripts/readme-shots/run.sh`. Click to enlarge.
+
+### Folders, views and places
+
+| **This PC**: user folders and drives with free space | **Home**: pinned, frequent and recent |
+|---|---|
+| ![This PC: user folders and drives with free space](docs/readme/en/this-pc.webp) | ![Home: pinned, frequent and recent](docs/readme/en/home.webp) |
+| **Thumbnails** (`Ctrl+G`) | **Extra large icons** (`Ctrl+wheel`) |
+| ![Thumbnails (Ctrl+G)](docs/readme/en/thumbnails.webp) | ![Extra large icons (Ctrl+wheel)](docs/readme/en/view-large.webp) |
+| **Tiles** | **Content** |
+| ![Tiles](docs/readme/en/view-tiles.webp) | ![Content](docs/readme/en/view-content.webp) |
+| **Folders open in place** (`→` / `←`) | **Group by** type, date or size |
+| ![Folders open in place (→ / ←)](docs/readme/en/nested.webp) | ![Group by type, date or size](docs/readme/en/groups.webp) |
+| **Columns** you choose, with dimensions and creation date | **Details pane** (`Alt+P`) |
+| ![Columns you choose, with dimensions and creation date](docs/readme/en/columns.webp) | ![Details pane (Alt+P)](docs/readme/en/details-pane.webp) |
+| **Sidebar** with pins, saved searches and collapsible groups | **Vertical tabs** |
+| ![Sidebar with pins, saved searches and collapsible groups](docs/readme/en/sidebar.webp) | ![Vertical tabs](docs/readme/en/vertical-tabs.webp) |
+| **Folder sizes** in the Size column | **Disk usage map** |
+| ![Folder sizes in the Size column](docs/readme/en/folder-sizes.webp) | ![Disk usage map](docs/readme/en/disk-map.webp) |
+| **Color filters** by mask | **Archives open as folders** (zip, 7z, rar, tar, iso) |
+| ![Color filters by mask](docs/readme/en/color-filters.webp) | ![Archives open as folders (zip, 7z, rar, tar, iso)](docs/readme/en/archive.webp) |
+
+### Find anything
+
+| **Fuzzy filter**: just type | **Wildcards** in the filter (`*.jpg;*.log`) |
+|---|---|
+| ![Fuzzy filter: just type](docs/readme/en/filter-fuzzy.webp) | ![Wildcards in the filter (.jpg;.log)](docs/readme/en/filter-wildcard.webp) |
+| **Search the folder and subfolders** (`Ctrl+Shift+F`) | **Search inside files** (`Ctrl+Shift+G`) |
+| ![Search the folder and subfolders (Ctrl+Shift+F)](docs/readme/en/search-folder.webp) | ![Search inside files (Ctrl+Shift+G)](docs/readme/en/search-content.webp) |
+| **Search the computer** (`Ctrl+Alt+F`) | **Find duplicates**, compared byte by byte |
+| ![Search the computer (Ctrl+Alt+F)](docs/readme/en/search-computer.webp) | ![Find duplicates, compared byte by byte](docs/readme/en/duplicates.webp) |
+| **Flat view** (`Ctrl+B`) | **Basket**: files from several folders in one tab |
+| ![Flat view (Ctrl+B)](docs/readme/en/flat-view.webp) | ![Basket: files from several folders in one tab](docs/readme/en/basket.webp) |
+| **Frequent folders** (`Ctrl+K`) | **Go to path** with completion and commands (`Ctrl+L`) |
+| ![Frequent folders (Ctrl+K)](docs/readme/en/jump.webp) | ![Go to path with completion and commands (Ctrl+L)](docs/readme/en/address.webp) |
+
+### Two panes
+
+| **Compare folders** (`Shift+F2`) | **Sync folders**, deleting nothing |
+|---|---|
+| ![Compare folders (Shift+F2)](docs/readme/en/compare.webp) | ![Sync folders, deleting nothing](docs/readme/en/sync.webp) |
+| **Synchronized browsing** | **Drag and drop** between panes, folders and the sidebar |
+| ![Synchronized browsing](docs/readme/en/sync-nav.webp) | ![Drag and drop between panes, folders and the sidebar](docs/readme/en/drag.webp) |
+
+### Preview with Space
+
+| **Photos**, with EXIF and a filmstrip | **Video** |
+|---|---|
+| ![Photos, with EXIF and a filmstrip](docs/readme/en/preview-photo.webp) | ![Video](docs/readme/en/preview-video.webp) |
+| **Audio**, with cover, tags and waveform | **Mini player** with the folder as playlist (`Shift+Space`) |
+| ![Audio, with cover, tags and waveform](docs/readme/en/preview-audio.webp) | ![Mini player with the folder as playlist (Shift+Space)](docs/readme/en/mini-player.webp) |
+| **Diff** of two selected files | **Code** with syntax highlighting |
+| ![Diff of two selected files](docs/readme/en/diff.webp) | ![Code with syntax highlighting](docs/readme/en/preview-code.webp) |
+| **Markdown**, rendered | **PDF** |
+| ![Markdown, rendered](docs/readme/en/preview-markdown.webp) | ![PDF](docs/readme/en/preview-pdf.webp) |
+| **Spreadsheets** and CSV | **Archive contents** |
+| ![Spreadsheets and CSV](docs/readme/en/preview-sheet.webp) | ![Archive contents](docs/readme/en/preview-archive.webp) |
+| **Fonts** | **SQLite** schema |
+| ![Fonts](docs/readme/en/preview-font.webp) | ![SQLite schema](docs/readme/en/preview-database.webp) |
+
+### Git, commands and menus
+
+| **Git in the folder**: branch, changes and a mark per file | **Command palette** (`Ctrl+Shift+P`) |
+|---|---|
+| ![Git in the folder: branch, changes and a mark per file](docs/readme/en/git.webp) | ![Command palette (Ctrl+Shift+P)](docs/readme/en/palette.webp) |
+| **Tab menu**: duplicate, lock, close others | **View menu** |
+| ![Tab menu: duplicate, lock, close others](docs/readme/en/tab-menu.webp) | ![View menu](docs/readme/en/view-menu.webp) |
+| **New** folder, text document or zip | **Rename in place** (`F2`) |
+| ![New folder, text document or zip](docs/readme/en/new-menu.webp) | ![Rename in place (F2)](docs/readme/en/rename.webp) |
+| **Select by mask** (`Num +`) | **Properties** (`Alt+Enter`) |
+| ![Select by mask (Num +)](docs/readme/en/select-mask.webp) | ![Properties (Alt+Enter)](docs/readme/en/properties.webp) |
+| **Trash** with restore, and undo (`Ctrl+Z`) | **Layouts**: named sets of tabs and panes |
+| ![Trash with restore, and undo (Ctrl+Z)](docs/readme/en/trash.webp) | ![Layouts: named sets of tabs and panes](docs/readme/en/layouts.webp) |
+| **Settings** (`Ctrl+,`) | **Shortcuts**, all editable |
+| ![Settings (Ctrl+,)](docs/readme/en/settings.webp) | ![Shortcuts, all editable](docs/readme/en/shortcuts.webp) |
+| **10 languages** (Settings in Japanese) | **Theme menu** |
+| ![10 languages (Settings in Japanese)](docs/readme/en/language.webp) | ![Theme menu](docs/readme/en/theme-menu.webp) |
+
+### All 19 themes
+
+| Fluent Dark (default) | Fluent Light | Arbor |
+|---|---|---|
+| ![Fluent Dark (default)](docs/readme/en/theme-explorer-escuro.webp) | ![Fluent Light](docs/readme/en/theme-explorer-claro.webp) | ![Arbor](docs/readme/en/theme-arbor.webp) |
+| Aurora | Midnight | Graphite |
+| ![Aurora](docs/readme/en/theme-aurora.webp) | ![Midnight](docs/readme/en/theme-meia-noite.webp) | ![Graphite](docs/readme/en/theme-grafite.webp) |
+| Marine | Twilight | Crystal |
+| ![Marine](docs/readme/en/theme-oceano.webp) | ![Twilight](docs/readme/en/theme-por-do-sol.webp) | ![Crystal](docs/readme/en/theme-vidro.webp) |
+| Amethyst | Forest | Obsidian |
+| ![Amethyst](docs/readme/en/theme-aurora-canto.webp) | ![Forest](docs/readme/en/theme-canto.webp) | ![Obsidian](docs/readme/en/theme-hueco-mundo.webp) |
+| Dracula | Finder Dark | Finder Light |
+| ![Dracula](docs/readme/en/theme-dracula.webp) | ![Finder Dark](docs/readme/en/theme-finder-escuro.webp) | ![Finder Light](docs/readme/en/theme-finder-claro.webp) |
+| Adwaita Dark | Adwaita Light | Dawn |
+| ![Adwaita Dark](docs/readme/en/theme-adwaita-escuro.webp) | ![Adwaita Light](docs/readme/en/theme-adwaita-claro.webp) | ![Dawn](docs/readme/en/theme-claro.webp) |
+| Mint |   |   |
+| ![Mint](docs/readme/en/theme-claro-canto.webp) |   |   |
 
 ## Features
 
@@ -91,30 +189,17 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
   image, code, document, audio, video, archive).
 * **Themes:** flat, gradient-free colors in three groups. The default is *Fluent Dark* (Windows 11 gray, blue accent;
   *Fluent Light* is its light pair). Automatic theme follows each OS natively (Windows → Fluent, macOS → Finder, Linux →
-  Adwaita). Solid dark: Arbor, Aurora, Midnight, Graphite, Ocean, Sunset, Crystal, Amethyst, Forest, Obsidian, Dracula,
+  Adwaita). Solid dark: Arbor, Aurora, Midnight, Graphite, Marine, Twilight, Crystal, Amethyst, Forest, Obsidian, Dracula,
   Fluent Dark (default), Finder Dark and Adwaita Dark. Light: Dawn, Mint, Fluent Light, Finder Light and Adwaita Light.
-  Settings saved with the old names keep working. (Theme names in the UI follow the Portuguese catalog: Marinho,
-  Crepúsculo, Cristal, Ametista, Floresta, Obsidiana, Drácula, Alvorada, Menta.) Pick from the palette button in the
+  Settings saved with the old names keep working. (The theme pickers inside Settings still show the Portuguese names.) Pick from the palette button in the
   title bar or the command palette ("Tema: …", "Próximo tema"); it is saved in `~/.config/arbor/settings`.
-
-  | Adwaita Dark (Linux) | Adwaita Light (Linux) |
-  | --- | --- |
-  | ![Adwaita Dark theme](docs/temas/adwaita-escuro.png) | ![Adwaita Light theme](docs/temas/adwaita-claro.png) |
-
-  | Finder Dark (macOS) | Finder Light (macOS) |
-  | --- | --- |
-  | ![Finder Dark theme](docs/temas/finder-escuro.png) | ![Finder Light theme](docs/temas/finder-claro.png) |
 * **Own window**, Windows 11 Explorer style: tabs in the title bar, a strip with address and command bar,
   minimize/maximize/close, drag and resize from the edges (`ARBOR_NATIVE_FRAME=1` brings back the system frame).
   Optional **vertical tabs** (theme menu or "Abas verticais" in the palette). **Collapsible and resizable sidebar**
   groups (*Quick access*, *Pinned*, *Saved searches*, *This PC*, *Network & system*), with state saved across sessions.
-
-  ![Collapsible sidebar groups and resized width](docs/visual/barra-lateral-recolhivel.png)
 * **Git in the folder:** in a repository, the bar shows the branch (`main +1 −0`), how many items are modified or
   hidden, and each file gets a mark for its state. `git` runs in the background, only inside repositories, and on
   Windows without opening a terminal window.
-
-  ![A git repository folder with branch, change count and per-file marks](docs/git.png)
 * **Visible speed.** Every folder shows how many items it has and how long listing and sorting took; `F12` turns on an
   fps meter with the worst frame of the last second.
 * **Opens on "This PC"**, like Explorer: user folders and drives/volumes with usage bar and free space. Going up from a
@@ -210,18 +295,6 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
 * **Updates itself** from this repository's releases, with the SHA-256 checked before swapping the executable.
 * Total Commander-style keys, drag files into the window, folder refreshed on its own when the disk changes, and a
   double click on an image opens Vislo, if installed.
-
-| Aurora | Light, with vertical tabs |
-|---|---|
-| ![Aurora theme with tabs in the title bar](docs/temas/aurora.png) | ![Light theme with vertical tabs](docs/temas/claro-abas-verticais.png) |
-| ![Ocean theme with vertical tabs](docs/temas/oceano-abas-verticais.png) | ![Graphite theme in dual pane](docs/temas/grafite-painel-duplo.png) |
-| ![Canto theme, the canto-widget green](docs/temas/canto.png) | ![Hueco Mundo theme, black and red](docs/temas/hueco-mundo.png) |
-| ![Dracula theme with vertical tabs](docs/temas/dracula-abas-verticais.png) | ![Glass theme, Apple-style blue](docs/temas/vidro.png) |
-| ![Aurora Canto theme, violet with pink and teal glows](docs/temas/aurora-canto.png) | ![Claro Canto theme, light with green](docs/temas/claro-canto.png) |
-
-| Command palette | Preview with Space |
-|---|---|
-| ![Command palette filtering by "atual"](docs/paleta.png) | ![Preview of a photo with dimensions and format](docs/preview.png) |
 
 ## Performance
 

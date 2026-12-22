@@ -2,7 +2,7 @@
 
 **[English](README.md)** · Português
 
-<img src="docs/header.png" alt="arbor: o explorer de arquivos que nunca espera pelo disco" width="100%" />
+<img src="docs/readme/pt/header.webp" alt="arbor: o explorer de arquivos que nunca espera pelo disco" width="100%" />
 
 <br/>
 
@@ -18,7 +18,7 @@
 
 <br/>
 
-<img src="docs/arbor.png" alt="arbor com painel duplo: documentos à esquerda e fotos à direita, abas na barra de título" width="920" />
+<img src="docs/readme/pt/hero.webp" alt="arbor com painel duplo: documentos à esquerda e fotos à direita, abas na barra de título" width="920" />
 
 </div>
 
@@ -36,7 +36,7 @@
 > **F5** atualiza qualquer visualização, e o tema padrão *Fluent Escuro* tem o visual limpo do Windows 11, com as animações suaves do arbor.
 
 <div align="center">
-<img src="docs/arbor-fluent.png" alt="Tema padrão Fluent Escuro, inspirado no Windows 11: abas na barra de título, lista de arquivos e barra lateral" width="920" />
+<img src="docs/readme/pt/explorer.webp" alt="Tema padrão Fluent Escuro, inspirado no Windows 11: abas na barra de título, lista de arquivos e barra lateral" width="920" />
 </div>
 
 ### Um app, três sistemas
@@ -59,7 +59,7 @@ chave *Animações* nas Configurações desliga tudo). O menu de contexto é mod
 (recortar, copiar, renomear, lixeira) no topo, com os itens destrutivos em vermelho.
 
 <div align="center">
-<img src="docs/menu-contexto-moderno.png" alt="Menu de contexto moderno: fileira de ícones de ações rápidas no topo e itens com atalhos" width="720" />
+<img src="docs/readme/pt/context-menu.webp" alt="Menu de contexto moderno: fileira de ícones de ações rápidas no topo e itens com atalhos" width="720" />
 </div>
 
 ---
@@ -78,9 +78,107 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 
 ## Índice
 
-[Funcionalidades](#funcionalidades) · [Desempenho](#desempenho) · [Instalação](#instalação) ·
+[Telas](#telas) · [Funcionalidades](#funcionalidades) · [Desempenho](#desempenho) · [Instalação](#instalação) ·
 [Atualização automática](#atualização-automática) · [Atalhos](#atalhos) · [Arquitetura](#arquitetura) ·
 [Desenvolvimento](#desenvolvimento) · [Releases](#releases) · [Roteiro](#roteiro) · [Licença](#licença)
+
+## Telas
+
+Todas as imagens saem do arbor de verdade, com `scripts/readme-shots/run.sh`. Clique para ampliar.
+
+### Pastas, visualizações e lugares
+
+| **Este Computador**: pastas do usuário e discos com espaço livre | **Início**: fixados, frequentes e recentes |
+|---|---|
+| ![Este Computador: pastas do usuário e discos com espaço livre](docs/readme/pt/this-pc.webp) | ![Início: fixados, frequentes e recentes](docs/readme/pt/home.webp) |
+| **Miniaturas** (`Ctrl+G`) | **Ícones extra grandes** (`Ctrl+roda`) |
+| ![Miniaturas (Ctrl+G)](docs/readme/pt/thumbnails.webp) | ![Ícones extra grandes (Ctrl+roda)](docs/readme/pt/view-large.webp) |
+| **Blocos** | **Conteúdo** |
+| ![Blocos](docs/readme/pt/view-tiles.webp) | ![Conteúdo](docs/readme/pt/view-content.webp) |
+| **Pastas abrem no lugar** (`→` / `←`) | **Agrupar por** tipo, data ou tamanho |
+| ![Pastas abrem no lugar (→ / ←)](docs/readme/pt/nested.webp) | ![Agrupar por tipo, data ou tamanho](docs/readme/pt/groups.webp) |
+| **Colunas** à escolha, com dimensões e data de criação | **Painel de detalhes** (`Alt+P`) |
+| ![Colunas à escolha, com dimensões e data de criação](docs/readme/pt/columns.webp) | ![Painel de detalhes (Alt+P)](docs/readme/pt/details-pane.webp) |
+| **Barra lateral** com fixados, buscas salvas e grupos recolhíveis | **Abas verticais** |
+| ![Barra lateral com fixados, buscas salvas e grupos recolhíveis](docs/readme/pt/sidebar.webp) | ![Abas verticais](docs/readme/pt/vertical-tabs.webp) |
+| **Tamanho das pastas** na coluna Tamanho | **Mapa de uso de disco** |
+| ![Tamanho das pastas na coluna Tamanho](docs/readme/pt/folder-sizes.webp) | ![Mapa de uso de disco](docs/readme/pt/disk-map.webp) |
+| **Filtros de cor** por máscara | **Compactados abrem como pasta** (zip, 7z, rar, tar, iso) |
+| ![Filtros de cor por máscara](docs/readme/pt/color-filters.webp) | ![Compactados abrem como pasta (zip, 7z, rar, tar, iso)](docs/readme/pt/archive.webp) |
+
+### Encontre qualquer coisa
+
+| **Filtro fuzzy**: é só digitar | **Curinga** no filtro (`*.jpg;*.log`) |
+|---|---|
+| ![Filtro fuzzy: é só digitar](docs/readme/pt/filter-fuzzy.webp) | ![Curinga no filtro (.jpg;.log)](docs/readme/pt/filter-wildcard.webp) |
+| **Busca na pasta e subpastas** (`Ctrl+Shift+F`) | **Busca no conteúdo** (`Ctrl+Shift+G`) |
+| ![Busca na pasta e subpastas (Ctrl+Shift+F)](docs/readme/pt/search-folder.webp) | ![Busca no conteúdo (Ctrl+Shift+G)](docs/readme/pt/search-content.webp) |
+| **Busca no computador** (`Ctrl+Alt+F`) | **Procurar duplicados**, comparados byte a byte |
+| ![Busca no computador (Ctrl+Alt+F)](docs/readme/pt/search-computer.webp) | ![Procurar duplicados, comparados byte a byte](docs/readme/pt/duplicates.webp) |
+| **Visão plana** (`Ctrl+B`) | **Cesta**: arquivos de várias pastas numa aba |
+| ![Visão plana (Ctrl+B)](docs/readme/pt/flat-view.webp) | ![Cesta: arquivos de várias pastas numa aba](docs/readme/pt/basket.webp) |
+| **Pastas frequentes** (`Ctrl+K`) | **Ir para caminho** com sugestões e comandos (`Ctrl+L`) |
+| ![Pastas frequentes (Ctrl+K)](docs/readme/pt/jump.webp) | ![Ir para caminho com sugestões e comandos (Ctrl+L)](docs/readme/pt/address.webp) |
+
+### Dois painéis
+
+| **Comparar pastas** (`Shift+F2`) | **Sincronizar pastas**, sem apagar nada |
+|---|---|
+| ![Comparar pastas (Shift+F2)](docs/readme/pt/compare.webp) | ![Sincronizar pastas, sem apagar nada](docs/readme/pt/sync.webp) |
+| **Navegação sincronizada** | **Arrastar e soltar** entre painéis, pastas e barra lateral |
+| ![Navegação sincronizada](docs/readme/pt/sync-nav.webp) | ![Arrastar e soltar entre painéis, pastas e barra lateral](docs/readme/pt/drag.webp) |
+
+### Preview com Espaço
+
+| **Fotos**, com EXIF e tira de miniaturas | **Vídeo** |
+|---|---|
+| ![Fotos, com EXIF e tira de miniaturas](docs/readme/pt/preview-photo.webp) | ![Vídeo](docs/readme/pt/preview-video.webp) |
+| **Áudio**, com capa, tags e forma de onda | **Mini player** com a pasta como playlist (`Shift+Espaço`) |
+| ![Áudio, com capa, tags e forma de onda](docs/readme/pt/preview-audio.webp) | ![Mini player com a pasta como playlist (Shift+Espaço)](docs/readme/pt/mini-player.webp) |
+| **Diff** de dois arquivos selecionados | **Código** com realce de sintaxe |
+| ![Diff de dois arquivos selecionados](docs/readme/pt/diff.webp) | ![Código com realce de sintaxe](docs/readme/pt/preview-code.webp) |
+| **Markdown** formatado | **PDF** |
+| ![Markdown formatado](docs/readme/pt/preview-markdown.webp) | ![PDF](docs/readme/pt/preview-pdf.webp) |
+| **Planilhas** e CSV | **Conteúdo de compactados** |
+| ![Planilhas e CSV](docs/readme/pt/preview-sheet.webp) | ![Conteúdo de compactados](docs/readme/pt/preview-archive.webp) |
+| **Fontes** | Esquema de **SQLite** |
+| ![Fontes](docs/readme/pt/preview-font.webp) | ![Esquema de SQLite](docs/readme/pt/preview-database.webp) |
+
+### Git, comandos e menus
+
+| **Git na pasta**: branch, mudanças e marca por arquivo | **Paleta de comandos** (`Ctrl+Shift+P`) |
+|---|---|
+| ![Git na pasta: branch, mudanças e marca por arquivo](docs/readme/pt/git.webp) | ![Paleta de comandos (Ctrl+Shift+P)](docs/readme/pt/palette.webp) |
+| **Menu da aba**: duplicar, travar, fechar as outras | **Menu Visualizar** |
+| ![Menu da aba: duplicar, travar, fechar as outras](docs/readme/pt/tab-menu.webp) | ![Menu Visualizar](docs/readme/pt/view-menu.webp) |
+| **Novo**: pasta, documento de texto ou zip | **Renomear no lugar** (`F2`) |
+| ![Novo: pasta, documento de texto ou zip](docs/readme/pt/new-menu.webp) | ![Renomear no lugar (F2)](docs/readme/pt/rename.webp) |
+| **Selecionar por máscara** (`Num +`) | **Propriedades** (`Alt+Enter`) |
+| ![Selecionar por máscara (Num +)](docs/readme/pt/select-mask.webp) | ![Propriedades (Alt+Enter)](docs/readme/pt/properties.webp) |
+| **Lixeira** com restaurar, e desfazer (`Ctrl+Z`) | **Layouts**: conjuntos de abas e painéis com nome |
+| ![Lixeira com restaurar, e desfazer (Ctrl+Z)](docs/readme/pt/trash.webp) | ![Layouts: conjuntos de abas e painéis com nome](docs/readme/pt/layouts.webp) |
+| **Configurações** (`Ctrl+,`) | **Atalhos**, todos editáveis |
+| ![Configurações (Ctrl+,)](docs/readme/pt/settings.webp) | ![Atalhos, todos editáveis](docs/readme/pt/shortcuts.webp) |
+| **10 idiomas** (Configurações em japonês) | **Menu de temas** |
+| ![10 idiomas (Configurações em japonês)](docs/readme/pt/language.webp) | ![Menu de temas](docs/readme/pt/theme-menu.webp) |
+
+### Os 19 temas
+
+| Fluent Escuro (padrão) | Fluent Claro | Arbor |
+|---|---|---|
+| ![Fluent Escuro (padrão)](docs/readme/pt/theme-explorer-escuro.webp) | ![Fluent Claro](docs/readme/pt/theme-explorer-claro.webp) | ![Arbor](docs/readme/pt/theme-arbor.webp) |
+| Aurora | Meia-noite | Grafite |
+| ![Aurora](docs/readme/pt/theme-aurora.webp) | ![Meia-noite](docs/readme/pt/theme-meia-noite.webp) | ![Grafite](docs/readme/pt/theme-grafite.webp) |
+| Marinho | Crepúsculo | Cristal |
+| ![Marinho](docs/readme/pt/theme-oceano.webp) | ![Crepúsculo](docs/readme/pt/theme-por-do-sol.webp) | ![Cristal](docs/readme/pt/theme-vidro.webp) |
+| Ametista | Floresta | Obsidiana |
+| ![Ametista](docs/readme/pt/theme-aurora-canto.webp) | ![Floresta](docs/readme/pt/theme-canto.webp) | ![Obsidiana](docs/readme/pt/theme-hueco-mundo.webp) |
+| Drácula | Finder Escuro | Finder Claro |
+| ![Drácula](docs/readme/pt/theme-dracula.webp) | ![Finder Escuro](docs/readme/pt/theme-finder-escuro.webp) | ![Finder Claro](docs/readme/pt/theme-finder-claro.webp) |
+| Adwaita Escuro | Adwaita Claro | Alvorada |
+| ![Adwaita Escuro](docs/readme/pt/theme-adwaita-escuro.webp) | ![Adwaita Claro](docs/readme/pt/theme-adwaita-claro.webp) | ![Alvorada](docs/readme/pt/theme-claro.webp) |
+| Menta |   |   |
+| ![Menta](docs/readme/pt/theme-claro-canto.webp) |   |   |
 
 ## Funcionalidades
 
@@ -96,24 +194,12 @@ Spacedrive: nada de nuvem, sincronização ou tags.
   Fluent Claro, Finder Claro e Adwaita Claro. As configurações salvas com os nomes antigos continuam valendo.
   Escolha pelo botão de paleta na barra de título ou pela paleta de comandos ("Tema: …", "Próximo tema"); fica
   salvo em `~/.config/arbor/settings`.
-
-  | Adwaita Escuro (Linux) | Adwaita Claro (Linux) |
-  | --- | --- |
-  | ![Tema Adwaita Escuro](docs/temas/adwaita-escuro.png) | ![Tema Adwaita Claro](docs/temas/adwaita-claro.png) |
-
-  | Finder Escuro (macOS) | Finder Claro (macOS) |
-  | --- | --- |
-  | ![Tema Finder Escuro](docs/temas/finder-escuro.png) | ![Tema Finder Claro](docs/temas/finder-claro.png) |
 * **Janela própria**, no jeito do Explorer do Windows 11: abas na barra de título, faixa com endereço e barra de
   comandos, minimizar/maximizar/fechar, arrastar e redimensionar pelas bordas (`ARBOR_NATIVE_FRAME=1` volta para
   a moldura do sistema). **Abas verticais** opcionais (menu do tema ou "Abas verticais" na paleta). **Grupos da barra
   lateral recolhíveis e largura ajustável** (*Acesso rápido*, *Fixados*, *Buscas salvas*, *Este Computador*, *Rede e
   sistema*), lembrando o estado entre sessões.
-
-  ![Barra lateral com grupos recolhidos e largura ajustada](docs/visual/barra-lateral-recolhivel.png)
 * **Git na pasta:** em pastas de um repositório, a barra mostra a branch (`main +1 −0`), quantos itens estão modificados ou ocultos, e cada arquivo ganha a marca do seu estado. O `git` roda em segundo plano, só dentro de repositórios, e no Windows sem abrir janela de terminal.
-
-  ![Pasta de um repositório git com branch, contagem de mudanças e marcas por arquivo](docs/git.png)
 * **Velocidade visível.** Cada pasta mostra quantos itens tem e quanto custou listar e ordenar; `F12` liga um medidor
   de fps com o pior quadro do último segundo.
 * **Abre em "Este Computador"**, como o Explorer: pastas do usuário e discos/volumes com barra de uso e espaço
@@ -200,18 +286,6 @@ Spacedrive: nada de nuvem, sincronização ou tags.
 * **Atualiza sozinho** a partir das releases deste repositório, com o SHA-256 conferido antes de trocar o executável.
 * Teclas no estilo Total Commander, arrastar arquivos para a janela, pasta atualizada sozinha quando muda no disco,
   e duplo clique numa imagem abre o Vislo, se estiver instalado.
-
-| Aurora | Claro, com abas verticais |
-|---|---|
-| ![Tema Aurora com abas na barra de título](docs/temas/aurora.png) | ![Tema Claro com abas verticais](docs/temas/claro-abas-verticais.png) |
-| ![Tema Oceano com abas verticais](docs/temas/oceano-abas-verticais.png) | ![Tema Grafite em painel duplo](docs/temas/grafite-painel-duplo.png) |
-| ![Tema Canto, verde do canto-widget](docs/temas/canto.png) | ![Tema Hueco Mundo, preto e vermelho](docs/temas/hueco-mundo.png) |
-| ![Tema Drácula com abas verticais](docs/temas/dracula-abas-verticais.png) | ![Tema Vidro, azul no estilo Apple](docs/temas/vidro.png) |
-| ![Tema Aurora Canto, violeta com brilhos rosa e verde-água](docs/temas/aurora-canto.png) | ![Tema Claro Canto, claro com verde](docs/temas/claro-canto.png) |
-
-| Paleta de comandos | Preview com Espaço |
-|---|---|
-| ![Paleta de comandos filtrando por "atual"](docs/paleta.png) | ![Preview de uma foto com dimensões e formato](docs/preview.png) |
 
 ## Desempenho
 
