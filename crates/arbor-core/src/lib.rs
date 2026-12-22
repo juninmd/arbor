@@ -6,6 +6,7 @@ pub mod compare;
 pub mod du;
 pub mod dupes;
 pub mod entry;
+pub mod filename;
 pub mod frecency;
 pub mod fuzzy;
 pub mod group;

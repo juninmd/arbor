@@ -51,7 +51,7 @@ use arbor_core::frecency::Frecency;
 use arbor_core::group::GroupBy;
 use arbor_core::ops::{self, Conflict, JobEvent, Op, Undo};
 use arbor_core::search::Mask;
-use arbor_core::{archive, fuzzy, rename, sort_entries, Entry, Snapshot, Sort, SortKey};
+use arbor_core::{archive, filename, fuzzy, rename, sort_entries, Entry, Snapshot, Sort, SortKey};
 use iced::advanced::widget::operation::focusable;
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::widget::image::Handle;
@@ -2704,8 +2704,8 @@ impl App {
         if value.is_empty() {
             return iced::advanced::widget::operate(focusable::unfocus());
         }
-        if value.contains(['/', '\\']) {
-            return self.notify("O nome não pode ter barras", true);
+        if let Err(e) = filename::check(&value) {
+            return self.notify(e, true);
         }
         let to = renamed(&from, &value);
         if to == from {
@@ -2811,6 +2811,12 @@ impl App {
             return Task::none();
         }
         let dir = self.tab().path.clone();
+        if matches!(kind, PromptKind::Rename | PromptKind::NewFolder | PromptKind::NewFile) {
+            if let Err(e) = filename::check(&value) {
+                self.overlay = Overlay::Prompt { kind, value };
+                return self.notify(e, true);
+            }
+        }
         match kind {
             PromptKind::Search => self.start_search(value),
             PromptKind::ContentSearch => self.start_search(format!("{}{value}", arbor_core::search::CONTENT)),
@@ -2837,9 +2843,6 @@ impl App {
             },
             PromptKind::Rename => {
                 let Some(from) = self.tab().current().map(|e| e.path.clone()) else { return Task::none() };
-                if value.contains(['/', '\\']) {
-                    return self.notify("O nome não pode ter barras", true);
-                }
                 let to = renamed(&from, &value);
                 if to == from {
                     return Task::none();
@@ -2851,9 +2854,6 @@ impl App {
                 self.start(Op::Mkdir { path })
             }
             PromptKind::NewFile => {
-                if value.contains(['/', '\\']) {
-                    return self.notify("O nome não pode ter barras", true);
-                }
                 let path = ops::unique_dest(&dir, &value);
                 self.tab_mut().focus_on_load = vec![path.clone()];
                 Task::perform(
