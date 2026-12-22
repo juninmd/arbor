@@ -380,4 +380,12 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Recolher a playlist", "プレイリストを隠す"),
     ("Mostrar a playlist", "プレイリストを表示"),
     ("Playlist da pasta", "フォルダーのプレイリスト"),
+    ("Ver diferenças", "差分を表示"),
+    ("Inverter os lados", "左右を入れ替え"),
+    ("Abrir no programa de diff", "差分ツールで開く"),
+    ("Arquivos idênticos", "ファイルは同一です"),
+    ("Só mudam as quebras de linha ou a codificação", "違いは改行または文字コードのみです"),
+    ("Arquivos grandes demais para comparar aqui (limite de {})", "ファイルが大きすぎてここでは比較できません（上限 {}）"),
+    ("… (mostrando as primeiras {} linhas)", "…（最初の {} 行を表示）"),
+    ("rola", "スクロール"),
 ];

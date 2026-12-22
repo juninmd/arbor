@@ -404,6 +404,14 @@ fn plain(text: &str, truncated: bool) -> Preview {
     Preview::Text { content: text.replace('\t', "    ").replace('\r', ""), truncated }
 }
 
+/// Os bytes de um arquivo inteiro como texto; `None` se for binário.
+pub fn decode_text(path: &Path, bytes: &[u8]) -> Option<String> {
+    match decode(bytes, false, is_known(path)) {
+        Decoded::Text(text) => Some(text),
+        Decoded::Binary => None,
+    }
+}
+
 /// O texto como está no disco, sem formatação.
 pub fn raw(path: &Path) -> Option<Preview> {
     read(path).map(|(text, truncated)| plain(&text, truncated))

@@ -388,4 +388,12 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Recolher a playlist", "Hide the playlist"),
     ("Mostrar a playlist", "Show the playlist"),
     ("Playlist da pasta", "Folder playlist"),
+    ("Ver diferenças", "Show differences"),
+    ("Inverter os lados", "Swap sides"),
+    ("Abrir no programa de diff", "Open in diff tool"),
+    ("Arquivos idênticos", "Files are identical"),
+    ("Só mudam as quebras de linha ou a codificação", "Only line breaks or encoding differ"),
+    ("Arquivos grandes demais para comparar aqui (limite de {})", "Files too large to compare here (limit {})"),
+    ("… (mostrando as primeiras {} linhas)", "… (showing the first {} lines)"),
+    ("rola", "scroll"),
 ];

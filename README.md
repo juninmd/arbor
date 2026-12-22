@@ -191,8 +191,10 @@ transparency with compositor blur on Linux; on macOS and Windows the glass is th
 * **`?`** opens the palette with every command and shortcut; in the `keys` file, `preset = vim` turns on Alt+H/J/K/L.
 * **Find duplicates** (palette): opens a tab with the repeated files in the folder and subfolders, from the biggest
   waste of space to the smallest. Compares size, then hash, then byte by byte: it never reports a false positive.
-* **Compare two files** (palette, with two selected or one in each pane): tells you at once if they are identical; if
-  not, it opens Meld, WinMerge, KDiff3, VS Code… (or the program from `diff =` in `settings`).
+* **Diff two files in the preview:** select two text files with the same extension and press `Space` to see removed and
+  added lines, as in `git diff` (the older file is the `-` side; `X` swaps them). The context menu and the palette
+  ("Compare two files") also take different extensions or one file in each pane. `E` opens Meld, WinMerge, KDiff3,
+  VS Code… (or the program from `diff =` in `settings`), which also gets binary files that differ.
 * **SHA-256 sums** (palette): "Criar soma SHA-256" writes `name.sha256` (or `checksums.sha256` for several) in
   `sha256sum` format; "Conferir somas" tells which files changed or disappeared.
 * **Reliable copy:** writes to `.name.arbor-part`, checks the size and only then renames. Canceling never leaves a
@@ -336,7 +338,7 @@ opened + 4 s / every 6 h ──► GET releases/latest ──► newer tag? ─�
 |---|---|
 | `Enter` / double click | Open |
 | `Shift+Enter` | Open with the system app |
-| `Space` | Preview (arrows switch the file, `R` toggles raw) |
+| `Space` | Preview (arrows switch the file, `R` toggles raw); with two files of the same extension, the diff |
 | `Shift+Space` | Play audio or video straight in the mini player, with the folder as the playlist |
 | `Backspace` | Folder up |
 | type | Filter the folder (`Esc` clears); with `*` or `?` it becomes a wildcard (`*.jpg;*.png`) |

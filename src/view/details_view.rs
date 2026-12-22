@@ -2,6 +2,7 @@
 
 use super::{drive_of, entry_chip, entry_kind};
 use crate::app::{App, Message};
+use crate::commands::Cmd;
 use crate::i18n::tr;
 use crate::media::Preview;
 use crate::theme;
@@ -20,6 +21,14 @@ pub fn panel(app: &App) -> Element<'_, Message> {
             col = col
                 .push(text(format!("{} itens selecionados", human_count(selected))).font(theme::DISPLAY).size(theme::TEXT_TITLE))
                 .push(text(format!("{} no total (arquivos)", human_size(bytes))).size(theme::TEXT_BODY).style(theme::ink2));
+            if app.selected_pair().is_some() {
+                col = col.push(
+                    button(text(tr("Ver diferenças")).size(theme::TEXT_SM))
+                        .on_press(Message::Run(Cmd::CompareFiles))
+                        .padding([6, 12])
+                        .style(theme::pill(theme::now().accent, false)),
+                );
+            }
         }
         (Some(e), Some(d)) if d.path == e.path => {
             let hero: Element<_> = match &d.preview {

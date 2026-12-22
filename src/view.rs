@@ -29,6 +29,7 @@ mod commands_view;
 mod computer_view;
 mod crumbs;
 mod details_view;
+mod diff_view;
 mod disk_view;
 mod filmstrip_view;
 mod git_view;
@@ -1290,6 +1291,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
             )
         }
         Overlay::Preview { path, content, raw } => preview(app, path, content.as_ref(), *raw),
+        Overlay::Diff(pair) => diff_view::sheet(app, pair),
         Overlay::Conflict { clashes, .. } => conflict_sheet(clashes),
         Overlay::Menu(m) => return Some(menu_view::menu(app, m)),
         Overlay::Jump(j) => return Some(menu_view::jump(app, j)),

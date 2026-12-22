@@ -380,4 +380,12 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Recolher a playlist", "재생 목록 숨기기"),
     ("Mostrar a playlist", "재생 목록 보기"),
     ("Playlist da pasta", "폴더 재생 목록"),
+    ("Ver diferenças", "차이점 보기"),
+    ("Inverter os lados", "양쪽 바꾸기"),
+    ("Abrir no programa de diff", "비교 프로그램에서 열기"),
+    ("Arquivos idênticos", "파일이 동일합니다"),
+    ("Só mudam as quebras de linha ou a codificação", "줄바꿈 또는 인코딩만 다릅니다"),
+    ("Arquivos grandes demais para comparar aqui (limite de {})", "파일이 너무 커서 여기서 비교할 수 없습니다(한도 {})"),
+    ("… (mostrando as primeiras {} linhas)", "…(처음 {}줄 표시)"),
+    ("rola", "스크롤"),
 ];
