@@ -2707,8 +2707,7 @@ impl App {
         if value.contains(['/', '\\']) {
             return self.notify("O nome não pode ter barras", true);
         }
-        let dir = from.parent().map(Path::to_path_buf).unwrap_or_else(|| self.tab().path.clone());
-        let to = dir.join(&value);
+        let to = renamed(&from, &value);
         if to == from {
             return iced::advanced::widget::operate(focusable::unfocus());
         }
@@ -2841,7 +2840,7 @@ impl App {
                 if value.contains(['/', '\\']) {
                     return self.notify("O nome não pode ter barras", true);
                 }
-                let to = dir.join(&value);
+                let to = renamed(&from, &value);
                 if to == from {
                     return Task::none();
                 }
@@ -3960,6 +3959,11 @@ fn folder_name(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or(name)
 }
 
+/// Novo caminho na pasta do próprio item, que numa busca ou na visão plana não é a pasta da aba.
+fn renamed(from: &Path, name: &str) -> PathBuf {
+    from.with_file_name(name)
+}
+
 /// `arbor arquivo.txt` abre a pasta do arquivo em vez de tentar listar um arquivo.
 fn start_dir(p: PathBuf) -> Option<PathBuf> {
     if p.is_dir() {
@@ -4060,6 +4064,12 @@ mod tests {
         let file = std::fs::canonicalize(std::env::current_exe().unwrap()).unwrap();
         assert_eq!(start_dir(dir.clone()), Some(dir));
         assert_eq!(start_dir(file.clone()), file.parent().map(Path::to_path_buf));
+    }
+
+    #[test]
+    fn renaming_a_search_result_keeps_it_in_its_own_folder() {
+        // a aba está em /qa; o item achado mora em /qa/sub
+        assert_eq!(renamed(Path::new("/qa/sub/a.txt"), "b.txt"), Path::new("/qa/sub/b.txt"));
     }
 
     #[test]
