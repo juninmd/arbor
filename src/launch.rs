@@ -111,11 +111,10 @@ pub fn reveal(path: &Path) -> Result<(), String> {
 
 pub fn terminal_here(dir: &Path) -> Result<(), String> {
     #[cfg(windows)]
-    let result = Command::new("cmd")
-        .args(["/C", "start", "", "wt", "-d"])
-        .arg(dir)
-        .spawn()
-        .or_else(|_| Command::new("cmd").args(["/C", "start", "cmd"]).current_dir(dir).spawn());
+    let result = {
+        let [mut wt, mut cmd] = windows_terminals(dir);
+        wt.spawn().or_else(|_| cmd.spawn())
+    };
     #[cfg(target_os = "macos")]
     let result = Command::new("open").args(["-a", "Terminal"]).arg(dir).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -124,6 +123,19 @@ pub fn terminal_here(dir: &Path) -> Result<(), String> {
         .find_map(|t| Command::new(t).current_dir(dir).spawn().ok())
         .ok_or_else(|| std::io::Error::other("nenhum terminal encontrado (defina $TERMINAL)"));
     result.map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Windows Terminal e, sem ele, o prompt. A pasta vai só como diretório de trabalho: na linha de comando, o `cmd`
+/// executaria o que vem depois de `&` no nome dela e o `wt` trataria `;` como outro comando.
+#[cfg(windows)]
+fn windows_terminals(dir: &Path) -> [Command; 2] {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+    let mut wt = Command::new("wt.exe");
+    wt.args(["-d", "."]).current_dir(dir);
+    let mut cmd = Command::new("cmd.exe");
+    cmd.current_dir(dir).creation_flags(CREATE_NEW_CONSOLE);
+    [wt, cmd]
 }
 
 /// `$TERMINAL` primeiro (só o nome do programa, sem shell), depois os terminais comuns.
@@ -216,6 +228,16 @@ mod tests {
         assert_eq!(linux_terminals(Some("kitty"))[..2], ["kitty", "x-terminal-emulator"]);
         assert_eq!(linux_terminals(Some("sh -c x"))[0], "x-terminal-emulator", "com argumentos não é só um programa");
         assert_eq!(linux_terminals(None)[0], "x-terminal-emulator");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn terminal_never_puts_the_folder_name_on_a_command_line() {
+        let dir = Path::new(r"C:\a&calc;%PATH%");
+        for t in windows_terminals(dir) {
+            assert_eq!(t.get_current_dir(), Some(dir));
+            assert!(t.get_args().all(|a| !a.to_string_lossy().contains("calc")), "{t:?}");
+        }
     }
 
     #[test]
