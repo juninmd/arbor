@@ -94,6 +94,8 @@ pub struct App {
     /// Operações desfeitas que Ctrl+Y refaz. Uma operação nova limpa a pilha.
     redo: Vec<Op>,
     clip: Option<(bool, Vec<PathBuf>)>,
+    /// Arquivos soltos por outro app, à espera do resto do mesmo gesto.
+    dropped: Vec<PathBuf>,
     sysclip: crate::sysclip::SysClip,
     pub toast: Option<Toast>,
     pub cards: cards::Cards,
@@ -635,6 +637,8 @@ pub enum Message {
     Modifiers(Modifiers),
     Resized(Size),
     Dropped(PathBuf),
+    /// Todos os arquivos soltos de uma vez já chegaram.
+    DropEnded,
     Run(Cmd),
     ContextMenu {
         tab: u64,
@@ -999,6 +1003,7 @@ impl App {
             undo: undo_store::load(),
             redo: vec![],
             clip: None,
+            dropped: vec![],
             sysclip: Default::default(),
             toast: None,
             cards: Default::default(),
@@ -3402,11 +3407,21 @@ impl App {
             Message::InlineRenameSubmit => self.commit_inline_rename(),
             Message::DirSizes { tab, dir, sizes } => self.on_dir_sizes(tab, dir, sizes),
             Message::Dropped(path) => {
-                let dest = self.tab().path.clone();
-                if computer::is_virtual(&dest) || path.parent() == Some(dest.as_path()) {
+                // O sistema avisa um arquivo por vez; juntos viram uma operação, um conflito e um desfazer.
+                self.dropped.push(path);
+                if self.dropped.len() > 1 {
                     return Task::none();
                 }
-                self.transfer(Op::Copy { sources: vec![path], dest, conflict: Conflict::KeepBoth })
+                Task::perform(async { tokio::time::sleep(DROP_WINDOW).await }, |()| Message::DropEnded)
+            }
+            Message::DropEnded => {
+                let dest = self.tab().path.clone();
+                let mut sources = std::mem::take(&mut self.dropped);
+                sources.retain(|p| p.parent() != Some(dest.as_path()));
+                if computer::is_virtual(&dest) || sources.is_empty() {
+                    return Task::none();
+                }
+                self.transfer(Op::Copy { sources, dest, conflict: Conflict::KeepBoth })
             }
             Message::Run(cmd) => self.run(cmd),
             Message::ContextMenu { tab, index } => {
@@ -4017,6 +4032,9 @@ fn scan_trash() -> Task<Message> {
     Task::perform(async { tokio::task::spawn_blocking(trashbin::list).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::TrashListed)
 }
 
+/// Quanto esperar pelos outros arquivos do mesmo arrasto: chegam em sequência, no mesmo instante.
+const DROP_WINDOW: Duration = Duration::from_millis(120);
+
 /// Pendrive entrou ou saiu: o Explorer percebe em segundos, sem F5.
 const DRIVES_EVERY: Duration = Duration::from_secs(4);
 
@@ -4146,6 +4164,25 @@ mod tests {
         assert!(matches!(app.overlay, Overlay::DiskUsage { .. }));
         let _ = app.on_key(Key::Named(Named::Enter), Modifiers::default(), None, false);
         assert!(matches!(app.overlay, Overlay::None), "um Enter novo ainda fecha");
+    }
+
+    #[test]
+    fn files_dropped_together_become_one_operation() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        app.tab_mut().path = dir.path().to_path_buf();
+        for p in ["/fora/a", "/fora/b"].map(PathBuf::from).into_iter().chain([dir.path().join("ja-esta-aqui")]) {
+            let _ = app.handle(Message::Dropped(p));
+        }
+        assert!(app.jobs.is_empty(), "espera o resto do gesto");
+        let _ = app.handle(Message::DropEnded);
+        assert_eq!(app.jobs.len(), 1);
+        match &app.jobs[0].op {
+            Op::Copy { sources, .. } => assert_eq!(sources, &["/fora/a", "/fora/b"].map(PathBuf::from)),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
