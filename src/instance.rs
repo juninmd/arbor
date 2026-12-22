@@ -32,6 +32,8 @@ pub fn arg_path(arg: &str) -> PathBuf {
             let decoded = if cfg!(windows) { decoded.trim_start_matches('/').to_string() } else { decoded };
             PathBuf::from(decoded)
         }
+        // O atalho "Pasta pessoal" do .desktop passa `~` sem um shell que o troque.
+        None if arg == "~" => dirs::home_dir().unwrap_or_else(|| PathBuf::from(arg)),
         None if cfg!(windows) => PathBuf::from(windows_arg(arg)),
         None => PathBuf::from(arg),
     }
@@ -250,6 +252,7 @@ mod tests {
             assert_eq!(arg_path("file://localhost/tmp"), PathBuf::from("/tmp"));
         }
         assert_eq!(arg_path("/x/y"), PathBuf::from("/x/y"));
+        assert_eq!(Some(arg_path("~")), dirs::home_dir());
         assert_eq!(percent_decode("a%2"), "a%2");
         assert_eq!(percent_decode("%C3%A7"), "ç");
     }

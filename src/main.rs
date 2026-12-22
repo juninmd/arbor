@@ -67,10 +67,6 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 use app::App;
 
 fn main() -> iced::Result {
-    if std::env::args().nth(1).as_deref() == Some("--version") {
-        println!("arbor {}", update::CURRENT);
-        return Ok(());
-    }
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     if let Some(code) = cli::run(&args) {
         std::process::exit(code);
