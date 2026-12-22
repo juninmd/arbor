@@ -67,7 +67,8 @@ pub fn find_program(name: &str, path_var: &std::ffi::OsStr, exts: &[&str]) -> Op
     })
 }
 
-fn exts() -> Vec<&'static str> {
+/// Extensões que o Windows executa sem que se digitem (`code` é `code.cmd`).
+pub fn exts() -> Vec<&'static str> {
     if cfg!(windows) {
         vec![".exe", ".cmd", ".bat", ".com"]
     } else {

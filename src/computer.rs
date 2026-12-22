@@ -244,8 +244,7 @@ pub fn eject(path: &Path) -> Result<(), String> {
         let s = path.to_string_lossy();
         let letter = s.chars().next().filter(|c| c.is_ascii_alphabetic() && s.len() <= 3 && s[1..].starts_with(':'));
         let letter = letter.ok_or("caminho de unidade inválido")?;
-        let script = format!("(New-Object -ComObject Shell.Application).Namespace(17).ParseName('{letter}:').InvokeVerb('Eject')");
-        crate::proc::background("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()
+        crate::proc::background("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &eject_script(letter)]).output()
     };
     #[cfg(target_os = "macos")]
     let out = std::process::Command::new("diskutil").arg("eject").arg(path).output();
@@ -259,10 +258,30 @@ pub fn eject(path: &Path) -> Result<(), String> {
     });
     let out = out.map_err(|e| e.to_string())?;
     if out.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        return Ok(());
     }
+    #[cfg(windows)]
+    if out.status.code() == Some(EJECT_REFUSED) {
+        return Err("a unidade continua em uso; feche os programas e janelas que a usam e tente de novo".into());
+    }
+    Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+}
+
+/// Código de saída do script quando a unidade segue montada depois da espera.
+#[cfg(any(windows, test))]
+const EJECT_REFUSED: i32 = 3;
+
+/// `InvokeVerb` só pede a ejeção e volta na hora, com sucesso mesmo se o Windows recusar. O script espera a unidade
+/// sair (até 10 s) antes de dizer que dá para tirar o pendrive.
+#[cfg(any(windows, test))]
+fn eject_script(letter: char) -> String {
+    format!(
+        "$ErrorActionPreference='Stop';\
+         (New-Object -ComObject Shell.Application).Namespace(17).ParseName('{letter}:').InvokeVerb('Eject');\
+         $d=New-Object IO.DriveInfo '{letter}';\
+         for($i=0;$i -lt 40 -and $d.IsReady;$i++){{Start-Sleep -Milliseconds 250}}\
+         if($d.IsReady){{exit {EJECT_REFUSED}}}"
+    )
 }
 
 #[cfg(windows)]
@@ -308,6 +327,14 @@ mod tests {
         let d = |media| Drive { label: String::new(), path: PathBuf::new(), space: None, media };
         assert!(d(Media::Usb).removable() && d(Media::Optical).removable());
         assert!(!d(Media::Network).removable() && !d(Media::System).removable() && !d(Media::Fixed).removable());
+    }
+
+    #[test]
+    fn eject_only_succeeds_after_the_drive_is_gone() {
+        let s = eject_script('E');
+        let (ask, wait) = (s.find("InvokeVerb('Eject')").unwrap(), s.find("IsReady").unwrap());
+        assert!(ask < wait, "confere depois de pedir");
+        assert!(s.ends_with("if($d.IsReady){exit 3}"), "{s}");
     }
 
     #[test]

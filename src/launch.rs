@@ -1,5 +1,6 @@
 //! Abrir arquivos: imagens vão para o Vislo quando ele está instalado; o resto, para o app padrão do sistema.
 
+use crate::address_cmd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
@@ -32,8 +33,7 @@ pub fn open_with(program: &str, file: &Path) -> Result<(), String> {
     } else if program.contains(['/', '\\']) {
         None
     } else {
-        let name = if cfg!(windows) && exe.extension().is_none() { format!("{program}.exe") } else { program.to_string() };
-        std::env::var_os("PATH").and_then(|p| search_path(&p, &name))
+        std::env::var_os("PATH").and_then(|p| address_cmd::find_program(program, &p, &address_cmd::exts()))
     };
     if let Some(exe) = found {
         return Command::new(exe).arg(file).spawn().map(drop).map_err(|e| e.to_string());
@@ -87,7 +87,6 @@ pub fn run_as_admin(_path: &Path) -> Result<(), String> {
     Err("executar como administrador só existe no Windows".into())
 }
 
-/// Mostra o arquivo no gerenciador do sistema (útil para coisas que o arbor ainda não faz).
 /// Ctrl+N: outra janela do arbor (outro processo), na mesma pasta ou em "Este Computador".
 pub fn new_window(dir: Option<&Path>) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -99,23 +98,44 @@ pub fn new_window(dir: Option<&Path>) -> Result<(), String> {
     cmd.spawn().map(drop).map_err(|e| e.to_string())
 }
 
+/// Mostra o arquivo no gerenciador do sistema (útil para coisas que o arbor ainda não faz).
 pub fn reveal(path: &Path) -> Result<(), String> {
     // Finder: `open -R` abre a pasta já com o item selecionado
     #[cfg(target_os = "macos")]
     if path.exists() {
         return Command::new("open").arg("-R").arg(path).spawn().map(|_| ()).map_err(|e| e.to_string());
     }
+    // Sempre pelo explorer.exe: "abrir a pasta" voltaria para o próprio arbor quando ele é o padrão.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        return Command::new("explorer.exe").raw_arg(select_arg(path)).spawn().map(drop).map_err(|e| e.to_string());
+    }
+    #[cfg(not(windows))]
+    reveal_dir(path)
+}
+
+/// O Explorer só entende `/select,"caminho"` com as aspas no meio, que o escape comum de argumentos estragaria.
+#[cfg(any(windows, test))]
+fn select_arg(path: &Path) -> String {
+    match path.parent() {
+        Some(_) => format!("/select,\"{}\"", path.display()),
+        None => path.display().to_string(),
+    }
+}
+
+#[cfg(not(windows))]
+fn reveal_dir(path: &Path) -> Result<(), String> {
     let dir = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
     open::that_detached(dir).map_err(|e| e.to_string())
 }
 
 pub fn terminal_here(dir: &Path) -> Result<(), String> {
     #[cfg(windows)]
-    let result = Command::new("cmd")
-        .args(["/C", "start", "", "wt", "-d"])
-        .arg(dir)
-        .spawn()
-        .or_else(|_| Command::new("cmd").args(["/C", "start", "cmd"]).current_dir(dir).spawn());
+    let result = {
+        let [mut wt, mut cmd] = windows_terminals(dir);
+        wt.spawn().or_else(|_| cmd.spawn())
+    };
     #[cfg(target_os = "macos")]
     let result = Command::new("open").args(["-a", "Terminal"]).arg(dir).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -124,6 +144,19 @@ pub fn terminal_here(dir: &Path) -> Result<(), String> {
         .find_map(|t| Command::new(t).current_dir(dir).spawn().ok())
         .ok_or_else(|| std::io::Error::other("nenhum terminal encontrado (defina $TERMINAL)"));
     result.map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Windows Terminal e, sem ele, o prompt. A pasta vai só como diretório de trabalho: na linha de comando, o `cmd`
+/// executaria o que vem depois de `&` no nome dela e o `wt` trataria `;` como outro comando.
+#[cfg(windows)]
+fn windows_terminals(dir: &Path) -> [Command; 2] {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+    let mut wt = Command::new("wt.exe");
+    wt.args(["-d", "."]).current_dir(dir);
+    let mut cmd = Command::new("cmd.exe");
+    cmd.current_dir(dir).creation_flags(CREATE_NEW_CONSOLE);
+    [wt, cmd]
 }
 
 /// `$TERMINAL` primeiro (só o nome do programa, sem shell), depois os terminais comuns.
@@ -216,6 +249,22 @@ mod tests {
         assert_eq!(linux_terminals(Some("kitty"))[..2], ["kitty", "x-terminal-emulator"]);
         assert_eq!(linux_terminals(Some("sh -c x"))[0], "x-terminal-emulator", "com argumentos não é só um programa");
         assert_eq!(linux_terminals(None)[0], "x-terminal-emulator");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn terminal_never_puts_the_folder_name_on_a_command_line() {
+        let dir = Path::new(r"C:\a&calc;%PATH%");
+        for t in windows_terminals(dir) {
+            assert_eq!(t.get_current_dir(), Some(dir));
+            assert!(t.get_args().all(|a| !a.to_string_lossy().contains("calc")), "{t:?}");
+        }
+    }
+
+    #[test]
+    fn reveal_selects_the_item_in_the_system_explorer() {
+        assert_eq!(select_arg(Path::new("/x/a b, c.txt")), "/select,\"/x/a b, c.txt\"");
+        assert_eq!(select_arg(Path::new("/")), "/", "a raiz não tem onde ser selecionada");
     }
 
     #[test]

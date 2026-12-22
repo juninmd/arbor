@@ -35,8 +35,34 @@ fn parse(args: &[OsString]) -> Option<Result<Ls, ()>> {
     Some(Ok(Ls { dir: dir.unwrap_or_else(|| PathBuf::from(".")), all }))
 }
 
+const USAGE: &str = "\
+uso: arbor [pasta ou arquivo] [--new-window]
+     arbor --json ls [pasta] [--all]
+     arbor --help | --version";
+
+/// Opções que não abrem a janela. Uma desconhecida é erro: antes virava uma aba nova na janela aberta.
+fn option(args: &[OsString]) -> Option<Result<String, String>> {
+    args.iter().map_while(|a| a.to_str()).find(|a| a.starts_with('-')).and_then(|a| match a {
+        "--help" | "-h" => Some(Ok(USAGE.into())),
+        "--version" | "-V" => Some(Ok(format!("arbor {}", crate::update::CURRENT))),
+        "--new-window" | "--json" => None,
+        a => Some(Err(format!("opção desconhecida: {a}\n{USAGE}"))),
+    })
+}
+
 /// `Some(código de saída)` quando os argumentos eram de CLI (o app não abre janela); `None` segue para a interface.
 pub fn run(args: &[OsString]) -> Option<i32> {
+    match option(args) {
+        Some(Ok(text)) => {
+            println!("{text}");
+            return Some(0);
+        }
+        Some(Err(text)) => {
+            eprintln!("{text}");
+            return Some(2);
+        }
+        None => {}
+    }
     let Ls { dir, all } = match parse(args)? {
         Ok(ls) => ls,
         Err(()) => {
@@ -93,6 +119,16 @@ mod tests {
     fn so_assume_argumentos_de_cli() {
         assert!(parse(&s(&[])).is_none());
         assert!(parse(&s(&["/tmp"])).is_none(), "um caminho abre a janela");
+    }
+
+    #[test]
+    fn help_answers_and_an_unknown_option_never_opens_a_window() {
+        assert!(option(&s(&["--help"])).unwrap().unwrap().contains("--new-window"));
+        assert!(option(&s(&["-V"])).unwrap().unwrap().starts_with("arbor "));
+        assert!(option(&s(&["--bogus"])).unwrap().unwrap_err().contains("--bogus"));
+        for opens in [&[][..], &["/tmp"], &["--new-window", "/tmp"], &["--json", "ls", "--all"]] {
+            assert!(option(&s(opens)).is_none(), "{opens:?}");
+        }
     }
 
     #[test]
