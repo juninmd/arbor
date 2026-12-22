@@ -28,6 +28,23 @@ pub fn to_close(locked: &[bool], at: usize, which: Close) -> Vec<usize> {
 }
 
 impl App {
+    /// Só a pasta à mostra é vigiada: uma aba que volta à frente pode ter mudado enquanto estava atrás, então é relida.
+    pub(super) fn reread_shown(&mut self) -> Task<Message> {
+        let mut tasks = Vec::new();
+        for pane in 0..self.panes.len() {
+            let now = (self.dual || pane == self.active).then(|| self.panes[pane].tab().id);
+            if std::mem::replace(&mut self.shown[pane], now) == now || now.is_none() {
+                continue;
+            }
+            let tab = self.panes[pane].tab_mut();
+            if tab.listed.is_some() && !crate::computer::is_virtual(&tab.path) {
+                tab.dirty = true;
+                tasks.push(self.refresh_dirty(pane));
+            }
+        }
+        Task::batch(tasks)
+    }
+
     /// Botão direito numa aba: ela vira a ativa e o menu age sobre ela.
     pub(super) fn tab_menu(&mut self, pane: usize, index: usize) -> Task<Message> {
         self.active = pane;
@@ -76,6 +93,29 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::{to_close, Close};
+    use crate::app::{App, Message};
+    use std::time::Duration;
+
+    #[test]
+    fn a_tab_coming_back_to_the_front_is_read_again() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::boot().0;
+        app.active = 0;
+        let _ = app.new_tab_at(0, dir.path().to_path_buf());
+        for tab in &mut app.panes[0].tabs {
+            tab.path = dir.path().to_path_buf();
+            tab.loading = false;
+            tab.listed = Some((0, Duration::ZERO));
+        }
+        let _ = app.update(Message::SelectTab { pane: 0, index: 1 });
+        app.panes[0].tabs[1].loading = false;
+        let _ = app.update(Message::SelectTab { pane: 0, index: 1 });
+        assert!(!app.panes[0].tabs[1].loading, "a mesma aba continua à mostra: nada a reler");
+        let _ = app.update(Message::SelectTab { pane: 0, index: 0 });
+        assert!(app.panes[0].tabs[0].loading, "ela estava atrás e ninguém vigiava a pasta");
+    }
 
     #[test]
     fn fechar_varias_pula_as_travadas_e_vai_do_fim_para_o_comeco() {

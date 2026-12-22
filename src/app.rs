@@ -81,6 +81,8 @@ pub struct App {
     pub panes: [Pane; 2],
     pub active: usize,
     pub dual: bool,
+    /// Aba à mostra em cada painel depois da última mensagem (`reread_shown`).
+    shown: [Option<u64>; 2],
     /// Painel duplo com navegação sincronizada (ver `sync_nav`).
     pub sync_nav: bool,
     pub overlay: Overlay,
@@ -989,6 +991,7 @@ impl App {
             sync_nav: false,
             closed: vec![],
             saved: None,
+            shown: [None; 2],
             restore,
             overlay: Overlay::None,
             jobs: vec![],
@@ -3261,7 +3264,7 @@ impl App {
         }
         self.stop_orphan_player();
         self.observe_motion(before);
-        Task::batch([task, self.refresh_details()])
+        Task::batch([task, self.reread_shown(), self.refresh_details()])
     }
 
     fn handle(&mut self, message: Message) -> Task<Message> {
