@@ -1415,16 +1415,20 @@ impl App {
 
     fn navigate_one(&mut self, pane: usize, path: PathBuf) -> Task<Message> {
         let tab = self.panes[pane].tab_mut();
-        if tab.path == path {
+        let same = tab.path == path;
+        // na busca e na visão plana `path` é a pasta de partida: pedir por ela sai dos resultados
+        if same && tab.search.is_none() {
             return Task::none();
         }
         if tab.locked {
             return self.new_tab_at(pane, path);
         }
-        let tab = self.panes[pane].tab_mut();
-        let old = std::mem::replace(&mut tab.path, path.clone());
-        tab.back.push(old);
-        tab.forward.clear();
+        if !same {
+            let tab = self.panes[pane].tab_mut();
+            let old = std::mem::replace(&mut tab.path, path.clone());
+            tab.back.push(old);
+            tab.forward.clear();
+        }
         self.load(pane, path, false)
     }
 
@@ -4117,6 +4121,19 @@ mod tests {
         }
         assert!(extract_op(std::slice::from_ref(&zip), &out).is_none(), "o próprio zip é um arquivo comum");
         assert!(extract_op(&[zip.join("x.txt"), dir.path().join("b.txt")], &out).is_none());
+    }
+
+    #[test]
+    fn going_to_the_folder_where_the_search_started_leaves_the_results() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        let pane = app.active;
+        let path = std::env::temp_dir();
+        app.tab_mut().path = path.clone();
+        app.tab_mut().search = Some(("a.txt".into(), false));
+        let _ = app.navigate(pane, path.clone());
+        assert!(app.tab().search.is_none() && app.tab().path == path && app.tab().back.is_empty());
     }
 
     #[test]
