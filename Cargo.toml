@@ -57,6 +57,8 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_NetworkManagement_NetManagement"] }
+# "Preferred DropEffect" (recortar entre o arbor e o Explorer); a mesma versão que o arboard já usa
+clipboard-win = "5"
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 # vidro nativo atrás da janela transparente (Mica/Acrylic, NSVisualEffectView): src/glass.rs
 window-vibrancy = "0.8"
