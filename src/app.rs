@@ -2926,6 +2926,12 @@ impl App {
             _ => None,
         };
         // Overlays primeiro.
+        // Num diálogo sem campo de texto, Enter capturado é o mesmo Enter que rodou o comando na paleta:
+        // não pode fechar, abrir nem confirmar o que acabou de aparecer.
+        let has_field = matches!(self.overlay, Overlay::None | Overlay::Palette { .. } | Overlay::Frecent { .. } | Overlay::Prompt { .. });
+        if captured && named == Some(Named::Enter) && !has_field {
+            return Task::none();
+        }
         match &mut self.overlay {
             Overlay::Palette { query, selected } => {
                 let n = Self::palette_items(query).len();
@@ -3035,8 +3041,7 @@ impl App {
             Overlay::Jump(_) => return self.jump_key(named),
             Overlay::Confirm { .. } => {
                 return match named {
-                    // Enter capturado é o mesmo Enter que rodou o comando na paleta: não confirma sozinho.
-                    Some(Named::Enter) if !captured => self.confirmed(),
+                    Some(Named::Enter) => self.confirmed(),
                     Some(Named::Escape) => {
                         self.overlay = Overlay::None;
                         Task::none()
@@ -4112,6 +4117,18 @@ mod tests {
         }
         assert!(extract_op(std::slice::from_ref(&zip), &out).is_none(), "o próprio zip é um arquivo comum");
         assert!(extract_op(&[zip.join("x.txt"), dir.path().join("b.txt")], &out).is_none());
+    }
+
+    #[test]
+    fn the_enter_that_ran_a_palette_command_does_not_close_its_dialog() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        app.overlay = Overlay::DiskUsage { dir: PathBuf::from("/qa"), nodes: None };
+        let _ = app.on_key(Key::Named(Named::Enter), Modifiers::default(), None, true);
+        assert!(matches!(app.overlay, Overlay::DiskUsage { .. }));
+        let _ = app.on_key(Key::Named(Named::Enter), Modifiers::default(), None, false);
+        assert!(matches!(app.overlay, Overlay::None), "um Enter novo ainda fecha");
     }
 
     #[test]
