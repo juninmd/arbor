@@ -432,6 +432,8 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
             (Icon::Copy, hues.mint)
         } else if crate::trashbin::is(&tab.path) {
             (Icon::Trash, hues.steel)
+        } else if tab.search.is_some() {
+            (Icon::Search, hues.steel)
         } else {
             (Icon::Folder, hues.ice)
         };
@@ -447,6 +449,8 @@ fn body<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
             ("Nenhum arquivo duplicado", "Comparei tamanho e conteúdo nesta pasta e nas subpastas")
         } else if crate::trashbin::is(&tab.path) {
             ("A lixeira está vazia", "Os itens excluídos aparecem aqui")
+        } else if tab.search.is_some() {
+            ("Nada encontrado", "Tente outro termo ou busque a partir de uma pasta acima")
         } else {
             ("Pasta vazia", "F7 cria uma nova pasta aqui")
         };
@@ -908,7 +912,8 @@ fn middle_ellipsis(s: &str, max: usize) -> String {
 /// Só entra o que cabe em `room`; a pílula git encurta a branch antes de sumir com o resto.
 fn status<'a>(app: &App, tab: &'a Tab, room: f32) -> Element<'a, Message> {
     let show_hidden = app.show_hidden;
-    let mut parts = vec![tr("{} itens").replace("{}", &human_count(tab.view.len()))];
+    let count = if tab.view.len() == 1 { tr("1 item").to_string() } else { tr("{} itens").replace("{}", &human_count(tab.view.len())) };
+    let mut parts = vec![count];
     if !tab.filter.is_empty() {
         let total = tab.entries.iter().filter(|e| show_hidden || !e.hidden).count();
         parts[0] = tr("{} de {} itens").replacen("{}", &human_count(tab.view.len()), 1).replacen("{}", &human_count(total), 1);

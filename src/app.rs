@@ -81,6 +81,8 @@ pub struct App {
     pub panes: [Pane; 2],
     pub active: usize,
     pub dual: bool,
+    /// Aba à mostra em cada painel depois da última mensagem (`reread_shown`).
+    shown: [Option<u64>; 2],
     /// Painel duplo com navegação sincronizada (ver `sync_nav`).
     pub sync_nav: bool,
     pub overlay: Overlay,
@@ -989,6 +991,7 @@ impl App {
             sync_nav: false,
             closed: vec![],
             saved: None,
+            shown: [None; 2],
             restore,
             overlay: Overlay::None,
             jobs: vec![],
@@ -1412,16 +1415,20 @@ impl App {
 
     fn navigate_one(&mut self, pane: usize, path: PathBuf) -> Task<Message> {
         let tab = self.panes[pane].tab_mut();
-        if tab.path == path {
+        let same = tab.path == path;
+        // na busca e na visão plana `path` é a pasta de partida: pedir por ela sai dos resultados
+        if same && tab.search.is_none() {
             return Task::none();
         }
         if tab.locked {
             return self.new_tab_at(pane, path);
         }
-        let tab = self.panes[pane].tab_mut();
-        let old = std::mem::replace(&mut tab.path, path.clone());
-        tab.back.push(old);
-        tab.forward.clear();
+        if !same {
+            let tab = self.panes[pane].tab_mut();
+            let old = std::mem::replace(&mut tab.path, path.clone());
+            tab.back.push(old);
+            tab.forward.clear();
+        }
         self.load(pane, path, false)
     }
 
@@ -2923,6 +2930,12 @@ impl App {
             _ => None,
         };
         // Overlays primeiro.
+        // Num diálogo sem campo de texto, Enter capturado é o mesmo Enter que rodou o comando na paleta:
+        // não pode fechar, abrir nem confirmar o que acabou de aparecer.
+        let has_field = matches!(self.overlay, Overlay::None | Overlay::Palette { .. } | Overlay::Frecent { .. } | Overlay::Prompt { .. });
+        if captured && named == Some(Named::Enter) && !has_field {
+            return Task::none();
+        }
         match &mut self.overlay {
             Overlay::Palette { query, selected } => {
                 let n = Self::palette_items(query).len();
@@ -3032,8 +3045,7 @@ impl App {
             Overlay::Jump(_) => return self.jump_key(named),
             Overlay::Confirm { .. } => {
                 return match named {
-                    // Enter capturado é o mesmo Enter que rodou o comando na paleta: não confirma sozinho.
-                    Some(Named::Enter) if !captured => self.confirmed(),
+                    Some(Named::Enter) => self.confirmed(),
                     Some(Named::Escape) => {
                         self.overlay = Overlay::None;
                         Task::none()
@@ -3086,8 +3098,13 @@ impl App {
             // Finder: ⌘↑ sobe uma pasta, ⌘↓ abre
             Some(Named::ArrowUp) if mac && cmd_mod && !captured => return self.go_up(),
             Some(Named::ArrowDown) if mac && cmd_mod && !captured => return self.run(Cmd::Open),
-            Some(Named::ArrowDown) => return self.move_cursor(if grid { 100 } else { 1 }, mods.shift()),
-            Some(Named::ArrowUp) => return self.move_cursor(if grid { -100 } else { -1 }, mods.shift()),
+            // Descer do filtro leva o foco para a lista: com o cursor preso no campo, Ctrl+C, Delete e Enter agiriam nele.
+            Some(Named::ArrowDown | Named::ArrowUp) => {
+                let step = if grid { 100 } else { 1 };
+                let moved = self.move_cursor(if named == Some(Named::ArrowDown) { step } else { -step }, mods.shift());
+                let leave = if self.inline_rename.is_none() { iced::advanced::widget::operate(focusable::unfocus()) } else { Task::none() };
+                return Task::batch([moved, leave]);
+            }
             Some(Named::PageDown) => return self.move_cursor(1000, mods.shift()),
             Some(Named::PageUp) => return self.move_cursor(-1000, mods.shift()),
             Some(Named::ArrowLeft) if mods.alt() && mods.shift() && !captured => return self.run(Cmd::MoveTabLeft),
@@ -3256,7 +3273,7 @@ impl App {
         }
         self.stop_orphan_player();
         self.observe_motion(before);
-        Task::batch([task, self.refresh_details()])
+        Task::batch([task, self.reread_shown(), self.refresh_details()])
     }
 
     fn handle(&mut self, message: Message) -> Task<Message> {
@@ -4104,6 +4121,31 @@ mod tests {
         }
         assert!(extract_op(std::slice::from_ref(&zip), &out).is_none(), "o próprio zip é um arquivo comum");
         assert!(extract_op(&[zip.join("x.txt"), dir.path().join("b.txt")], &out).is_none());
+    }
+
+    #[test]
+    fn going_to_the_folder_where_the_search_started_leaves_the_results() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        let pane = app.active;
+        let path = std::env::temp_dir();
+        app.tab_mut().path = path.clone();
+        app.tab_mut().search = Some(("a.txt".into(), false));
+        let _ = app.navigate(pane, path.clone());
+        assert!(app.tab().search.is_none() && app.tab().path == path && app.tab().back.is_empty());
+    }
+
+    #[test]
+    fn the_enter_that_ran_a_palette_command_does_not_close_its_dialog() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        app.overlay = Overlay::DiskUsage { dir: PathBuf::from("/qa"), nodes: None };
+        let _ = app.on_key(Key::Named(Named::Enter), Modifiers::default(), None, true);
+        assert!(matches!(app.overlay, Overlay::DiskUsage { .. }));
+        let _ = app.on_key(Key::Named(Named::Enter), Modifiers::default(), None, false);
+        assert!(matches!(app.overlay, Overlay::None), "um Enter novo ainda fecha");
     }
 
     #[test]
