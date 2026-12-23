@@ -246,7 +246,8 @@ pub fn human_size(bytes: u64) -> String {
         v /= 1024.0;
         i += 1;
     }
-    if v < 10.0 {
+    // A casa decimal vale só enquanto o valor arredondado fica abaixo de 10: 9,96 KB vira "10 KB", não "10.0 KB".
+    if v < 9.95 {
         format!("{v:.1} {}", UNITS[i])
     } else {
         format!("{v:.0} {}", UNITS[i])
@@ -351,5 +352,16 @@ mod tests {
         assert_eq!(human_size(1_047_000), "1022 KB");
         assert_eq!(human_count(100_000), "100.000");
         assert_eq!(human_count(999), "999");
+    }
+
+    #[test]
+    fn tamanho_perto_de_10_nao_mostra_10_0() {
+        // 9,99 KB arredondava para "10.0 KB" enquanto 10 KB exatos mostram "10 KB": o mesmo valor em dois formatos.
+        assert_eq!(human_size(10_230), "10 KB");
+        assert_eq!(human_size(10_239), "10 KB");
+        assert_eq!(human_size(10_240), "10 KB");
+        assert_eq!(human_size(10_188), "9.9 KB");
+        assert_eq!(human_size(10_484_000), "10 MB");
+        assert_eq!(human_size(1_536), "1.5 KB");
     }
 }
