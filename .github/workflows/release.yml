@@ -169,19 +169,3 @@ jobs:
             git rebase --abort 2>/dev/null || true
           fi
           gh release create "v${V}" out/* --target "$TARGET" --title "arbor v${V}" --notes-file artifacts/notes/notes.md
-
-  # O GitHub às vezes não entrega runner e cancela o job após 15 min na fila. O release-retry.yml confere se foi só
-  # isso e roda de novo; falha de verdade (build, teste) continua vermelha.
-  retry:
-    needs: [ci, plan, build, publish]
-    if: ${{ always() && (contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'failure')) && fromJSON(github.run_attempt) < 5 }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write # dispara o release-retry.yml
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: gh workflow run release-retry.yml -f run_id="$RUN_ID"
