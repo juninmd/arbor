@@ -391,4 +391,13 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Arquivos grandes demais para comparar aqui (limite de {})", "파일이 너무 커서 여기서 비교할 수 없습니다(한도 {})"),
     ("… (mostrando as primeiras {} linhas)", "…(처음 {}줄 표시)"),
     ("rola", "스크롤"),
+    ("Modo compacto", "간단히 보기"),
+    ("Linhas mais baixas na lista: cabem mais itens na tela", "목록 행이 낮아져 화면에 더 많은 항목이 보입니다"),
+    ("Caixas de seleção", "선택 확인란"),
+    ("Uma caixa em cada linha para marcar itens sem Ctrl nem Shift", "각 행의 확인란으로 Ctrl·Shift 없이 항목을 선택합니다"),
+    ("Tornar gravável", "쓰기 가능으로 변경"),
+    ("Tornar somente leitura", "읽기 전용으로 변경"),
+    ("Dono", "소유자"),
+    ("Grupo", "그룹"),
+    ("Outros", "기타"),
 ];

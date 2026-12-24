@@ -68,7 +68,22 @@ use std::time::{Duration, Instant};
 /// Miniaturas na memória antes de podar o que está fora da janela.
 const THUMBS_KEPT: usize = 5000;
 const EXTRAS_KEPT: usize = 5000;
-pub const ROW_H: f32 = 34.0;
+/// Altura de uma linha da lista: 34 px, ou 26 px no modo compacto (preferência `compact`).
+pub const ROW_H_NORMAL: f32 = 34.0;
+pub const ROW_H_COMPACT: f32 = 26.0;
+static COMPACT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_compact(on: bool) {
+    COMPACT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn row_h() -> f32 {
+    if COMPACT.load(std::sync::atomic::Ordering::Relaxed) {
+        ROW_H_COMPACT
+    } else {
+        ROW_H_NORMAL
+    }
+}
 pub const SIDEBAR_W: f32 = 236.0;
 /// Barra lateral estreita para janelas abaixo de `COMPACT_W`.
 pub const SIDEBAR_COMPACT_W: f32 = 184.0;
@@ -105,6 +120,8 @@ pub struct App {
     pub palette: crate::palettes::Palette,
     /// Abas numa coluna à esquerda em vez de na barra de título.
     pub vertical_tabs: bool,
+    /// Caixas de seleção nas linhas da lista (preferência `checkboxes`).
+    pub checkboxes: bool,
     /// Barra lateral unificada recolhida em faixa de ícones; abre ao passar o mouse.
     pub sidebar_hide: bool,
     pub sidebar_hover: bool,
@@ -718,6 +735,16 @@ pub enum Message {
         index: usize,
     },
     PressEmpty(u64),
+    /// Propriedades: `None` troca "somente leitura"; `Some(bit)` inverte um bit de permissão (`0o400`...).
+    ChangePermission {
+        path: PathBuf,
+        bit: Option<u32>,
+    },
+    /// Caixa de seleção da linha: liga ou desliga só este item, sem mexer nos outros.
+    ToggleCheck {
+        tab: u64,
+        index: usize,
+    },
     BandMove {
         tab: u64,
         at: iced::Point,
@@ -1023,7 +1050,11 @@ impl App {
             disk_stop: Arc::new(AtomicBool::new(false)),
             next_toast: 0,
             palette,
-            vertical_tabs: crate::session::setting("vertical_tabs").as_deref() == Some("true"),
+            checkboxes: crate::prefs::flag("checkboxes"),
+            vertical_tabs: {
+                set_compact(crate::prefs::flag("compact"));
+                crate::session::setting("vertical_tabs").as_deref() == Some("true")
+            },
             sidebar_hide: crate::session::setting("sidebar_autohide").as_deref() == Some("true"),
             sidebar_hover: false,
             folder_sizes: folder_sizes::enabled(),
@@ -1587,7 +1618,7 @@ impl App {
 
     fn move_cursor(&mut self, delta: isize, extend: bool) -> Task<Message> {
         let cols = if self.tab().grid { self.grid_cols() as isize } else { 1 };
-        let page = ((self.tab().viewport_h / if self.tab().grid { self.cell_h() } else { ROW_H }) as isize).max(1) * cols;
+        let page = ((self.tab().viewport_h / if self.tab().grid { self.cell_h() } else { row_h() }) as isize).max(1) * cols;
         let delta = match delta {
             isize::MIN => isize::MIN / 2,
             isize::MAX => isize::MAX / 2,
@@ -1618,7 +1649,7 @@ impl App {
     fn reveal_cursor(&mut self, id: u64) -> Task<Message> {
         let (cols, cell_h) = (self.grid_cols(), self.cell_h());
         let Some(tab) = self.find_tab(id) else { return Task::none() };
-        let (row, h) = if tab.grid { (tab.cursor / cols, cell_h) } else { (tab.row_of(tab.cursor), ROW_H) };
+        let (row, h) = if tab.grid { (tab.cursor / cols, cell_h) } else { (tab.row_of(tab.cursor), row_h()) };
         let top = row as f32 * h;
         let target = if top < tab.scroll_y {
             top
@@ -1670,8 +1701,8 @@ impl App {
         if tab.grid || computer::is(&tab.path) {
             return Task::none();
         }
-        let first = ((tab.scroll_y / ROW_H).floor() as usize).saturating_sub(crate::view::OVERSCAN);
-        let end = (first + (tab.viewport_h / ROW_H).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
+        let first = ((tab.scroll_y / row_h()).floor() as usize).saturating_sub(crate::view::OVERSCAN);
+        let end = (first + (tab.viewport_h / row_h()).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
         let window: Vec<PathBuf> =
             (first..end).filter_map(|r| tab.item_at_row(r)).filter_map(|i| tab.entry_at(i)).map(|e| e.path.clone()).collect();
         let wanted: Vec<PathBuf> = window.iter().filter(|p| !self.extras.contains_key(*p)).cloned().collect();
@@ -3677,6 +3708,21 @@ impl App {
             },
             Message::PressItem { tab, index } => self.press_item(tab, index),
             Message::PressEmpty(tab) => self.press_empty(tab),
+            Message::ChangePermission { path, bit } => self.change_permission(path, bit),
+            Message::ToggleCheck { tab, index } => {
+                if let Some(pane) = self.pane_of(tab) {
+                    self.active = pane;
+                }
+                if let Some(t) = self.find_tab(tab) {
+                    if let Some(path) = t.entry_at(index).map(|e| e.path.clone()) {
+                        if !t.selected.remove(&path) {
+                            t.selected.insert(path);
+                        }
+                        t.cursor = index;
+                    }
+                }
+                Task::none()
+            }
             Message::BandMove { tab, at } => self.band_move(tab, at),
             Message::PointerMoved(at) => self.pointer_moved(at),
             Message::PointerUp => self.pointer_up(),

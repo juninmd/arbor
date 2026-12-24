@@ -391,4 +391,13 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Arquivos grandes demais para comparar aqui (limite de {})", "Dateien zu groß für den Vergleich hier (Grenze {})"),
     ("… (mostrando as primeiras {} linhas)", "… (die ersten {} Zeilen werden angezeigt)"),
     ("rola", "scrollen"),
+    ("Modo compacto", "Kompaktmodus"),
+    ("Linhas mais baixas na lista: cabem mais itens na tela", "Niedrigere Listenzeilen: mehr Einträge passen auf den Bildschirm"),
+    ("Caixas de seleção", "Auswahlkästchen"),
+    ("Uma caixa em cada linha para marcar itens sem Ctrl nem Shift", "Ein Kästchen pro Zeile zum Markieren ohne Strg oder Umschalt"),
+    ("Tornar gravável", "Beschreibbar machen"),
+    ("Tornar somente leitura", "Schreibschutz setzen"),
+    ("Dono", "Besitzer"),
+    ("Grupo", "Gruppe"),
+    ("Outros", "Andere"),
 ];

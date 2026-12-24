@@ -119,6 +119,20 @@ pub const PREFS: &[Pref] = &[
         kind: Kind::Bool { default: false },
     },
     Pref {
+        key: "compact",
+        tab: Tab::Appearance,
+        label: "Modo compacto",
+        hint: "Linhas mais baixas na lista: cabem mais itens na tela",
+        kind: Kind::Bool { default: false },
+    },
+    Pref {
+        key: "checkboxes",
+        tab: Tab::Appearance,
+        label: "Caixas de seleção",
+        hint: "Uma caixa em cada linha para marcar itens sem Ctrl nem Shift",
+        kind: Kind::Bool { default: false },
+    },
+    Pref {
         key: "animations",
         tab: Tab::Appearance,
         label: "Animações",

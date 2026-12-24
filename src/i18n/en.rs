@@ -399,4 +399,13 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Arquivos grandes demais para comparar aqui (limite de {})", "Files too large to compare here (limit {})"),
     ("… (mostrando as primeiras {} linhas)", "… (showing the first {} lines)"),
     ("rola", "scroll"),
+    ("Modo compacto", "Compact mode"),
+    ("Linhas mais baixas na lista: cabem mais itens na tela", "Shorter list rows: more items fit on screen"),
+    ("Caixas de seleção", "Selection checkboxes"),
+    ("Uma caixa em cada linha para marcar itens sem Ctrl nem Shift", "A box on each row to tick items without Ctrl or Shift"),
+    ("Tornar gravável", "Make writable"),
+    ("Tornar somente leitura", "Make read-only"),
+    ("Dono", "Owner"),
+    ("Grupo", "Group"),
+    ("Outros", "Others"),
 ];

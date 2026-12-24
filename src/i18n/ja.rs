@@ -391,4 +391,13 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Arquivos grandes demais para comparar aqui (limite de {})", "ファイルが大きすぎてここでは比較できません（上限 {}）"),
     ("… (mostrando as primeiras {} linhas)", "…（最初の {} 行を表示）"),
     ("rola", "スクロール"),
+    ("Modo compacto", "コンパクト表示"),
+    ("Linhas mais baixas na lista: cabem mais itens na tela", "行の高さを抑えて、画面に多くの項目を表示します"),
+    ("Caixas de seleção", "選択チェックボックス"),
+    ("Uma caixa em cada linha para marcar itens sem Ctrl nem Shift", "各行のチェックボックスで、Ctrl や Shift なしに項目を選べます"),
+    ("Tornar gravável", "書き込み可能にする"),
+    ("Tornar somente leitura", "読み取り専用にする"),
+    ("Dono", "所有者"),
+    ("Grupo", "グループ"),
+    ("Outros", "その他"),
 ];

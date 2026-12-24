@@ -2,7 +2,7 @@
 //! para uma pasta (linha, barra lateral ou outro painel). Enquanto um gesto está ativo, `pointer::arm`
 //! faz a assinatura de eventos mandar movimentos e o soltar do botão; fora disso, nenhuma mensagem.
 
-use super::{App, Message, ROW_H};
+use super::{App, Message, row_h};
 use crate::columns::{Col, Columns};
 use crate::{computer, pins, pointer};
 use arbor_core::ops::{Conflict, Op};
@@ -77,8 +77,8 @@ pub fn band_hits(r: Rectangle, l: &Layout, n: usize) -> Vec<usize> {
         return vec![];
     }
     if !l.grid {
-        let first = (r.y / ROW_H).floor().max(0.0) as usize;
-        let last = ((r.y + r.height) / ROW_H).floor().max(0.0) as usize;
+        let first = (r.y / row_h()).floor().max(0.0) as usize;
+        let last = ((r.y + r.height) / row_h()).floor().max(0.0) as usize;
         return (first..=last.min(n - 1)).filter(|&i| i < n).collect();
     }
     // A grade começa em (10, 4): o recuo da `scrollable` em `view::grid`.
@@ -330,7 +330,7 @@ mod tests {
     #[test]
     fn retangulo_na_lista_pega_as_linhas_tocadas() {
         let l = Layout { grid: false, cols: 1, cell_w: 0.0, cell_h: 0.0 };
-        let r = Rectangle { x: 5.0, y: ROW_H * 1.5, width: 40.0, height: ROW_H * 2.0 };
+        let r = Rectangle { x: 5.0, y: row_h() * 1.5, width: 40.0, height: row_h() * 2.0 };
         assert_eq!(band_hits(r, &l, 10), [1, 2, 3]);
         assert_eq!(band_hits(r, &l, 3), [1, 2], "não passa do fim da lista");
         assert!(band_hits(r, &l, 0).is_empty());

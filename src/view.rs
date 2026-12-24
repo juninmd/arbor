@@ -4,7 +4,7 @@
 //! O visual segue o protótipo "arbor Glass" (tokens em `theme.rs`): aurora ao fundo, cartões de vidro,
 //! ficha de cor por tipo, pílula de seleção e velocidade visível ("N itens em X ms").
 
-use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateState, JUMP_INPUT, PALETTE_INPUT, PROMPT_INPUT, ROW_H};
+use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateState, JUMP_INPUT, PALETTE_INPUT, PROMPT_INPUT, row_h};
 use crate::columns::Col;
 use crate::commands::Cmd;
 use crate::computer::{self, Drive, Media};
@@ -528,7 +528,7 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         (Col::Created, tr("Criado"), None, false),
         (Col::Dims, tr("Dimensões"), None, false),
     ];
-    let mut r = row![space().width(34), col(tr("Nome"), Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
+    let mut r = row![space().width(if app.checkboxes { 62.0 } else { 34.0 }), col(tr("Nome"), Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
     for (c, label, key, right) in specs.into_iter().filter(|s| cols.shown(s.0)) {
         // Alça de 10 px entre as colunas (o espaçamento): arrastar muda a largura da coluna à direita.
         let line = container(space().width(1).height(14))
@@ -543,18 +543,18 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
 
 fn list<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
     let total = tab.row_count();
-    let first = ((tab.scroll_y / ROW_H).floor() as usize).saturating_sub(OVERSCAN).min(total);
-    let end = (first + (tab.viewport_h / ROW_H).ceil() as usize + 2 * OVERSCAN).min(total);
-    let mut col = Column::new().push(space().height(first as f32 * ROW_H));
+    let first = ((tab.scroll_y / row_h()).floor() as usize).saturating_sub(OVERSCAN).min(total);
+    let end = (first + (tab.viewport_h / row_h()).ceil() as usize + 2 * OVERSCAN).min(total);
+    let mut col = Column::new().push(space().height(first as f32 * row_h()));
     for r in first..end {
         col = col.push(match tab.item_at_row(r) {
             Some(i) => list_row(app, tab, i, pane_active),
             None => group_header(tab, r),
         });
     }
-    col = col.push(space().height((total - end) as f32 * ROW_H));
+    col = col.push(space().height((total - end) as f32 * row_h()));
     let id = tab.id;
-    let content = surface(app, tab, col.padding(Padding::from([0, 8]).bottom(8.0)), total as f32 * ROW_H + 8.0);
+    let content = surface(app, tab, col.padding(Padding::from([0, 8]).bottom(8.0)), total as f32 * row_h() + 8.0);
     scrollable(content)
         .id(tab.scroll_id())
         .on_scroll(move |viewport| Message::Scrolled { tab: id, viewport })
@@ -566,7 +566,7 @@ fn list<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
 
 /// Cabeçalho de grupo como no Explorer: rótulo, contagem e um fio até a borda.
 fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
-    let Some(crate::app::groups::Row::Header { label, count }) = tab.grouped.rows.get(row) else { return space().height(ROW_H).into() };
+    let Some(crate::app::groups::Row::Header { label, count }) = tab.grouped.rows.get(row) else { return space().height(row_h()).into() };
     let rule = container(space().height(1))
         .width(Fill)
         .style(|t: &Theme| container::Style { background: Some(theme::alpha(theme::tokens(t).ink, 0.12).into()), ..Default::default() });
@@ -577,7 +577,7 @@ fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
     ]
     .spacing(8)
     .align_y(Alignment::Center);
-    container(line).height(ROW_H).padding([0, 12]).align_y(Alignment::Center).into()
+    container(line).height(row_h()).padding([0, 12]).align_y(Alignment::Center).into()
 }
 
 /// Tamanho da coluna: vazio até a soma chegar, "?" quando a soma ficou incompleta.
@@ -663,6 +663,9 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     if tab.nest_ok() {
         line = line.push(nest_lead(tab, e, i));
     }
+    if app.checkboxes {
+        line = line.push(check_box(tab.id, i, selected));
+    }
     line = line.push(entry_chip(entry_kind(e, drive), 24.0, dim, repo)).push(name);
     if e.is_link {
         let badge = container(icon(Icon::Link, 12.0, theme::now().hues.iris)).padding([1, 4]).style(|t: &Theme| container::Style {
@@ -701,7 +704,7 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
             .push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3));
     }
     let hot = app.hover == Some((tab.id, i)) && !selected && !cursor && !drop_here;
-    let cell = container(line).height(ROW_H).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {
+    let cell = container(line).height(row_h()).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {
         let s = theme::row(t, selected || drop_here, cursor || drop_here, pane_active);
         if hot {
             theme::hovered(t, s)
@@ -714,6 +717,20 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         .on_press(Message::PressItem { tab: tab.id, index: i })
         .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
         .into()
+}
+
+/// Caixa de seleção da linha (preferência `checkboxes`): marca o item sem `Ctrl` nem `Shift`.
+fn check_box<'a>(tab: u64, index: usize, on: bool) -> Element<'a, Message> {
+    let mark: Element<'a, Message> = if on { icon(Icon::Check, 12.0, Color::WHITE).into() } else { space().into() };
+    let boxed = container(mark).width(18).height(18).align_x(Alignment::Center).align_y(Alignment::Center).style(move |t: &Theme| {
+        let k = theme::tokens(t);
+        container::Style {
+            background: on.then(|| k.hues.iris.into()),
+            border: iced::Border { color: if on { k.hues.iris } else { theme::alpha(k.ink, 0.45) }, width: 1.5, radius: 5.0.into() },
+            ..Default::default()
+        }
+    });
+    mouse_area(boxed).on_press(Message::ToggleCheck { tab, index }).into()
 }
 
 fn grid<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {

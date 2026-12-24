@@ -391,4 +391,13 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Arquivos grandes demais para comparar aqui (limite de {})", "Файлы слишком велики для сравнения здесь (предел {})"),
     ("… (mostrando as primeiras {} linhas)", "… (показаны первые {} строк)"),
     ("rola", "прокрутка"),
+    ("Modo compacto", "Компактный режим"),
+    ("Linhas mais baixas na lista: cabem mais itens na tela", "Более низкие строки: на экране помещается больше элементов"),
+    ("Caixas de seleção", "Флажки выбора"),
+    ("Uma caixa em cada linha para marcar itens sem Ctrl nem Shift", "Флажок в каждой строке: отмечайте элементы без Ctrl и Shift"),
+    ("Tornar gravável", "Разрешить запись"),
+    ("Tornar somente leitura", "Сделать только для чтения"),
+    ("Dono", "Владелец"),
+    ("Grupo", "Группа"),
+    ("Outros", "Остальные"),
 ];

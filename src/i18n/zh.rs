@@ -391,4 +391,13 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Arquivos grandes demais para comparar aqui (limite de {})", "文件过大，无法在此比较（上限 {}）"),
     ("… (mostrando as primeiras {} linhas)", "…（显示前 {} 行）"),
     ("rola", "滚动"),
+    ("Modo compacto", "紧凑模式"),
+    ("Linhas mais baixas na lista: cabem mais itens na tela", "列表行更矮,屏幕上可显示更多项目"),
+    ("Caixas de seleção", "选择复选框"),
+    ("Uma caixa em cada linha para marcar itens sem Ctrl nem Shift", "每行一个复选框,无需 Ctrl 或 Shift 即可勾选"),
+    ("Tornar gravável", "设为可写"),
+    ("Tornar somente leitura", "设为只读"),
+    ("Dono", "所有者"),
+    ("Grupo", "组"),
+    ("Outros", "其他人"),
 ];
