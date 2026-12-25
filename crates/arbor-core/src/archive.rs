@@ -74,6 +74,8 @@ pub struct Member {
     pub is_dir: bool,
     pub size: u64,
     pub modified: Option<SystemTime>,
+    /// Permissões Unix gravadas no compactado (só os 9 bits de rwx), quando o formato as guarda.
+    pub mode: Option<u32>,
 }
 
 /// Caminho interno seguro: sem raiz, sem `..`, sem `.`.
@@ -108,6 +110,65 @@ fn tar_reader(archive: &Path, format: Format) -> io::Result<tar::Archive<Box<dyn
     Ok(tar::Archive::new(reader))
 }
 
+/// Data de um membro do zip. O campo estendido (0x5455) é UTC; a data MS-DOS de sempre é a hora local de quem criou o
+/// arquivo, então entra no fuso deste computador, como fazem o Explorer e o Info-ZIP.
+fn zip_modified<R: Read>(f: &zip::read::ZipFile<'_, R>) -> Option<SystemTime> {
+    let utc = f.extra_data_fields().find_map(|x| match x {
+        zip::ExtraField::ExtendedTimestamp(t) => t.mod_time(),
+        _ => None,
+    });
+    if let Some(secs) = utc {
+        return Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(u64::from(secs)));
+    }
+    let d = f.last_modified()?;
+    let date = chrono::NaiveDate::from_ymd_opt(d.year().into(), d.month().into(), d.day().into())?;
+    let t = date.and_hms_opt(d.hour().into(), d.minute().into(), d.second().into())?;
+    t.and_local_timezone(chrono::Local).earliest().map(SystemTime::from)
+}
+
+/// Devolve aos itens extraídos a data e as permissões gravadas no compactado. Roda depois de tudo escrito, porque criar
+/// um arquivo muda a data da pasta. Falha aqui não perde conteúdo, então não interrompe a extração.
+fn restore_meta(all: &[Member], target_of: &(dyn Fn(&Path) -> Option<PathBuf> + Sync)) {
+    use rayon::prelude::*;
+    all.par_iter().filter(|m| m.modified.is_some() || m.mode.is_some()).for_each(|m| {
+        let Some(to) = target_of(&m.path) else { return };
+        // Nunca através de um link: só o que a extração criou aqui.
+        let Ok(meta) = fs::symlink_metadata(&to) else { return };
+        if meta.is_dir() != m.is_dir || !(meta.is_dir() || meta.is_file()) {
+            return;
+        }
+        if let (Some(t), Ok(f)) = (m.modified, open_for_times(&to, meta.is_dir())) {
+            let _ = f.set_modified(t);
+        }
+        #[cfg(unix)]
+        if let Some(mode) = m.mode.filter(|m| *m != 0) {
+            use std::os::unix::fs::PermissionsExt;
+            let current = meta.permissions().mode() & 0o777;
+            let wanted = restored_mode(current, mode, m.is_dir);
+            if wanted != current {
+                let _ = fs::set_permissions(&to, fs::Permissions::from_mode(wanted));
+            }
+        }
+    });
+}
+
+/// No Unix basta leitura para mudar a data; no Windows precisa de escrita, e pastas ficam com a data de agora.
+fn open_for_times(path: &Path, is_dir: bool) -> io::Result<File> {
+    if cfg!(windows) && !is_dir {
+        fs::OpenOptions::new().write(true).open(path)
+    } else {
+        File::open(path)
+    }
+}
+
+/// `current` é o que o sistema deu ao arquivo novo (já com a umask). O compactado pode tirar bits e devolver o de
+/// execução a quem já lê, nunca abrir para quem a umask deixou de fora. O dono sempre continua podendo ler e escrever.
+#[cfg(unix)]
+fn restored_mode(current: u32, stored: u32, is_dir: bool) -> u32 {
+    let allowed = current | ((current & 0o444) >> 2);
+    (stored & allowed) | if is_dir { 0o700 } else { 0o600 }
+}
+
 /// Todos os membros do compactado.
 pub fn members(archive: &Path) -> io::Result<Vec<Member>> {
     let format = format_of(archive).ok_or_else(|| invalid("formato não suportado"))?;
@@ -118,12 +179,8 @@ pub fn members(archive: &Path) -> io::Result<Vec<Member>> {
             for i in 0..zip.len() {
                 let f = zip.by_index_raw(i).map_err(invalid)?;
                 let Some(path) = f.enclosed_name().and_then(|p| clean(&p.to_string_lossy())) else { continue };
-                let modified = f.last_modified().and_then(|d| {
-                    let date = chrono::NaiveDate::from_ymd_opt(d.year() as i32, d.month() as u32, d.day() as u32)?;
-                    let t = date.and_hms_opt(d.hour() as u32, d.minute() as u32, d.second() as u32)?;
-                    Some(SystemTime::from(t.and_utc()))
-                });
-                out.push(Member { path, is_dir: f.is_dir(), size: f.size(), modified });
+                let mode = f.unix_mode().filter(|_| !f.is_symlink()).map(|m| m & 0o777);
+                out.push(Member { path, is_dir: f.is_dir(), size: f.size(), modified: zip_modified(&f), mode });
             }
         }
         Format::SevenZ => {
@@ -131,20 +188,23 @@ pub fn members(archive: &Path) -> io::Result<Vec<Member>> {
             for e in &reader.archive().files {
                 let Some(path) = clean(e.name()) else { continue };
                 let modified = e.has_last_modified_date.then(|| SystemTime::from(e.last_modified_date()));
-                out.push(Member { path, is_dir: e.is_directory(), size: e.size(), modified });
+                // O p7zip guarda o modo Unix nos 16 bits altos dos atributos e avisa com o bit 0x8000.
+                let attrs = e.windows_attributes();
+                let mode = (attrs & 0x8000 != 0).then_some((attrs >> 16) & 0o777);
+                out.push(Member { path, is_dir: e.is_directory(), size: e.size(), modified, mode });
             }
         }
         Format::Rar => {
             let rar = rarchive::Archive::open(archive).map_err(invalid)?;
             for e in rar.entries() {
                 let Some(path) = clean(&e.name) else { continue };
-                out.push(Member { path, is_dir: e.is_dir, size: e.size, modified: e.mtime });
+                out.push(Member { path, is_dir: e.is_dir, size: e.size, modified: e.mtime, mode: None });
             }
         }
         Format::Iso => {
             for i in crate::iso::read_index(&mut File::open(archive)?)? {
                 let Some(path) = clean(&i.path) else { continue };
-                out.push(Member { path, is_dir: i.is_dir, size: i.size, modified: i.modified });
+                out.push(Member { path, is_dir: i.is_dir, size: i.size, modified: i.modified, mode: None });
             }
         }
         Format::Tar | Format::TarGz | Format::TarXz => {
@@ -154,7 +214,8 @@ pub fn members(archive: &Path) -> io::Result<Vec<Member>> {
                 let Some(path) = e.path().ok().and_then(|p| clean(&p.to_string_lossy())) else { continue };
                 let h = e.header();
                 let modified = h.mtime().ok().map(|s| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(s));
-                out.push(Member { path, is_dir: h.entry_type().is_dir(), size: h.size().unwrap_or(0), modified });
+                let mode = h.mode().ok().map(|m| m & 0o777);
+                out.push(Member { path, is_dir: h.entry_type().is_dir(), size: h.size().unwrap_or(0), modified, mode });
             }
         }
     }
@@ -217,6 +278,7 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
     let total: u64 = all.iter().filter(|m| target_of(&m.path).is_some()).map(|m| m.size).sum();
     if format_of(archive) == Some(Format::Rar) {
         extract_rar(archive, &target_of, total, &mut progress)?;
+        restore_meta(&all, &target_of);
         return Ok(renames.iter().map(|(_, to)| to.clone()).filter(|p| p.exists()).collect());
     }
     let mut done = 0u64;
@@ -286,6 +348,7 @@ pub fn extract(archive: &Path, wanted: &[PathBuf], dest: &Path, mut progress: im
             }
         }
     }
+    restore_meta(&all, &target_of);
     Ok(renames.into_iter().map(|(_, to)| to).filter(|p| p.exists()).collect())
 }
 
@@ -426,6 +489,33 @@ fn extract_rar(
     })
 }
 
+/// Opções do membro com a data e as permissões do arquivo no disco: a data vai em UTC no campo estendido e, para
+/// programas que só leem a data MS-DOS, também na hora local.
+fn with_meta(opts: zip::write::SimpleFileOptions, disk: &Path) -> io::Result<zip::write::FullFileOptions<'static, 'static>> {
+    use chrono::{Datelike, Timelike};
+    let meta = fs::symlink_metadata(disk)?;
+    let mut opts = opts.into_full_options();
+    if let Ok(modified) = meta.modified() {
+        let secs = modified.duration_since(SystemTime::UNIX_EPOCH).ok().and_then(|d| u32::try_from(d.as_secs()).ok());
+        opts = opts.with_extended_timestamp(secs, None, None).map_err(invalid)?;
+        let t = chrono::DateTime::<chrono::Local>::from(modified);
+        let part = |n: u32| n as u8; // mês, dia, hora, minuto e segundo cabem em u8
+        let dos = u16::try_from(t.year()).ok().and_then(|year| {
+            zip::DateTime::from_date_and_time(year, part(t.month()), part(t.day()), part(t.hour()), part(t.minute()), part(t.second())).ok()
+        });
+        // Fora de 1980-2107 a data MS-DOS não existe; fica a padrão e vale o campo estendido.
+        if let Some(dos) = dos {
+            opts = opts.last_modified_time(dos);
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        opts = opts.unix_permissions(meta.permissions().mode() & 0o777);
+    }
+    Ok(opts)
+}
+
 /// Cria `dest` (zip) com `sources` (arquivos e pastas) na raiz do zip.
 pub fn compress_zip(sources: &[PathBuf], dest: &Path, mut progress: impl FnMut(u64, u64) -> bool) -> io::Result<()> {
     let part = dest.with_file_name(format!(".{}.arbor-part", name(dest)));
@@ -442,6 +532,7 @@ pub fn compress_zip(sources: &[PathBuf], dest: &Path, mut progress: impl FnMut(u
         let mut done = 0;
         let mut buf = vec![0u8; 1 << 20];
         for (disk, inner, is_dir) in files {
+            let opts = with_meta(opts, &disk)?;
             if is_dir {
                 zip.add_directory(inner, opts).map_err(invalid)?;
                 continue;
@@ -617,6 +708,83 @@ mod tests {
         let mut conteudos: Vec<String> = fs::read_dir(&out).unwrap().map(|e| fs::read_to_string(e.unwrap().path()).unwrap()).collect();
         conteudos.sort();
         assert_eq!(conteudos, vec!["AAA".to_string(), "BBB".to_string()], "cada item precisa de destino próprio");
+    }
+
+    fn quando() -> SystemTime {
+        SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_001)
+    }
+
+    fn data(p: &Path) -> SystemTime {
+        fs::metadata(p).unwrap().modified().unwrap()
+    }
+
+    #[test]
+    fn zip_ida_e_volta_guarda_a_data_dos_arquivos_e_pastas() {
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("projeto");
+        fs::create_dir(&src).unwrap();
+        fs::write(src.join("nota.txt"), "oi").unwrap();
+        File::options().write(true).open(src.join("nota.txt")).unwrap().set_modified(quando()).unwrap();
+        #[cfg(unix)]
+        File::open(&src).unwrap().set_modified(quando()).unwrap();
+        let zip = d.path().join("p.zip");
+        compress_zip(&[src], &zip, |_, _| true).unwrap();
+        let listed = list(&zip, Path::new("projeto")).unwrap();
+        assert_eq!(listed[0].modified, Some(quando()), "a lista de dentro do zip mostra a data do arquivo");
+        let out = d.path().join("out");
+        fs::create_dir(&out).unwrap();
+        extract(&zip, &[], &out, |_, _| true).unwrap();
+        assert_eq!(data(&out.join("projeto/nota.txt")), quando());
+        #[cfg(unix)]
+        assert_eq!(data(&out.join("projeto")), quando());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn script_continua_executavel_depois_do_zip_e_do_tar() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let script = d.path().join("instalar.sh");
+        fs::write(&script, "#!/bin/sh\necho ok\n").unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        let zip = d.path().join("a.zip");
+        compress_zip(std::slice::from_ref(&script), &zip, |_, _| true).unwrap();
+        let tgz = d.path().join("a.tar.gz");
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(File::create(&tgz).unwrap(), flate2::Compression::fast()));
+        tar.append_path_with_name(&script, "instalar.sh").unwrap();
+        tar.into_inner().unwrap().finish().unwrap();
+        for archive in [zip, tgz] {
+            let out = tempfile::tempdir().unwrap();
+            extract(&archive, &[], out.path(), |_, _| true).unwrap();
+            let run = std::process::Command::new(out.path().join("instalar.sh")).output();
+            assert_eq!(run.unwrap_or_else(|e| panic!("{}: {e}", archive.display())).stdout, b"ok\n");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn permissao_do_compactado_nunca_abre_alem_da_umask() {
+        // umask 077: arquivo novo nasce 600, e um 777 no compactado só devolve a execução do dono.
+        assert_eq!(restored_mode(0o600, 0o777, false), 0o700);
+        // umask 022, script 755 e chave 600.
+        assert_eq!(restored_mode(0o644, 0o755, false), 0o755);
+        assert_eq!(restored_mode(0o644, 0o600, false), 0o600);
+        // Só leitura no compactado: o dono ainda consegue editar e apagar.
+        assert_eq!(restored_mode(0o644, 0o444, false), 0o644);
+        assert_eq!(restored_mode(0o755, 0o555, true), 0o755);
+    }
+
+    #[test]
+    fn data_ms_dos_do_zip_e_hora_local() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("dos.zip");
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        let when = zip::DateTime::from_date_and_time(2024, 6, 15, 12, 30, 10).unwrap();
+        zip.start_file("a.txt", zip::write::SimpleFileOptions::default().last_modified_time(when)).unwrap();
+        zip.write_all(b"a").unwrap();
+        zip.finish().unwrap();
+        let modified = list(&path, Path::new("")).unwrap()[0].modified;
+        assert_eq!(crate::entry::human_time(modified), "15/06/2024 12:30");
     }
 
     #[test]
