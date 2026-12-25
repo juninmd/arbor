@@ -4,7 +4,7 @@
 //! O visual segue o protótipo "arbor Glass" (tokens em `theme.rs`): aurora ao fundo, cartões de vidro,
 //! ficha de cor por tipo, pílula de seleção e velocidade visível ("N itens em X ms").
 
-use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateState, JUMP_INPUT, PALETTE_INPUT, PROMPT_INPUT, row_h};
+use crate::app::{row_h, App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateState, JUMP_INPUT, PALETTE_INPUT, PROMPT_INPUT};
 use crate::columns::Col;
 use crate::commands::Cmd;
 use crate::computer::{self, Drive, Media};
@@ -723,11 +723,23 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
                 .into(),
             Col::Created => {
                 let t = lazy.map(|x| human_time(x.created)).unwrap_or_default();
-                text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Created)).wrapping(Wrapping::None).style(theme::ink3).into()
+                text(t)
+                    .font(theme::MONO)
+                    .size(theme::TEXT_XS)
+                    .width(cols.width(Col::Created))
+                    .wrapping(Wrapping::None)
+                    .style(theme::ink3)
+                    .into()
             }
             Col::Dims => {
                 let t = lazy.map(|x| crate::extra_cols::dims_text(x.dims)).unwrap_or_default();
-                text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3).into()
+                text(t)
+                    .font(theme::MONO)
+                    .size(theme::TEXT_XS)
+                    .width(cols.width(Col::Dims))
+                    .wrapping(Wrapping::None)
+                    .style(theme::ink3)
+                    .into()
             }
         };
         line = line.push(cell);

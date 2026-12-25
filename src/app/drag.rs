@@ -2,7 +2,7 @@
 //! para uma pasta (linha, barra lateral ou outro painel). Enquanto um gesto está ativo, `pointer::arm`
 //! faz a assinatura de eventos mandar movimentos e o soltar do botão; fora disso, nenhuma mensagem.
 
-use super::{App, Message, row_h};
+use super::{row_h, App, Message};
 use crate::columns::{Col, Columns};
 use crate::{computer, pins, pointer};
 use arbor_core::ops::{Conflict, Op};
@@ -20,12 +20,7 @@ pub enum Gesture {
     None,
     /// Botão apertado num item; vira `Drag` se o mouse andar. `collapse`: clique simples num item já
     /// selecionado só desfaz a seleção múltipla ao soltar (senão não daria para arrastar vários).
-    Press {
-        tab: u64,
-        index: usize,
-        at: Point,
-        collapse: bool,
-    },
+    Press { tab: u64, index: usize, at: Point, collapse: bool },
     Drag {
         paths: Vec<PathBuf>,
         at: Point,
@@ -34,41 +29,17 @@ pub enum Gesture {
         right: bool,
     },
     /// Botão direito apertado num item: sem mover é o menu de contexto; movendo vira `Drag { right: true }`.
-    RightPress {
-        tab: u64,
-        index: usize,
-        at: Point,
-    },
+    RightPress { tab: u64, index: usize, at: Point },
     /// Arrastando uma aba da barra de título (`tab_drag.rs`): `from_x` é onde a aba está em relação ao mouse.
-    Tab {
-        pane: usize,
-        index: usize,
-        from_x: f32,
-        moved: bool,
-    },
+    Tab { pane: usize, index: usize, from_x: f32, moved: bool },
     /// Arrastando a borda de uma coluna do cabeçalho: a largura acompanha o mouse.
-    Resize {
-        col: Col,
-        from_x: f32,
-        start_w: f32,
-    },
+    Resize { col: Col, from_x: f32, start_w: f32 },
     /// Arrastando a borda esquerda do painel de detalhes: puxar para a esquerda alarga.
-    DetailsResize {
-        from_x: f32,
-        start_w: f32,
-    },
+    DetailsResize { from_x: f32, start_w: f32 },
     /// Arrastando a borda direita da barra lateral: puxar para a direita alarga.
-    SidebarResize {
-        from_x: f32,
-        start_w: f32,
-    },
+    SidebarResize { from_x: f32, start_w: f32 },
     /// Coordenadas do conteúdo da lista/grade; `start` chega no primeiro movimento.
-    Band {
-        tab: u64,
-        start: Option<Point>,
-        end: Point,
-        base: HashSet<PathBuf>,
-    },
+    Band { tab: u64, start: Option<Point>, end: Point, base: HashSet<PathBuf> },
 }
 
 /// Layout da área rolável, para achar os itens dentro do retângulo.

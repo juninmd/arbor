@@ -1334,7 +1334,9 @@ impl App {
                 pointer::armed().then_some(Message::PointerMoved(position))
             }
             Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) if pointer::armed() => Some(Message::PointerUp),
-            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Right)) if pointer::armed() => Some(Message::PointerUpRight),
+            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Right)) if pointer::armed() => {
+                Some(Message::PointerUpRight)
+            }
             // Botões laterais do mouse voltam e avançam.
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Back)) => Some(Message::Run(Cmd::Back)),
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Forward)) => Some(Message::Run(Cmd::Forward)),
