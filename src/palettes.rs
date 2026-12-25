@@ -100,7 +100,12 @@ const SUNSET: Tokens = dark_with(0x140a10, 0x34202c, 0xffb38a, 0xff8fc8);
 /// Nome de tema (em português) no idioma atual.
 pub fn shown_name(pt: &'static str) -> &'static str {
     let command = ALL.iter().map(|p| p.cmd().pt_label()).find(|l| l.strip_prefix("Tema: ") == Some(pt));
-    command.and_then(|l| crate::i18n::tr(l).split_once([':', '：'])).map_or(pt, |(_, name)| name.trim())
+    command.and_then(|l| after_colon(crate::i18n::tr(l))).unwrap_or(pt)
+}
+
+/// "Tema: Alvorada" → "Alvorada"; o chinês e o japonês usam os dois-pontos largos.
+fn after_colon(label: &str) -> Option<&str> {
+    label.split_once([':', '：']).map(|(_, name)| name.trim())
 }
 
 impl Palette {
@@ -359,7 +364,8 @@ mod tests {
         assert_eq!(names.len(), ALL.len());
         for p in ALL {
             assert_eq!(p.cmd().pt_label(), format!("Tema: {}", p.name()), "o comando da paleta usa o mesmo nome");
-            assert_eq!(p.shown_name(), p.name(), "em português o nome não muda");
+            // Sem passar por `tr`: outro teste pode trocar o idioma do processo ao abrir o app.
+            assert_eq!(after_colon(p.cmd().pt_label()), Some(p.name()), "em português o nome não muda");
         }
     }
 
