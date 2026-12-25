@@ -30,6 +30,14 @@ pub enum Gesture {
         paths: Vec<PathBuf>,
         at: Point,
         over: Option<PathBuf>,
+        /// Arraste com o botão direito: ao soltar pergunta copiar, mover ou criar atalho.
+        right: bool,
+    },
+    /// Botão direito apertado num item: sem mover é o menu de contexto; movendo vira `Drag { right: true }`.
+    RightPress {
+        tab: u64,
+        index: usize,
+        at: Point,
     },
     /// Arrastando uma aba da barra de título (`tab_drag.rs`): `from_x` é onde a aba está em relação ao mouse.
     Tab {
@@ -229,7 +237,23 @@ impl App {
                     return Task::none();
                 }
                 let paths = t.targets();
-                self.gesture = Gesture::Drag { paths, at, over: None };
+                self.gesture = Gesture::Drag { paths, at, over: None, right: false };
+            }
+            Gesture::RightPress { tab, index, at: from } if from.distance(at) > DRAG_START => {
+                let (id, index) = (*tab, *index);
+                let Some(t) = self.find_tab(id) else { return Task::none() };
+                if computer::is_virtual(&t.path) {
+                    return Task::none();
+                }
+                if let Some(path) = t.entry_at(index).map(|e| e.path.clone()) {
+                    if !t.selected.contains(&path) {
+                        t.selected.clear();
+                        t.selected.insert(path);
+                        t.cursor = index;
+                    }
+                }
+                let paths = t.targets();
+                self.gesture = Gesture::Drag { paths, at, over: None, right: true };
             }
             Gesture::Drag { at: pos, .. } => *pos = at,
             Gesture::Tab { .. } => return self.tab_dragging(at),
@@ -265,7 +289,69 @@ impl App {
         Task::none()
     }
 
+    pub(super) fn press_item_right(&mut self, tab: u64, index: usize) -> Task<Message> {
+        if !matches!(self.gesture, Gesture::None) {
+            return Task::none();
+        }
+        self.gesture = Gesture::RightPress { tab, index, at: pointer::get() };
+        pointer::arm(true);
+        Task::none()
+    }
+
+    /// Soltou o botão direito: sem arraste abre o menu de contexto; com arraste sobre uma pasta pergunta o que fazer.
+    pub(super) fn pointer_up_right(&mut self) -> Task<Message> {
+        if !matches!(self.gesture, Gesture::RightPress { .. } | Gesture::Drag { right: true, .. }) {
+            return Task::none();
+        }
+        pointer::arm(false);
+        match std::mem::take(&mut self.gesture) {
+            Gesture::RightPress { tab, index, .. } => self.update(Message::ContextMenu { tab, index: Some(index) }),
+            Gesture::Drag { paths, over: Some(dest), .. } if valid_target(&paths, &dest) && !pins::is_drop(&dest) => {
+                self.overlay = super::Overlay::DropChoice { paths, dest };
+                Task::none()
+            }
+            _ => Task::none(),
+        }
+    }
+
+    /// Escolha do diálogo aberto pelo arraste com o botão direito.
+    pub(super) fn drop_choice(&mut self, action: super::DropAction) -> Task<Message> {
+        let super::Overlay::DropChoice { paths, dest } = std::mem::replace(&mut self.overlay, super::Overlay::None) else {
+            return Task::none();
+        };
+        let conflict = Conflict::KeepBoth;
+        match action {
+            super::DropAction::Copy => self.transfer(Op::Copy { sources: paths, dest, conflict }),
+            super::DropAction::Move => self.transfer(Op::Move { sources: paths, dest, conflict }),
+            super::DropAction::Shortcut => {
+                let tasks: Vec<_> = paths
+                    .into_iter()
+                    .map(|target| {
+                        let dest = dest.clone();
+                        Task::perform(
+                            async move {
+                                tokio::task::spawn_blocking(move || {
+                                    let name = target.file_name().ok_or("caminho sem nome")?.to_string_lossy().into_owned();
+                                    let ext = if cfg!(windows) { ".lnk" } else { "" };
+                                    let link = arbor_core::ops::unique_dest(&dest, &format!("{name} - Atalho{ext}"));
+                                    crate::shortcut::create(&target, &link).map(|()| link)
+                                })
+                                .await
+                                .unwrap_or_else(|e| Err(e.to_string()))
+                            },
+                            Message::Created,
+                        )
+                    })
+                    .collect();
+                Task::batch(tasks)
+            }
+        }
+    }
+
     pub(super) fn pointer_up(&mut self) -> Task<Message> {
+        if matches!(self.gesture, Gesture::RightPress { .. } | Gesture::Drag { right: true, .. }) {
+            return Task::none();
+        }
         pointer::arm(false);
         match std::mem::take(&mut self.gesture) {
             Gesture::Press { tab, index, collapse: true, .. } => self.click(tab, index),

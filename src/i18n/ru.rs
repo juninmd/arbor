@@ -400,4 +400,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Dono", "Владелец"),
     ("Grupo", "Группа"),
     ("Outros", "Остальные"),
+    ("Soltar aqui", "Перетащить сюда"),
+    ("Copiar aqui", "Копировать сюда"),
+    ("Mover aqui", "Переместить сюда"),
+    ("Criar atalho aqui", "Создать ярлык здесь"),
 ];

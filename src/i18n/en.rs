@@ -408,4 +408,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Dono", "Owner"),
     ("Grupo", "Group"),
     ("Outros", "Others"),
+    ("Soltar aqui", "Drop here"),
+    ("Copiar aqui", "Copy here"),
+    ("Mover aqui", "Move here"),
+    ("Criar atalho aqui", "Create shortcut here"),
 ];

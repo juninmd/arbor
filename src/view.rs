@@ -715,7 +715,7 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     // o arraste troca estes avisos pelos dele (ver `drop_zone`)
     drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
-        .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
+        .on_right_press(Message::PressItemRight { tab: tab.id, index: i })
         .into()
 }
 
@@ -909,7 +909,7 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
     let cell = container(cell).padding(if mode.shape == Shape::Line { [2, 5] } else { [5, 5] });
     drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
-        .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
+        .on_right_press(Message::PressItemRight { tab: tab.id, index: i })
         .into()
 }
 
@@ -1317,6 +1317,34 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         Overlay::Conflict { clashes, .. } => conflict_sheet(clashes),
         Overlay::Menu(m) => return Some(menu_view::menu(app, m)),
         Overlay::Jump(j) => return Some(menu_view::jump(app, j)),
+        Overlay::DropChoice { paths, dest } => {
+            let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| dest.display().to_string());
+            let choice = |label: &'static str, action: crate::app::DropAction, primary: bool| {
+                button(text(tr(label)).size(theme::TEXT_BODY).width(Fill))
+                    .padding([8, 14])
+                    .width(Fill)
+                    .on_press(Message::DropChoose(action))
+                    .style(if primary { theme::primary } else { theme::ghost })
+            };
+            sheet(
+                column![
+                    row![text(tr("Soltar aqui")).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), close_gap()],
+                    text(format!("{} → {name}", paths.len())).size(theme::TEXT_SM).style(theme::ink3),
+                    choice("Copiar aqui", crate::app::DropAction::Copy, true),
+                    choice("Mover aqui", crate::app::DropAction::Move, false),
+                    choice("Criar atalho aqui", crate::app::DropAction::Shortcut, false),
+                    row![
+                        space().width(Fill),
+                        button(text(tr("Cancelar")).size(theme::TEXT_BODY))
+                            .padding([7, 14])
+                            .on_press(Message::CloseOverlay)
+                            .style(theme::ghost)
+                    ],
+                ]
+                .spacing(8),
+                380.0,
+            )
+        }
         Overlay::Confirm { text: question, action } => sheet(
             column![
                 row![text(tr("Confirmar")).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), close_gap()],

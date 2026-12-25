@@ -596,6 +596,18 @@ pub enum Overlay {
         text: String,
         action: trash_view::Irreversible,
     },
+    /// Soltou itens com o botão direito sobre uma pasta: copiar, mover ou criar atalho aqui.
+    DropChoice {
+        paths: Vec<PathBuf>,
+        dest: PathBuf,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropAction {
+    Copy,
+    Move,
+    Shortcut,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -751,6 +763,12 @@ pub enum Message {
     },
     PointerMoved(iced::Point),
     PointerUp,
+    PointerUpRight,
+    PressItemRight {
+        tab: u64,
+        index: usize,
+    },
+    DropChoose(DropAction),
     ColResizeStart(crate::columns::Col),
     HeaderMenu,
     DragOver(Option<PathBuf>),
@@ -1311,6 +1329,7 @@ impl App {
                 pointer::armed().then_some(Message::PointerMoved(position))
             }
             Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) if pointer::armed() => Some(Message::PointerUp),
+            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Right)) if pointer::armed() => Some(Message::PointerUpRight),
             // Botões laterais do mouse voltam e avançam.
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Back)) => Some(Message::Run(Cmd::Back)),
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Forward)) => Some(Message::Run(Cmd::Forward)),
@@ -3096,6 +3115,12 @@ impl App {
             }
             Overlay::Menu(_) => return self.menu_key(named),
             Overlay::Jump(_) => return self.jump_key(named),
+            Overlay::DropChoice { .. } => {
+                if matches!(named, Some(Named::Escape)) {
+                    self.overlay = Overlay::None;
+                }
+                return Task::none();
+            }
             Overlay::Confirm { .. } => {
                 return match named {
                     Some(Named::Enter) => self.confirmed(),
@@ -3726,6 +3751,9 @@ impl App {
             Message::BandMove { tab, at } => self.band_move(tab, at),
             Message::PointerMoved(at) => self.pointer_moved(at),
             Message::PointerUp => self.pointer_up(),
+            Message::PointerUpRight => self.pointer_up_right(),
+            Message::PressItemRight { tab, index } => self.press_item_right(tab, index),
+            Message::DropChoose(a) => self.drop_choice(a),
             Message::ColResizeStart(col) => self.resize_start(col),
             Message::HeaderMenu => self.open_menu(MenuKind::Columns, None),
             Message::DragOver(target) => self.drag_over(target),

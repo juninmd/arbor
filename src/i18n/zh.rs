@@ -400,4 +400,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Dono", "所有者"),
     ("Grupo", "组"),
     ("Outros", "其他人"),
+    ("Soltar aqui", "放到此处"),
+    ("Copiar aqui", "复制到此处"),
+    ("Mover aqui", "移动到此处"),
+    ("Criar atalho aqui", "在此创建快捷方式"),
 ];

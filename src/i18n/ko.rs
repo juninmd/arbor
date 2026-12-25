@@ -400,4 +400,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Dono", "소유자"),
     ("Grupo", "그룹"),
     ("Outros", "기타"),
+    ("Soltar aqui", "여기에 놓기"),
+    ("Copiar aqui", "여기에 복사"),
+    ("Mover aqui", "여기로 이동"),
+    ("Criar atalho aqui", "여기에 바로 가기 만들기"),
 ];
