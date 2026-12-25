@@ -521,22 +521,45 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     } else {
         tr("Modificado")
     };
-    let specs = [
-        (Col::Kind, tr("Tipo"), Some(SortKey::Kind), false),
-        (Col::Size, if disks { "Total" } else { tr("Tamanho") }, Some(SortKey::Size), true),
-        (Col::Modified, modified, Some(SortKey::Modified), false),
-        (Col::Created, tr("Criado"), None, false),
-        (Col::Dims, tr("Dimensões"), None, false),
-    ];
-    let mut r = row![space().width(if app.checkboxes { 62.0 } else { 34.0 }), col(tr("Nome"), Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
-    for (c, label, key, right) in specs.into_iter().filter(|s| cols.shown(s.0)) {
+    let spec = |c: Col| -> (&'static str, Option<SortKey>, bool) {
+        match c {
+            Col::Kind => (tr("Tipo"), Some(SortKey::Kind), false),
+            Col::Size => (if disks { "Total" } else { tr("Tamanho") }, Some(SortKey::Size), true),
+            Col::Modified => (modified, Some(SortKey::Modified), false),
+            Col::Created => (tr("Criado"), None, false),
+            Col::Dims => (tr("Dimensões"), None, false),
+        }
+    };
+    let visible: Vec<Col> = cols.order().iter().copied().filter(|&c| cols.shown(c)).collect();
+    let mut r = row![space().width(if app.checkboxes { 62.0 } else { 34.0 }), col(tr("Nome"), Some(SortKey::Name), Fill, false)]
+        .align_y(Alignment::Center);
+    for (idx, c) in visible.iter().copied().enumerate() {
+        let (label, key, right) = spec(c);
         // Alça de 10 px entre as colunas (o espaçamento): arrastar muda a largura da coluna à direita.
         let line = container(space().width(1).height(14))
             .style(|t: &Theme| container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
         let grip = mouse_area(container(line).width(10).center_x(10))
             .interaction(iced::mouse::Interaction::ResizingHorizontally)
             .on_press(Message::ColResizeStart(c));
-        r = r.push(grip).push(col(label, key, Length::Fixed(cols.width(c)), right));
+        let mut head = Row::new().spacing(2).align_y(Alignment::Center).width(Length::Fixed(cols.width(c)));
+        if idx > 0 {
+            head = head.push(
+                button(text("‹").size(theme::TEXT_XS).style(theme::ink3))
+                    .padding([0, 2])
+                    .on_press(Message::ColMove { col: c, left: true })
+                    .style(theme::ghost),
+            );
+        }
+        head = head.push(col(label, key, Fill, right));
+        if idx + 1 < visible.len() {
+            head = head.push(
+                button(text("›").size(theme::TEXT_XS).style(theme::ink3))
+                    .padding([0, 2])
+                    .on_press(Message::ColMove { col: c, left: false })
+                    .style(theme::ghost),
+            );
+        }
+        r = r.push(grip).push(head);
     }
     mouse_area(container(r).padding([2, 18])).on_right_press(Message::HeaderMenu).into()
 }
@@ -677,31 +700,37 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
             .push(tooltip(badge, text(tr("Link simbólico")).size(theme::TEXT_SM), tooltip::Position::Top).padding(6).style(theme::tooltip));
     }
     line = line.push(git_view::marker(tab, &e.path, e.is_dir));
-    if cols.shown(Col::Kind) {
-        let kind = if drive.is_some() { "Disco".into() } else { kind_label(e) };
-        line = line.push(text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3));
-    }
-    if cols.shown(Col::Size) {
-        line = line.push(
-            text(size).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Size)).align_x(Alignment::End).style(theme::ink3),
-        );
-    }
-    if cols.shown(Col::Modified) {
-        line = line.push(
-            text(when).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Modified)).wrapping(Wrapping::None).style(theme::ink3),
-        );
-    }
     let lazy = app.extras.get(&e.path).and_then(Option::as_ref);
-    if cols.shown(Col::Created) {
-        let t = lazy.map(|x| human_time(x.created)).unwrap_or_default();
-        line = line.push(
-            text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Created)).wrapping(Wrapping::None).style(theme::ink3),
-        );
-    }
-    if cols.shown(Col::Dims) {
-        let t = lazy.map(|x| crate::extra_cols::dims_text(x.dims)).unwrap_or_default();
-        line = line
-            .push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3));
+    for c in cols.order().iter().copied().filter(|&c| cols.shown(c)) {
+        let cell: Element<_> = match c {
+            Col::Kind => {
+                let kind = if drive.is_some() { "Disco".into() } else { kind_label(e) };
+                text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3).into()
+            }
+            Col::Size => text(size.clone())
+                .font(theme::MONO)
+                .size(theme::TEXT_XS)
+                .width(cols.width(Col::Size))
+                .align_x(Alignment::End)
+                .style(theme::ink3)
+                .into(),
+            Col::Modified => text(when.clone())
+                .font(theme::MONO)
+                .size(theme::TEXT_XS)
+                .width(cols.width(Col::Modified))
+                .wrapping(Wrapping::None)
+                .style(theme::ink3)
+                .into(),
+            Col::Created => {
+                let t = lazy.map(|x| human_time(x.created)).unwrap_or_default();
+                text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Created)).wrapping(Wrapping::None).style(theme::ink3).into()
+            }
+            Col::Dims => {
+                let t = lazy.map(|x| crate::extra_cols::dims_text(x.dims)).unwrap_or_default();
+                text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3).into()
+            }
+        };
+        line = line.push(cell);
     }
     let hot = app.hover == Some((tab.id, i)) && !selected && !cursor && !drop_here;
     let cell = container(line).height(row_h()).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {

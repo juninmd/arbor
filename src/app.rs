@@ -770,6 +770,11 @@ pub enum Message {
     },
     DropChoose(DropAction),
     ColResizeStart(crate::columns::Col),
+    /// Move a coluna uma posição para a esquerda ou direita na ordem exibida.
+    ColMove {
+        col: crate::columns::Col,
+        left: bool,
+    },
     HeaderMenu,
     DragOver(Option<PathBuf>),
     DragLeave {
@@ -3755,6 +3760,13 @@ impl App {
             Message::PressItemRight { tab, index } => self.press_item_right(tab, index),
             Message::DropChoose(a) => self.drop_choice(a),
             Message::ColResizeStart(col) => self.resize_start(col),
+            Message::ColMove { col, left } => {
+                if self.columns.move_col(col, left) {
+                    self.save_columns()
+                } else {
+                    Task::none()
+                }
+            }
             Message::HeaderMenu => self.open_menu(MenuKind::Columns, None),
             Message::DragOver(target) => self.drag_over(target),
             Message::DragLeave { from, back } => self.drag_leave(from, back),
