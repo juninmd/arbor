@@ -113,8 +113,10 @@ fn control<'a>(p: &'static Pref) -> Element<'a, Message> {
             for (value, label) in options.iter() {
                 let picked = now == *value;
                 // nomes de idioma ficam na própria língua
-                let shown = if (p.key == "lang" && *value != crate::i18n::AUTO) || p.key.starts_with("theme_") {
+                let shown = if p.key == "lang" && *value != crate::i18n::AUTO {
                     (*label).to_string()
+                } else if p.key.starts_with("theme_") {
+                    palettes::shown_name(label).to_string()
                 } else {
                     tr(label).to_string()
                 };
@@ -166,7 +168,7 @@ fn swatch<'a>(p: Palette) -> Element<'a, Message> {
         border: iced::Border { color: k.stroke_hi, width: 1.0, radius: 6.0.into() },
         ..Default::default()
     });
-    button(column![preview, text(p.name()).size(theme::TEXT_SM).wrapping(Wrapping::None)].spacing(4))
+    button(column![preview, text(p.shown_name()).size(theme::TEXT_SM).wrapping(Wrapping::None)].spacing(4))
         .padding(5)
         .width(SWATCH_W)
         .on_press(Message::PickTheme(p))

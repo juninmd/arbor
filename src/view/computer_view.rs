@@ -5,7 +5,7 @@ use crate::app::{App, Message, Tab};
 use crate::computer::Drive;
 use crate::i18n::tr;
 use crate::theme;
-use arbor_core::{human_size, Entry};
+use arbor_core::Entry;
 use iced::widget::text::Wrapping;
 use iced::widget::{column, container, progress_bar, row, scrollable, space, text, Column, Row};
 use iced::{Alignment, Element, Fill, Theme};
@@ -57,18 +57,14 @@ pub(super) fn tile<'a>(
     let selected = tab.selected.contains(&e.path);
     let cursor = i == tab.cursor;
     let hot = app.hover == Some((tab.id, i));
-    let name = text(e.name.as_str()).size(theme::TEXT_BODY).wrapping(Wrapping::None).font(if selected || cursor {
-        theme::UI_BOLD
-    } else {
-        theme::UI
-    });
+    let name =
+        text(tr(&e.name)).size(theme::TEXT_BODY).wrapping(Wrapping::None).font(if selected || cursor { theme::UI_BOLD } else { theme::UI });
     let mut info = column![name].spacing(4).width(Fill);
     if let Some((free, total)) = drive.and_then(|d| d.space) {
         let used = if total == 0 { 0.0 } else { 1.0 - free as f32 / total as f32 };
         let bar = progress_bar(0.0..=1.0, used).length(Fill).girth(6);
         let bar = if used >= FULL { bar.style(theme::progress_full) } else { bar.style(theme::progress) };
-        let meta =
-            text(format!("{} livres de {}", human_size(free), human_size(total))).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
+        let meta = text(crate::computer::free_text(free, total)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
         info = info.push(bar).push(meta);
     }
     let content = row![chip(entry_kind(e, drive), 40.0), info].spacing(10).align_y(Alignment::Center);

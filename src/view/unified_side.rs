@@ -29,7 +29,10 @@ fn rail_place<'a>(app: &'a App, label: &str, path: &Path, ic: Icon, color: Color
         .padding([7, 0])
         .on_press(Message::Navigate(path.to_path_buf()))
         .style(move |t: &Theme, s| theme::place(t, s, active));
-    tooltip(b, text(label.to_owned()).size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
+    tooltip(b, text(crate::i18n::tr(label).to_owned()).size(theme::TEXT_SM), tooltip::Position::Right)
+        .padding(8)
+        .style(theme::tooltip)
+        .into()
 }
 
 fn rail_places(app: &App) -> Column<'_, Message> {

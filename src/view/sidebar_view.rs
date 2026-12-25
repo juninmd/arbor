@@ -121,7 +121,7 @@ fn subtree<'a>(mut col: Column<'a, Message>, app: &'a App, path: &'a PathBuf, de
 fn drive<'a>(col: Column<'a, Message>, app: &'a App, d: &'a Drive) -> Column<'a, Message> {
     let (ic, color) = super::drive_look(d.media);
     let usage = d.space.filter(|(_, t)| *t > 0).map(|(free, total)| usage(app, free, total));
-    subtree(col.push(node(app, d.label.clone(), &d.path, ic, color, 1, usage)), app, &d.path, 1)
+    subtree(col.push(node(app, tr(&d.label).to_string(), &d.path, ic, color, 1, usage)), app, &d.path, 1)
 }
 
 /// Barra de uso e espaço livre de um disco.
@@ -130,9 +130,9 @@ fn usage<'a>(app: &App, free: u64, total: u64) -> Element<'a, Message> {
     let full = used > 0.9;
     // barra estreita: o total sai para a linha caber inteira
     let space_left = if app.open_side_w() < crate::app::SIDEBAR_W {
-        format!("{} livres", human_size(free))
+        tr("{} livres").replace("{}", &human_size(free))
     } else {
-        format!("{} livres de {}", human_size(free), human_size(total))
+        computer::free_text(free, total)
     };
     column![
         progress_bar(0.0..=1.0, used).length(Fill).girth(3).style(if full { theme::progress_full } else { theme::progress }),
@@ -167,10 +167,10 @@ pub fn tree(app: &App) -> Column<'_, Message> {
     let places_count = 1 + app.places.len();
     col = col.push(group_header(app, SidebarGroup::Places, Some(places_count)));
     if !app.sidebar.is_collapsed(SidebarGroup::Places) {
-        col = col.push(node(app, crate::home::TITLE.into(), &app.home, Icon::Home, theme::now().hues.ice, 0, None));
+        col = col.push(node(app, tr(crate::home::TITLE).into(), &app.home, Icon::Home, theme::now().hues.ice, 0, None));
         for (label, path) in &app.places {
             let (ic, color) = place_icon(label);
-            col = branch(col, app, label.clone(), path, ic, color, 0);
+            col = branch(col, app, tr(label).to_string(), path, ic, color, 0);
         }
     }
 
@@ -202,7 +202,7 @@ pub fn tree(app: &App) -> Column<'_, Message> {
     // Este Computador / Locais (drives)
     col = col.push(rule()).push(group_header(app, SidebarGroup::Computer, Some(app.drives.len())));
     if !app.sidebar.is_collapsed(SidebarGroup::Computer) {
-        col = col.push(node(app, computer::TITLE.into(), &app.computer, Icon::Computer, theme::now().hues.ice, 0, None));
+        col = col.push(node(app, tr(computer::TITLE).into(), &app.computer, Icon::Computer, theme::now().hues.ice, 0, None));
         if app.tree.open.contains(&app.computer) {
             for d in &app.drives {
                 col = drive(col, app, d);
@@ -214,9 +214,9 @@ pub fn tree(app: &App) -> Column<'_, Message> {
     let sys_count = 1 + usize::from(crate::trashbin::SUPPORTED);
     col = col.push(rule()).push(group_header(app, SidebarGroup::System, Some(sys_count)));
     if !app.sidebar.is_collapsed(SidebarGroup::System) {
-        col = col.push(node(app, crate::discovery::TITLE.into(), &app.network, Icon::Network, theme::now().hues.iris, 0, None));
+        col = col.push(node(app, tr(crate::discovery::TITLE).into(), &app.network, Icon::Network, theme::now().hues.iris, 0, None));
         if crate::trashbin::SUPPORTED {
-            col = col.push(node(app, crate::trashbin::TITLE.into(), &app.trash, Icon::Trash, theme::now().hues.steel, 0, None));
+            col = col.push(node(app, tr(crate::trashbin::TITLE).into(), &app.trash, Icon::Trash, theme::now().hues.steel, 0, None));
         }
     }
     col

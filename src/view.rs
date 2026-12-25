@@ -341,13 +341,14 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     .into_iter()
     .find_map(|(hit, t)| hit.then_some(t))
     {
-        fixed = fixed.push(crumb(tab.id, title.into(), tab.path.clone(), true));
+        fixed = fixed.push(crumb(tab.id, tr(title).into(), tab.path.clone(), true));
         let pill = container(fixed).width(Fill).height(34).padding([0, 6]).center_y(34).style(move |t| theme::address_bar(t, pulse));
         return address_pill(pill, tab);
     }
     // Caminhos \\servidor começam em "Rede", como no Explorer.
     let unc = crate::network::server_root(&tab.path).is_some() || crate::network::share_parent(&tab.path).is_some();
     let (root_title, root) = if unc { (crate::discovery::TITLE, crate::discovery::path()) } else { (computer::TITLE, computer::path()) };
+    let root_title = tr(root_title);
     let parts: Vec<_> = if in_computer { vec![] } else { tab.path.components().collect() };
     for (i, c) in parts.iter().enumerate() {
         acc.push(c.as_os_str());
@@ -564,6 +565,14 @@ fn list<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
         .into()
 }
 
+/// Nome do grupo no idioma atual: o arbor-core agrupa em português ("Hoje", "Arquivo PDF").
+fn group_title(label: &str) -> String {
+    match label.strip_prefix("Arquivo ") {
+        Some(ext) => tr("Arquivo {}").replace("{}", ext),
+        None => tr(label).to_string(),
+    }
+}
+
 /// Cabeçalho de grupo como no Explorer: rótulo, contagem e um fio até a borda.
 fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
     let Some(crate::app::groups::Row::Header { label, count }) = tab.grouped.rows.get(row) else { return space().height(ROW_H).into() };
@@ -571,7 +580,7 @@ fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
         .width(Fill)
         .style(|t: &Theme| container::Style { background: Some(theme::alpha(theme::tokens(t).ink, 0.12).into()), ..Default::default() });
     let line = row![
-        text(label.as_str()).size(theme::TEXT_BODY).font(theme::UI_BOLD).style(theme::accent),
+        text(group_title(label)).size(theme::TEXT_BODY).font(theme::UI_BOLD).style(theme::accent),
         text(format!("({count})")).size(theme::TEXT_XS).style(theme::ink3),
         rule
     ]
@@ -621,7 +630,7 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     let dim = e.hidden;
     let strong = selected || cursor;
     let tint = crate::colors::of(&e.name);
-    let name = text(shown_name(app, e))
+    let name = text(if computer::is(&tab.path) { tr(&e.name) } else { shown_name(app, e) })
         .size(theme::TEXT_BODY)
         .wrapping(Wrapping::None)
         .width(Fill)
@@ -675,7 +684,7 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     }
     line = line.push(git_view::marker(tab, &e.path, e.is_dir));
     if cols.shown(Col::Kind) {
-        let kind = if drive.is_some() { "Disco".into() } else { kind_label(e) };
+        let kind = if drive.is_some() { tr("Disco").into() } else { kind_label(e) };
         line = line.push(text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3));
     }
     if cols.shown(Col::Size) {
@@ -829,20 +838,21 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
     let tint = crate::colors::of(&e.name);
     // espaço do nome: abaixo do ícone vale o cartão todo; ao lado, o que sobra depois dele
     let room = app.cell_w() - if mode.shape == Shape::Icon { 24.0 } else { art + 44.0 };
-    let label = text(middle_ellipsis(shown_name(app, e), (room / GRID_CHAR_W) as usize))
-        .size(theme::TEXT_SM)
-        .width(Fill)
-        .align_x(if mode.shape == Shape::Icon { iced::alignment::Horizontal::Center } else { iced::alignment::Horizontal::Left })
-        .wrapping(Wrapping::None)
-        .font(if selected { theme::UI_BOLD } else { theme::UI })
-        .style(move |t: &Theme| text::Style {
-            color: Some(theme::alpha(tint.unwrap_or(theme::tokens(t).ink), if dim { theme::HIDDEN_ALPHA } else { 1.0 })),
-        });
+    let label =
+        text(middle_ellipsis(if computer::is(&tab.path) { tr(&e.name) } else { shown_name(app, e) }, (room / GRID_CHAR_W) as usize))
+            .size(theme::TEXT_SM)
+            .width(Fill)
+            .align_x(if mode.shape == Shape::Icon { iced::alignment::Horizontal::Center } else { iced::alignment::Horizontal::Left })
+            .wrapping(Wrapping::None)
+            .font(if selected { theme::UI_BOLD } else { theme::UI })
+            .style(move |t: &Theme| text::Style {
+                color: Some(theme::alpha(tint.unwrap_or(theme::tokens(t).ink), if dim { theme::HIDDEN_ALPHA } else { 1.0 })),
+            });
     let label =
         row![container(label).width(Fill).clip(true), git_view::marker(tab, &e.path, e.is_dir)].spacing(6).align_y(Alignment::Center);
     // Pasta já é dita pelo ícone: repetir "Pasta" abaixo do nome só polui a grade.
     let meta = match drive.and_then(|d| d.space) {
-        Some((free, total)) => Some(format!("{} livres de {}", human_size(free), human_size(total))),
+        Some((free, total)) => Some(computer::free_text(free, total)),
         None if e.is_dir => None,
         None => Some(human_size(e.size)),
     };
@@ -858,7 +868,7 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
         }
         Shape::Icon => column![thumb, label].extend(meta).spacing(4).align_x(Alignment::Center).into(),
         Shape::Content => {
-            let kind = text(if drive.is_some() { "Disco".into() } else { kind_label(e) }).size(theme::TEXT_XS).style(theme::ink3);
+            let kind = text(if drive.is_some() { tr("Disco").into() } else { kind_label(e) }).size(theme::TEXT_XS).style(theme::ink3);
             let when = text(human_time(e.modified)).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3);
             row![thumb, column![label, kind].spacing(3).width(Fill), column![when].extend(meta).spacing(3).align_x(Alignment::End)]
                 .spacing(12)
@@ -1609,7 +1619,7 @@ fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>, raw: 
     let entry = tab.current().filter(|e| e.path == path);
     let chip = entry.map(|e| entry_chip(entry_kind(e, None), 38.0, false, false));
     let sub = entry.map_or_else(String::new, |e| {
-        let mut parts = vec![tr(&kind_label(e)).to_string()];
+        let mut parts = vec![kind_label(e)];
         if !e.is_dir {
             parts.push(human_size(e.size));
         }
@@ -1701,16 +1711,16 @@ pub(crate) fn drive_look(m: Media) -> (Icon, Color) {
 pub fn kind_label(e: &Entry) -> String {
     if e.is_link {
         if e.is_dir {
-            "Link · Pasta".into()
+            tr("Link · Pasta").into()
         } else if e.ext.is_empty() {
-            "Link simbólico".into()
+            tr("Link simbólico").into()
         } else {
             format!("Link · {}", e.ext.to_uppercase())
         }
     } else if e.is_dir {
-        "Pasta".into()
+        tr("Pasta").into()
     } else if e.ext.is_empty() {
-        "Arquivo".into()
+        tr("Arquivo").into()
     } else {
         e.ext.to_uppercase()
     }

@@ -51,8 +51,8 @@ impl App {
             JumpKind::Ancestors => dir.as_deref().map(|d| d.ancestors().map(|p| (label(p), p.to_path_buf())).collect()),
             JumpKind::Forward => Some(history_items(&self.tab().forward)),
             JumpKind::Children if dir.as_deref().is_some_and(computer::is) => {
-                let places = self.places.iter().filter(|(_, p)| p.is_dir()).cloned();
-                Some(places.chain(self.drives.iter().map(|d| (d.label.clone(), d.path.clone()))).collect())
+                let places = self.places.iter().filter(|(_, p)| p.is_dir()).map(|(l, p)| (crate::i18n::tr(l).to_string(), p.clone()));
+                Some(places.chain(self.drives.iter().map(|d| (crate::i18n::tr(&d.label).to_string(), d.path.clone()))).collect())
             }
             JumpKind::Children => None,
         };

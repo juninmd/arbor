@@ -211,6 +211,34 @@ mod tests {
         assert!(missing.is_empty(), "comandos sem tradução: {missing:?}");
     }
 
+    /// Textos que nascem em português fora de um `tr("…")` e só são traduzidos na hora de mostrar.
+    #[test]
+    fn locais_grupos_e_temas_estao_traduzidos() {
+        use arbor_core::group::{date_group, group_of, GroupBy};
+        let mut shown = vec![crate::home::TITLE, crate::computer::TITLE, crate::trashbin::TITLE, crate::discovery::TITLE, "Sistema (/)"]
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>();
+        // "Downloads" é o nome da pasta em português e em inglês.
+        shown.extend(crate::computer::places().into_iter().map(|(label, _)| label).filter(|l| l != "Downloads"));
+        let today = arbor_core::group::today();
+        let mut day = today;
+        for _ in 0..800 {
+            shown.push(date_group(day, today).label);
+            day = day.pred_opt().unwrap();
+        }
+        for size in [0, 1, 1 << 15, 1 << 21, 1 << 28, 1 << 31, 1 << 33] {
+            let e = arbor_core::Entry::synthetic("a.txt", false, size);
+            shown.extend([GroupBy::Size, GroupBy::Modified].map(|by| group_of(&e, by, today).label));
+        }
+        shown.extend(
+            [("a", true), ("a", false)].map(|(n, dir)| group_of(&arbor_core::Entry::synthetic(n, dir, 1), GroupBy::Kind, today).label),
+        );
+        shown.extend(crate::props::props(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))).into_iter().map(|(k, _)| k));
+        let missing: Vec<_> = shown.iter().filter(|s| !translated(s)).collect();
+        assert!(missing.is_empty(), "sem tradução: {missing:?}");
+    }
+
     /// Conteúdo de um literal de string que começa em `rest` (logo após a aspa de abertura), sem os escapes.
     fn literal(rest: &str) -> String {
         let (mut out, mut chars) = (String::new(), rest.chars());
