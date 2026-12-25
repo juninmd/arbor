@@ -129,6 +129,9 @@ pub enum Cmd {
     WhoUses,
     CreateChecksums,
     CompareFiles,
+    RotateRight,
+    RotateLeft,
+    SetWallpaper,
     VerifyChecksums,
     Pin,
     Eject,
@@ -293,6 +296,9 @@ pub const ALL: &[Cmd] = &[
     Cmd::WhoUses,
     Cmd::CreateChecksums,
     Cmd::CompareFiles,
+    Cmd::RotateRight,
+    Cmd::RotateLeft,
+    Cmd::SetWallpaper,
     Cmd::VerifyChecksums,
     Cmd::Pin,
     Cmd::Eject,
@@ -492,6 +498,9 @@ impl Cmd {
             Cmd::WhoUses => "Quem está usando este arquivo?",
             Cmd::CreateChecksums => "Criar soma SHA-256 dos arquivos",
             Cmd::CompareFiles => "Comparar dois arquivos (conteúdo)",
+            Cmd::RotateRight => "Girar imagem para a direita",
+            Cmd::RotateLeft => "Girar imagem para a esquerda",
+            Cmd::SetWallpaper => "Definir como papel de parede",
             Cmd::VerifyChecksums => "Conferir somas SHA-256 (arquivo .sha256)",
             Cmd::Pin => "Fixar/desafixar na barra lateral",
             Cmd::Details => "Painel de detalhes",
@@ -683,6 +692,9 @@ impl Cmd {
             | Cmd::CreateChecksums
             | Cmd::DiskUsage
             | Cmd::CompareFiles
+            | Cmd::RotateRight
+            | Cmd::RotateLeft
+            | Cmd::SetWallpaper
             | Cmd::VerifyChecksums => String::new(),
             Cmd::Details => "Alt+P".into(),
             Cmd::Properties => "Alt+Enter".into(),

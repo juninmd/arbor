@@ -412,4 +412,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Copiar aqui", "Copy here"),
     ("Mover aqui", "Move here"),
     ("Criar atalho aqui", "Create shortcut here"),
+    ("Girar imagem para a direita", "Rotate image right"),
+    ("Girar imagem para a esquerda", "Rotate image left"),
+    ("Definir como papel de parede", "Set as wallpaper"),
 ];

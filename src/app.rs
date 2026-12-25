@@ -1398,6 +1398,7 @@ impl App {
         if let Some(v) = view {
             tab.sort = v.sort;
             tab.grid = v.grid;
+            tab.group = v.group;
         }
         Self::load_tab(tab, path, refresh)
     }
@@ -2190,6 +2191,45 @@ impl App {
             },
             Cmd::CopyListing => self.copy_listing(),
             Cmd::CompareFiles => self.compare_files(),
+            Cmd::RotateRight | Cmd::RotateLeft => {
+                let clockwise = cmd == Cmd::RotateRight;
+                let Some(path) = self.tab().current().filter(|e| !e.is_dir).map(|e| e.path.clone()) else {
+                    return self.notify("Selecione uma imagem PNG ou JPEG", true);
+                };
+                if !crate::image_actions::is_rotatable(&path) {
+                    return self.notify("Só PNG e JPEG podem ser girados", true);
+                }
+                let p = path.clone();
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || crate::image_actions::rotate(&p, clockwise))
+                            .await
+                            .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    move |res| {
+                        Message::Notice(res.map(|()| {
+                            if clockwise {
+                                "Imagem girada para a direita".into()
+                            } else {
+                                "Imagem girada para a esquerda".into()
+                            }
+                        }))
+                    },
+                )
+            }
+            Cmd::SetWallpaper => {
+                let Some(path) = self.tab().current().filter(|e| !e.is_dir).map(|e| e.path.clone()) else {
+                    return self.notify("Selecione uma imagem", true);
+                };
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || crate::image_actions::set_wallpaper(&path))
+                            .await
+                            .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    |res| Message::Notice(res.map(|()| "Papel de parede atualizado".into())),
+                )
+            }
             Cmd::CreateChecksums => self.create_checksums(),
             Cmd::VerifyChecksums => self.verify_checksums(),
             Cmd::FolderSizes => self.toggle_folder_sizes(),
@@ -2432,7 +2472,8 @@ impl App {
                 tab.group = by;
                 tab.edit_entries(show_hidden, |_| {});
                 let id = tab.id;
-                self.reveal_cursor(id)
+                let saved = self.remember_view(id);
+                Task::batch([saved, self.reveal_cursor(id)])
             }
             Cmd::ToggleTheme => self.set_palette(self.palette.next()),
             Cmd::ThemeArbor
@@ -2713,7 +2754,7 @@ impl App {
     /// Grava ordenação e modo da pasta da aba para a próxima visita.
     fn remember_view(&mut self, id: u64) -> Task<Message> {
         let Some(tab) = self.find_tab(id) else { return Task::none() };
-        let (path, view) = (tab.path.clone(), crate::folder_views::View { sort: tab.sort, grid: tab.grid });
+        let (path, view) = (tab.path.clone(), crate::folder_views::View { sort: tab.sort, grid: tab.grid, group: tab.group });
         if computer::is_virtual(&path) {
             return Task::none();
         }

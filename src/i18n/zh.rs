@@ -404,4 +404,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Copiar aqui", "复制到此处"),
     ("Mover aqui", "移动到此处"),
     ("Criar atalho aqui", "在此创建快捷方式"),
+    ("Girar imagem para a direita", "向右旋转图片"),
+    ("Girar imagem para a esquerda", "向左旋转图片"),
+    ("Definir como papel de parede", "设为壁纸"),
 ];

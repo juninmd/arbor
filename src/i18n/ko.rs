@@ -404,4 +404,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Copiar aqui", "여기에 복사"),
     ("Mover aqui", "여기로 이동"),
     ("Criar atalho aqui", "여기에 바로 가기 만들기"),
+    ("Girar imagem para a direita", "이미지 오른쪽으로 회전"),
+    ("Girar imagem para a esquerda", "이미지 왼쪽으로 회전"),
+    ("Definir como papel de parede", "배경 화면으로 설정"),
 ];

@@ -404,4 +404,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Copiar aqui", "ここにコピー"),
     ("Mover aqui", "ここに移動"),
     ("Criar atalho aqui", "ここにショートカットを作成"),
+    ("Girar imagem para a direita", "画像を右に回転"),
+    ("Girar imagem para a esquerda", "画像を左に回転"),
+    ("Definir como papel de parede", "壁紙に設定"),
 ];

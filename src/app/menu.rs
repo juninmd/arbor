@@ -79,7 +79,17 @@ pub fn items(kind: MenuKind, here_virtual: bool) -> Vec<Option<Cmd>> {
             if dir {
                 v.push(Some(OpenInNewTab));
             }
-            v.extend([Some(OpenDefault), Some(OpenWith), Some(RunAsAdmin), Some(Preview), Some(CompareFiles), None]);
+            v.extend([
+                Some(OpenDefault),
+                Some(OpenWith),
+                Some(RunAsAdmin),
+                Some(Preview),
+                Some(CompareFiles),
+                Some(RotateRight),
+                Some(RotateLeft),
+                Some(SetWallpaper),
+                None,
+            ]);
             v.extend([Some(Cut), Some(Copy), Some(Rename), None, Some(Trash), Some(DeleteNow), None]);
             v.extend([Some(Compress), Some(Extract), None]);
             v.extend([Some(CopyPath), Some(CopyAsMenu), Some(OpenInEditor), Some(CreateShortcut), Some(AddToShelf)]);
@@ -290,6 +300,10 @@ impl App {
             Cmd::Compress => has_target && !here && !in_trash,
             Cmd::Extract => !in_trash && self.tab().targets().iter().any(|p| arbor_core::archive::is_archive(p) && p.is_file()),
             Cmd::CompareFiles => !in_trash && self.compare_pair().is_some(),
+            Cmd::RotateRight | Cmd::RotateLeft => {
+                !in_trash && self.tab().current().is_some_and(|e| !e.is_dir && crate::image_actions::is_rotatable(&e.path))
+            }
+            Cmd::SetWallpaper => !in_trash && self.tab().current().is_some_and(|e| !e.is_dir && crate::image_actions::is_image(&e.path)),
             Cmd::RunAsAdmin => cfg!(windows) && self.tab().current().is_some_and(|e| launch::elevatable(&e.path)),
             Cmd::Copy | Cmd::CopyToOther | Cmd::Open | Cmd::OpenDefault | Cmd::Preview => has_target,
             Cmd::OpenWith => self.tab().current().is_some_and(|e| !e.is_dir && !computer::is_virtual(&e.path)),
@@ -315,7 +329,10 @@ impl App {
         };
         let items = items
             .into_iter()
-            .filter(|c| !matches!(c, Some(Cmd::Eject | Cmd::Extract | Cmd::CompareFiles)) || c.is_some_and(|c| self.enabled(c)))
+            .filter(|c| {
+                !matches!(c, Some(Cmd::Eject | Cmd::Extract | Cmd::CompareFiles | Cmd::RotateRight | Cmd::RotateLeft | Cmd::SetWallpaper))
+                    || c.is_some_and(|c| self.enabled(c))
+            })
             .collect();
         self.overlay = Overlay::Menu(Menu { kind, at: pointer::get(), items, target, selected: None, sub: None, intent: 0 });
         Task::none()

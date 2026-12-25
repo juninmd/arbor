@@ -404,4 +404,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("Copiar aqui", "Copia qui"),
     ("Mover aqui", "Sposta qui"),
     ("Criar atalho aqui", "Crea collegamento qui"),
+    ("Girar imagem para a direita", "Ruota immagine a destra"),
+    ("Girar imagem para a esquerda", "Ruota immagine a sinistra"),
+    ("Definir como papel de parede", "Imposta come sfondo"),
 ];

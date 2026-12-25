@@ -33,13 +33,13 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 | Barra de comandos visível: Novo, Recortar, Copiar, Colar, Renomear, Compartilhar, Excluir, Classificar, Visualizar, "…" | ✅ (sem Compartilhar) | P0 |
 | Menu de contexto (botão direito) em item e em área vazia | ✅ (também Shift+F10 e tecla Menu) | P0 |
 | "Novo" com tipos (pasta, atalho, documento de texto, .zip…) | 🟡 (pasta, documento de texto e pasta compactada .zip; atalho pelo botão direito no item) | P1 |
-| "Abrir com" (lista de apps + escolher outro) | 🟡 (Windows: diálogo nativo; Linux/macOS: digitar o programa) | P1 |
+| "Abrir com" (lista de apps + escolher outro) | ✅ (Windows: diálogo nativo; Linux/macOS: lista de `.desktop`/`.app` em `open_with.rs` + escolher outro) | P1 |
 | Propriedades (tamanho em disco, datas, atributos, permissões, hash) | ✅ (Alt+Enter abre Properties com SHA-256 sob demanda, alternar somente leitura e bits `rwx` no Linux/macOS) | P1 |
 | Compactar em ZIP / extrair tudo; navegar dentro de .zip | ✅ (compactar em zip, extrair zip/7z/tar, abrir o compactado como pasta) | P1 |
 | Copiar como caminho | ✅ | — |
 | Abrir no Terminal | ✅ | — |
 | Compartilhar (painel do sistema) | ❌ | P3 |
-| Definir como papel de parede, girar imagem | ❌ | P3 |
+| Definir como papel de parede, girar imagem | ✅ (girar PNG/JPEG 90° em Rust puro com escrita atômica; papel de parede via `gsettings`/`plasma`/`feh`, `osascript` ou `SystemParametersInfoW`) | P3 |
 | Itens de terceiros no menu (7-Zip, VS Code) — shell extensions | ❌ | P2 |
 
 ## Visualização
@@ -50,7 +50,7 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 | Ícones extra grandes/grandes/médios/pequenos, Lista, Blocos, Conteúdo | ✅ (Conteúdo, Detalhes, Lista, Blocos e 4 tamanhos de ícone, na ordem do Ctrl+roda) | P1 |
 | Ctrl+roda percorre Detalhes → Lista → Blocos → ícones P/M/G/XG | ✅ (também Ctrl+= / Ctrl+-; o modo aparece na barra de status) | P1 |
 | Colunas configuráveis (adicionar, mostrar/ocultar, redimensionar, reordenar) | ✅ (mostrar/ocultar pelo menu do cabeçalho, largura por arraste e reordenação `‹`/`›` salva em `columns`) | P1 |
-| Agrupar por (tipo, data "Hoje/Ontem/Semana passada", tamanho) | 🟡 (Classificar ou botão direito → Agrupar por; cabeçalhos com contagem em Detalhes; na grade só ordena por grupo, sem cabeçalho, e não fica salvo por pasta) | P2 |
+| Agrupar por (tipo, data "Hoje/Ontem/Semana passada", tamanho) | 🟡 (Classificar ou botão direito → Agrupar por; cabeçalhos com contagem em Detalhes e salvo por pasta em `views`; na grade só ordena por grupo, sem cabeçalho) | P2 |
 | Filtro pelo cabeçalho da coluna (por tipo, por data) | ❌ | P2 |
 | Cada pasta lembra visão e ordenação | ✅ (`~/.config/arbor/views`) | P1 |
 | Painel de detalhes à direita (Alt+Shift+P) | ✅ | P1 |
@@ -88,7 +88,7 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 | Atualizar a lista quando um pendrive entra ou sai | ✅ (varredura a cada 4 s) | P1 |
 | Formatar, BitLocker, propriedades da unidade | ❌ | P3 |
 | Gerenciador de arquivos padrão (abrir pastas do sistema no arbor), instância única | ✅ (paleta: "Usar o arbor para abrir pastas"; segunda execução vira aba na janela aberta) | P1 |
-| Teclado: Alt+D, F4, F6 ciclo de áreas, Alt+Enter, Ctrl+Shift+N, letras pulam para o item | 🟡 (Alt+D, F4, Alt+Enter e Ctrl+Shift+N sim; digitar filtra em vez de pular; sem F6) | P1 |
+| Teclado: Alt+D, F4, F6 ciclo de áreas, Alt+Enter, Ctrl+Shift+N, letras pulam para o item | 🟡 (Alt+D, F4, F6 barra/lista, Alt+Enter e Ctrl+Shift+N sim; digitar filtra em vez de pular) | P1 |
 | Leitor de tela e navegação só por teclado em todas as áreas | 🟡 | P1 |
 
 ## Ordem sugerida
