@@ -1,8 +1,9 @@
 //! "Este Computador": a pasta virtual onde o arbor abre, como no Explorer do Windows.
 //! Mostra as pastas do usuário e os discos/volumes montados, com espaço livre e total.
 
+use crate::i18n::tr;
 use arbor_core::entry::natural_key;
-use arbor_core::{Entry, Ext};
+use arbor_core::{human_size, Entry, Ext};
 use std::path::{Path, PathBuf};
 
 pub const TITLE: &str = "Este Computador";
@@ -18,19 +19,25 @@ pub fn is(p: &Path) -> bool {
     p.as_os_str() == SENTINEL
 }
 
-/// Nome mostrado no lugar do caminho para os locais virtuais.
+/// Nome mostrado no lugar do caminho para os locais virtuais, no idioma atual.
 pub fn virtual_title(p: &Path) -> Option<&'static str> {
-    if is(p) {
-        Some(TITLE)
+    let pt = if is(p) {
+        TITLE
     } else if crate::trashbin::is(p) {
-        Some(crate::trashbin::TITLE)
+        crate::trashbin::TITLE
     } else if crate::home::is(p) {
-        Some(crate::home::TITLE)
+        crate::home::TITLE
     } else if crate::discovery::is(p) {
-        Some(crate::discovery::TITLE)
+        crate::discovery::TITLE
     } else {
-        None
-    }
+        return None;
+    };
+    Some(tr(pt))
+}
+
+/// Espaço livre de um disco, por extenso.
+pub fn free_text(free: u64, total: u64) -> String {
+    tr("{} livres de {}").replacen("{}", &human_size(free), 1).replacen("{}", &human_size(total), 1)
 }
 
 /// Locais que não são pastas de verdade ("Este Computador" e "Lixeira"): sem escrever, colar ou soltar.

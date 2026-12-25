@@ -78,7 +78,7 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
         hero,
         column![
             text(name).font(theme::DISPLAY).size(theme::TEXT_HEAD).wrapping(Wrapping::WordOrGlyph),
-            text(kind).size(theme::TEXT_SM).style(theme::ink3)
+            text(crate::props::shown_kind(&kind)).size(theme::TEXT_SM).style(theme::ink3)
         ]
         .spacing(3)
         .width(Fill),
@@ -94,13 +94,13 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
             // Pasta: o conteúdo vem da contagem do preview (com teto; "+" quando passou dele).
             if let Some(Preview::Folder { dirs, files, bytes, more }) = preview {
                 let plus = if *more { "+" } else { "" };
-                rows = rows.push(line("Tamanho".into(), format!("{}{plus}", human_size(*bytes)))).push(line(
-                    "Conteúdo".into(),
+                rows = rows.push(line(tr("Tamanho").into(), format!("{}{plus}", human_size(*bytes)))).push(line(
+                    tr("Conteúdo").into(),
                     format!("{}, {}", count(*dirs, plus, "pasta", "pastas"), count(*files, plus, "arquivo", "arquivos")),
                 ));
             }
             for (k, v) in list.iter().filter(|(k, _)| k != "Tipo") {
-                rows = rows.push(line(k.clone(), v.clone()));
+                rows = rows.push(line(tr(k).to_string(), crate::props::shown_value(k, v)));
             }
             rows = rows.push(permission_controls(path, list));
             scrollable(rows).height(iced::Length::Shrink).style(theme::scrollbar).into()

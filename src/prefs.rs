@@ -291,7 +291,7 @@ mod tests {
                     missing.push(pt);
                 }
             }
-            // nomes de idioma e de tema são próprios, não se traduzem (só "Automático"); medidas como "10 MB/s" ou "64 KB" são iguais em todas
+            // nomes de idioma não se traduzem (só "Automático"); os de tema saem do comando da paleta; medidas como "10 MB/s" ou "64 KB" são iguais em todas
             if let (Kind::Choice { options, .. }, false) = (&p.kind, p.key.starts_with("theme_")) {
                 missing.extend(
                     options

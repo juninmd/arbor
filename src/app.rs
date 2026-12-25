@@ -371,22 +371,22 @@ impl Tab {
 
     pub fn title(&self) -> String {
         if let Some(q) = self.search.as_ref().and_then(|(q, _)| crate::global_search::query_of(q)) {
-            return format!("Computador: {q}");
+            return crate::i18n::tr("Computador: {}").replace("{}", q);
         }
         if flat::is_shelf(&self.search) {
-            return "Cesta".into();
+            return crate::i18n::tr("Cesta").into();
         }
         if flat::is_dupes(&self.search) {
-            return format!("Duplicados: {}", ops::name(&self.path));
+            return crate::i18n::tr("Duplicados: {}").replace("{}", &ops::name(&self.path));
         }
         if flat::is_flat(&self.search) {
-            return format!("Plana: {}", ops::name(&self.path));
+            return crate::i18n::tr("Plana: {}").replace("{}", &ops::name(&self.path));
         }
         if let Some(text) = self.search.as_ref().and_then(|(q, _)| q.strip_prefix(arbor_core::search::CONTENT)) {
-            return format!("Conteúdo: {text}");
+            return crate::i18n::tr("Conteúdo: {}").replace("{}", text);
         }
         if let Some((q, _)) = &self.search {
-            return format!("Busca: {q}");
+            return crate::i18n::tr("Busca: {}").replace("{}", q);
         }
         if let Some(t) = computer::virtual_title(&self.path) {
             return t.into();

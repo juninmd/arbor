@@ -100,14 +100,17 @@ pub fn panel(app: &App) -> Element<'_, Message> {
             }
             for (k, v) in &d.props {
                 table = table.push(
-                    column![text(k.as_str()).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)].spacing(2),
+                    column![
+                        text(tr(k)).size(theme::TEXT_XS).style(theme::ink3),
+                        text(crate::props::shown_value(k, v)).size(theme::TEXT_BODY)
+                    ]
+                    .spacing(2),
                 );
             }
             if let Some(Preview::Image { info, .. } | Preview::Media { info, .. } | Preview::Other { info }) = &d.preview {
                 for (k, v) in info.iter().filter(|(k, _)| !d.props.iter().any(|(p, _)| p == k)) {
                     table = table.push(
-                        column![text(k.as_str()).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)]
-                            .spacing(2),
+                        column![text(tr(k)).size(theme::TEXT_XS).style(theme::ink3), text(v.as_str()).size(theme::TEXT_BODY)].spacing(2),
                     );
                 }
             }
@@ -132,7 +135,11 @@ pub fn panel(app: &App) -> Element<'_, Message> {
         (Some(_), _) => col = col.push(center(text(tr("Carregando…")).style(theme::ink3)).height(120)),
         (None, _) => {
             col = col
-                .push(text(format!("{} ({} itens)", tab.title(), human_count(tab.view.len()))).font(theme::DISPLAY).size(theme::TEXT_TITLE))
+                .push(
+                    text(format!("{} ({})", tab.title(), tr("{} itens").replace("{}", &human_count(tab.view.len()))))
+                        .font(theme::DISPLAY)
+                        .size(theme::TEXT_TITLE),
+                )
                 .push(
                     row![text(tr("Selecione um item para ver o preview e as propriedades.")).size(theme::TEXT_BODY).style(theme::ink2)]
                         .align_y(Alignment::Center),
