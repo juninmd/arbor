@@ -37,6 +37,8 @@ scripts/bench-compare.sh /tmp/bench-100k                  # against ls, eza, fin
 - Commits follow Conventional Commits, and they set the version. `feat` gives a minor bump, `fix` and other types a patch, and `!` a major.
 - Every push to `main` ships a release automatically (`release.yml`). There are no manual release steps.
 - Performance numbers come from the bench suite (`docs/desempenho.md`).
+- UI text is written in Portuguese and shown through `tr("…")` (`src/i18n.rs`). A new text needs an entry in all nine catalogs of `src/i18n/`; tests fail on a missing or repeated key. Never translate what belongs to the user: file names, paths, link targets, media tags.
+- After a change to the UI, retake the README pictures with `scripts/readme-shots/run.sh <binary> [en|pt] [shot…]` and look at each one.
 
 ## Gotchas
 
