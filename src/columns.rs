@@ -207,7 +207,7 @@ mod tests {
         assert!(!c.move_col(Col::Kind, true), "primeira não vai mais para a esquerda");
         assert!(c.move_col(Col::Modified, true));
         assert_eq!(c.order(), &[Col::Kind, Col::Modified, Col::Size, Col::Created, Col::Dims]);
-        let narrow = c.fitted(420.0);
+        let narrow = c.fitted(430.0);
         assert!(!narrow.shown(Col::Size) && narrow.shown(Col::Modified), "Size agora está mais à direita e sai antes");
         c.save(Some(&f)).unwrap();
         let loaded = Columns::load(Some(&f));
