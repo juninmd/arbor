@@ -1,5 +1,6 @@
 //! "Propriedades" de um item para o painel de detalhes: tipo, local, datas, atributos e permissões.
 
+use crate::i18n::tr;
 use arbor_core::{human_size, human_time};
 use std::path::Path;
 
@@ -40,6 +41,28 @@ pub fn props(path: &Path) -> Vec<(String, String)> {
     out.push(("Somente leitura".into(), if meta.permissions().readonly() { "Sim" } else { "Não" }.into()));
     attributes(&meta, &mut out);
     out
+}
+
+/// Valor de uma propriedade no idioma atual: "Pasta", "Sim" e o tipo com extensão ("Arquivo PDF").
+pub fn shown_kind(pt: &str) -> String {
+    match pt.strip_prefix("Arquivo ") {
+        Some(ext) => tr("Arquivo {}").replace("{}", ext),
+        None => tr(pt).to_string(),
+    }
+}
+
+/// Valor de uma linha de propriedades no idioma atual. Só os textos do próprio arbor mudam: caminho, destino
+/// de link e etiqueta de mídia são do usuário, mesmo quando coincidem com um termo da tabela ("Documentos").
+pub fn shown_value(key: &str, value: &str) -> String {
+    match key {
+        "Tipo" => shown_kind(value),
+        _ if is_own_text(key) => tr(value).to_string(),
+        _ => value.to_string(),
+    }
+}
+
+fn is_own_text(key: &str) -> bool {
+    matches!(key, "Tipo" | "Repositório git" | "Somente leitura")
 }
 
 /// `.git` pode ser pasta (clone normal) ou arquivo (worktree e submódulo apontam para outro lugar).
@@ -90,6 +113,13 @@ mod tests {
 
     fn get<'a>(p: &'a [(String, String)], k: &str) -> Option<&'a str> {
         p.iter().find(|(key, _)| key == k).map(|(_, v)| v.as_str())
+    }
+
+    #[test]
+    fn so_os_textos_do_arbor_sao_traduzidos() {
+        assert!(["Tipo", "Repositório git", "Somente leitura"].into_iter().all(is_own_text));
+        // link para "Documentos" e música chamada "Hoje" aparecem como o usuário escreveu
+        assert!(!["Destino", "Local", "Local original", "Título", "Artista"].into_iter().any(is_own_text));
     }
 
     #[test]

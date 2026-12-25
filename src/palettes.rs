@@ -97,6 +97,12 @@ const GRAPHITE: Tokens = dark_with(0x15171c, 0x262a33, 0x9ad1ff, 0xc9b8ff);
 const OCEAN: Tokens = dark_with(0x021318, 0x0f2e38, 0x6ff0e0, 0x7fb2ff);
 const SUNSET: Tokens = dark_with(0x140a10, 0x34202c, 0xffb38a, 0xff8fc8);
 
+/// Nome de tema (em português) no idioma atual.
+pub fn shown_name(pt: &'static str) -> &'static str {
+    let command = ALL.iter().map(|p| p.cmd().pt_label()).find(|l| l.strip_prefix("Tema: ") == Some(pt));
+    command.and_then(|l| crate::i18n::tr(l).split_once([':', '：'])).map_or(pt, |(_, name)| name.trim())
+}
+
 impl Palette {
     pub fn id(self) -> &'static str {
         match self {
@@ -144,6 +150,11 @@ impl Palette {
             Palette::AdwaitaClaro => "Adwaita Claro",
             Palette::AdwaitaEscuro => "Adwaita Escuro",
         }
+    }
+
+    /// Nome no idioma atual: sai do comando da paleta ("Tema: Alvorada" → "Theme: Dawn"), já traduzido.
+    pub fn shown_name(self) -> &'static str {
+        shown_name(self.name())
     }
 
     /// Tema nativo do sistema operacional atual (macOS → Finder, Linux → Adwaita, Windows → Fluent).
@@ -348,6 +359,7 @@ mod tests {
         assert_eq!(names.len(), ALL.len());
         for p in ALL {
             assert_eq!(p.cmd().pt_label(), format!("Tema: {}", p.name()), "o comando da paleta usa o mesmo nome");
+            assert_eq!(p.shown_name(), p.name(), "em português o nome não muda");
         }
     }
 
