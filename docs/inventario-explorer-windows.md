@@ -15,7 +15,7 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 | Breadcrumb com seta `›` que abre um menu das subpastas | ✅ (em "Este Computador" lista pastas e discos) | P1 |
 | Barra de endereço editável ao clicar, com autocomplete de caminho | ✅ (Ctrl+L ou duplo clique; Tab completa, setas escolhem) | P0 |
 | Caixa "Pesquisar em <pasta>" com busca recursiva em subpastas | ✅ (Ctrl+Shift+F abre uma aba de resultados) | P0 |
-| Abas (Ctrl+T/W), arrastar aba para virar janela | 🟡 (abas sim, destacar não) | P2 |
+| Abas (Ctrl+T/W), arrastar aba para virar janela | ✅ (reordenar e destacar para janela nova ao arrastar abaixo da barra) | P2 |
 | Voltar/avançar com histórico em menu (clique longo) e botões 4/5 do mouse | ✅ (Alt+←/→, botões do mouse; botão direito em Voltar/Avançar mostra o histórico) | P1 |
 | Árvore de pastas expansível na barra lateral | ✅ (locais, fixados e discos; até 500 subpastas por nó) | P1 |
 | "Início" com Recentes, Favoritos e Acesso rápido | ✅ (Acesso rápido com fixados e mais visitadas; Recentes com os arquivos abertos pelo arbor; sem "Favoritos" com estrela) | P1 |
@@ -34,7 +34,7 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 | Menu de contexto (botão direito) em item e em área vazia | ✅ (também Shift+F10 e tecla Menu) | P0 |
 | "Novo" com tipos (pasta, atalho, documento de texto, .zip…) | 🟡 (pasta, documento de texto e pasta compactada .zip; atalho pelo botão direito no item) | P1 |
 | "Abrir com" (lista de apps + escolher outro) | 🟡 (Windows: diálogo nativo; Linux/macOS: digitar o programa) | P1 |
-| Propriedades (tamanho em disco, datas, atributos, permissões, hash) | 🟡 (Alt+Enter abre no painel de detalhes, com SHA-256 sob demanda; sem editar atributos) | P1 |
+| Propriedades (tamanho em disco, datas, atributos, permissões, hash) | ✅ (Alt+Enter abre Properties com SHA-256 sob demanda, alternar somente leitura e bits `rwx` no Linux/macOS) | P1 |
 | Compactar em ZIP / extrair tudo; navegar dentro de .zip | ✅ (compactar em zip, extrair zip/7z/tar, abrir o compactado como pasta) | P1 |
 | Copiar como caminho | ✅ | — |
 | Abrir no Terminal | ✅ | — |
@@ -49,7 +49,7 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 | Detalhes e miniaturas | ✅ | — |
 | Ícones extra grandes/grandes/médios/pequenos, Lista, Blocos, Conteúdo | ✅ (Conteúdo, Detalhes, Lista, Blocos e 4 tamanhos de ícone, na ordem do Ctrl+roda) | P1 |
 | Ctrl+roda percorre Detalhes → Lista → Blocos → ícones P/M/G/XG | ✅ (também Ctrl+= / Ctrl+-; o modo aparece na barra de status) | P1 |
-| Colunas configuráveis (adicionar, mostrar/ocultar, redimensionar por arraste) | 🟡 (mostrar/ocultar pelo botão direito no cabeçalho e largura por arraste; reordenar colunas não implementado) | P1 |
+| Colunas configuráveis (adicionar, mostrar/ocultar, redimensionar, reordenar) | ✅ (mostrar/ocultar pelo menu do cabeçalho, largura por arraste e reordenação `‹`/`›` salva em `columns`) | P1 |
 | Agrupar por (tipo, data "Hoje/Ontem/Semana passada", tamanho) | 🟡 (Classificar ou botão direito → Agrupar por; cabeçalhos com contagem em Detalhes; na grade só ordena por grupo, sem cabeçalho, e não fica salvo por pasta) | P2 |
 | Filtro pelo cabeçalho da coluna (por tipo, por data) | ❌ | P2 |
 | Cada pasta lembra visão e ordenação | ✅ (`~/.config/arbor/views`) | P1 |
@@ -57,8 +57,8 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 | Painel de visualização à direita (Alt+P) | 🟡 (preview em sobreposição, Espaço) | P1 |
 | Miniaturas de vídeo, PDF, Office | 🟡 (imagem, capa de áudio, vídeo e PDF com ffmpeg/pdftoppm ou Quick Look no macOS; Office não) | P2 |
 | Ícones reais dos programas (.exe, .lnk) e da associação | 🟡 (Windows: ícone real de .exe, .lnk, .msi e .url nas visualizações em grade e Blocos; em Detalhes e na Lista, e o ícone do programa associado a cada tipo, ainda não) | P1 |
-| Mostrar extensões, itens ocultos, caixas de seleção | 🟡 (ocultos com Ctrl+H; extensões pelo menu Visualizar; caixas de seleção não) | P2 |
-| Modo compacto (densidade) | ❌ | P3 |
+| Mostrar extensões, itens ocultos, caixas de seleção | ✅ (ocultos com Ctrl+H; extensões pelo menu Visualizar; caixas de seleção em Configurações → Aparência) | P2 |
+| Modo compacto (densidade) | ✅ (Configurações → Aparência → Modo compacto; linhas de 26 px) | P3 |
 
 ## Seleção e operações
 
@@ -68,12 +68,12 @@ _19/11/2026, sobre a `main` v0.2.0 + "Este Computador" (este PR). Complementa o 
 | Seleção por retângulo (arrastar com o mouse) | ✅ (Ctrl soma à seleção) | P0 |
 | Ctrl/Shift+clique, Ctrl+A, inverter seleção | ✅ | P2 |
 | Arrastar e soltar dentro do app e para outros apps | 🟡 (dentro do app: pastas, barra lateral, outro painel; arrastar para outros apps não) | P0 |
-| Arrastar com botão direito (copiar/mover/criar atalho aqui) | ❌ | P2 |
+| Arrastar com botão direito (copiar/mover/criar atalho aqui) | ✅ (diálogo Copiar aqui / Mover aqui / Criar atalho aqui ao soltar sobre uma pasta) | P2 |
 | Diálogo de conflito: substituir, pular, comparar, manter os dois | ✅ (compara tamanho e data de origem e destino e marca o mais novo; Substituir, Pular, Manter os dois ou "Só os mais novos"; sem escolher arquivo a arquivo) | P0 |
 | Janela de progresso com gráfico de velocidade, pausa | ✅ (barra, velocidade, tempo restante e gráfico de velocidade dos últimos 20 s; pausar, continuar e cancelar) | P1 |
 | Refazer (Ctrl+Y) | ✅ | P1 |
 | Excluir permanentemente (Shift+Del) com confirmação | ✅ | P1 |
-| Renomear com F2 selecionando só o nome sem extensão; Tab vai ao próximo | 🟡 (prompt, não inline) | P1 |
+| Renomear com F2 selecionando só o nome sem extensão; Tab vai ao próximo | ✅ (inline na lista; Tab avança para o próximo item) | P1 |
 | Renomear vários: "foto (1)", "foto (2)" | ✅ (F2 com vários itens: um nome simples vira "nome (1)", "nome (2)"; modelos com {n}, {date} e "antigo => novo" também) | P2 |
 | Criar atalho / link simbólico | ✅ (botão direito → Criar atalho: link simbólico no Linux/macOS, `.lnk` no Windows) | P2 |
 | Área de transferência do sistema (copiar no arbor, colar no Explorer e vice-versa) | ✅ (recortar vira mover só dentro do arbor) | P0 |
