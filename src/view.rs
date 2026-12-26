@@ -4,7 +4,7 @@
 //! O visual segue o protótipo "arbor Glass" (tokens em `theme.rs`): aurora ao fundo, cartões de vidro,
 //! ficha de cor por tipo, pílula de seleção e velocidade visível ("N itens em X ms").
 
-use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateState, JUMP_INPUT, PALETTE_INPUT, PROMPT_INPUT, ROW_H};
+use crate::app::{row_h, App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateState, JUMP_INPUT, PALETTE_INPUT, PROMPT_INPUT};
 use crate::columns::Col;
 use crate::commands::Cmd;
 use crate::computer::{self, Drive, Media};
@@ -522,40 +522,63 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     } else {
         tr("Modificado")
     };
-    let specs = [
-        (Col::Kind, tr("Tipo"), Some(SortKey::Kind), false),
-        (Col::Size, if disks { "Total" } else { tr("Tamanho") }, Some(SortKey::Size), true),
-        (Col::Modified, modified, Some(SortKey::Modified), false),
-        (Col::Created, tr("Criado"), None, false),
-        (Col::Dims, tr("Dimensões"), None, false),
-    ];
-    let mut r = row![space().width(34), col(tr("Nome"), Some(SortKey::Name), Fill, false)].align_y(Alignment::Center);
-    for (c, label, key, right) in specs.into_iter().filter(|s| cols.shown(s.0)) {
+    let spec = |c: Col| -> (&'static str, Option<SortKey>, bool) {
+        match c {
+            Col::Kind => (tr("Tipo"), Some(SortKey::Kind), false),
+            Col::Size => (if disks { "Total" } else { tr("Tamanho") }, Some(SortKey::Size), true),
+            Col::Modified => (modified, Some(SortKey::Modified), false),
+            Col::Created => (tr("Criado"), None, false),
+            Col::Dims => (tr("Dimensões"), None, false),
+        }
+    };
+    let visible: Vec<Col> = cols.order().iter().copied().filter(|&c| cols.shown(c)).collect();
+    let mut r = row![space().width(if app.checkboxes { 62.0 } else { 34.0 }), col(tr("Nome"), Some(SortKey::Name), Fill, false)]
+        .align_y(Alignment::Center);
+    for (idx, c) in visible.iter().copied().enumerate() {
+        let (label, key, right) = spec(c);
         // Alça de 10 px entre as colunas (o espaçamento): arrastar muda a largura da coluna à direita.
         let line = container(space().width(1).height(14))
             .style(|t: &Theme| container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
         let grip = mouse_area(container(line).width(10).center_x(10))
             .interaction(iced::mouse::Interaction::ResizingHorizontally)
             .on_press(Message::ColResizeStart(c));
-        r = r.push(grip).push(col(label, key, Length::Fixed(cols.width(c)), right));
+        let mut head = Row::new().spacing(2).align_y(Alignment::Center).width(Length::Fixed(cols.width(c)));
+        if idx > 0 {
+            head = head.push(
+                button(text("‹").size(theme::TEXT_XS).style(theme::ink3))
+                    .padding([0, 2])
+                    .on_press(Message::ColMove { col: c, left: true })
+                    .style(theme::ghost),
+            );
+        }
+        head = head.push(col(label, key, Fill, right));
+        if idx + 1 < visible.len() {
+            head = head.push(
+                button(text("›").size(theme::TEXT_XS).style(theme::ink3))
+                    .padding([0, 2])
+                    .on_press(Message::ColMove { col: c, left: false })
+                    .style(theme::ghost),
+            );
+        }
+        r = r.push(grip).push(head);
     }
     mouse_area(container(r).padding([2, 18])).on_right_press(Message::HeaderMenu).into()
 }
 
 fn list<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
     let total = tab.row_count();
-    let first = ((tab.scroll_y / ROW_H).floor() as usize).saturating_sub(OVERSCAN).min(total);
-    let end = (first + (tab.viewport_h / ROW_H).ceil() as usize + 2 * OVERSCAN).min(total);
-    let mut col = Column::new().push(space().height(first as f32 * ROW_H));
+    let first = ((tab.scroll_y / row_h()).floor() as usize).saturating_sub(OVERSCAN).min(total);
+    let end = (first + (tab.viewport_h / row_h()).ceil() as usize + 2 * OVERSCAN).min(total);
+    let mut col = Column::new().push(space().height(first as f32 * row_h()));
     for r in first..end {
         col = col.push(match tab.item_at_row(r) {
             Some(i) => list_row(app, tab, i, pane_active),
             None => group_header(tab, r),
         });
     }
-    col = col.push(space().height((total - end) as f32 * ROW_H));
+    col = col.push(space().height((total - end) as f32 * row_h()));
     let id = tab.id;
-    let content = surface(app, tab, col.padding(Padding::from([0, 8]).bottom(8.0)), total as f32 * ROW_H + 8.0);
+    let content = surface(app, tab, col.padding(Padding::from([0, 8]).bottom(8.0)), total as f32 * row_h() + 8.0);
     scrollable(content)
         .id(tab.scroll_id())
         .on_scroll(move |viewport| Message::Scrolled { tab: id, viewport })
@@ -575,7 +598,7 @@ fn group_title(label: &str) -> String {
 
 /// Cabeçalho de grupo como no Explorer: rótulo, contagem e um fio até a borda.
 fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
-    let Some(crate::app::groups::Row::Header { label, count }) = tab.grouped.rows.get(row) else { return space().height(ROW_H).into() };
+    let Some(crate::app::groups::Row::Header { label, count }) = tab.grouped.rows.get(row) else { return space().height(row_h()).into() };
     let rule = container(space().height(1))
         .width(Fill)
         .style(|t: &Theme| container::Style { background: Some(theme::alpha(theme::tokens(t).ink, 0.12).into()), ..Default::default() });
@@ -586,7 +609,7 @@ fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
     ]
     .spacing(8)
     .align_y(Alignment::Center);
-    container(line).height(ROW_H).padding([0, 12]).align_y(Alignment::Center).into()
+    container(line).height(row_h()).padding([0, 12]).align_y(Alignment::Center).into()
 }
 
 /// Tamanho da coluna: vazio até a soma chegar, "?" quando a soma ficou incompleta.
@@ -672,6 +695,9 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     if tab.nest_ok() {
         line = line.push(nest_lead(tab, e, i));
     }
+    if app.checkboxes {
+        line = line.push(check_box(tab.id, i, selected));
+    }
     line = line.push(entry_chip(entry_kind(e, drive), 24.0, dim, repo)).push(name);
     if e.is_link {
         let badge = container(icon(Icon::Link, 12.0, theme::now().hues.iris)).padding([1, 4]).style(|t: &Theme| container::Style {
@@ -683,34 +709,52 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
             .push(tooltip(badge, text(tr("Link simbólico")).size(theme::TEXT_SM), tooltip::Position::Top).padding(6).style(theme::tooltip));
     }
     line = line.push(git_view::marker(tab, &e.path, e.is_dir));
-    if cols.shown(Col::Kind) {
-        let kind = if drive.is_some() { tr("Disco").into() } else { kind_label(e) };
-        line = line.push(text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3));
-    }
-    if cols.shown(Col::Size) {
-        line = line.push(
-            text(size).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Size)).align_x(Alignment::End).style(theme::ink3),
-        );
-    }
-    if cols.shown(Col::Modified) {
-        line = line.push(
-            text(when).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Modified)).wrapping(Wrapping::None).style(theme::ink3),
-        );
-    }
     let lazy = app.extras.get(&e.path).and_then(Option::as_ref);
-    if cols.shown(Col::Created) {
-        let t = lazy.map(|x| human_time(x.created)).unwrap_or_default();
-        line = line.push(
-            text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Created)).wrapping(Wrapping::None).style(theme::ink3),
-        );
-    }
-    if cols.shown(Col::Dims) {
-        let t = lazy.map(|x| crate::extra_cols::dims_text(x.dims)).unwrap_or_default();
-        line = line
-            .push(text(t).font(theme::MONO).size(theme::TEXT_XS).width(cols.width(Col::Dims)).wrapping(Wrapping::None).style(theme::ink3));
+    for c in cols.order().iter().copied().filter(|&c| cols.shown(c)) {
+        let cell: Element<_> = match c {
+            Col::Kind => {
+                let kind = if drive.is_some() { tr("Disco").into() } else { kind_label(e) };
+                text(kind).size(theme::TEXT_SM).width(cols.width(Col::Kind)).wrapping(Wrapping::None).style(theme::ink3).into()
+            }
+            Col::Size => text(size.clone())
+                .font(theme::MONO)
+                .size(theme::TEXT_XS)
+                .width(cols.width(Col::Size))
+                .align_x(Alignment::End)
+                .style(theme::ink3)
+                .into(),
+            Col::Modified => text(when.clone())
+                .font(theme::MONO)
+                .size(theme::TEXT_XS)
+                .width(cols.width(Col::Modified))
+                .wrapping(Wrapping::None)
+                .style(theme::ink3)
+                .into(),
+            Col::Created => {
+                let t = lazy.map(|x| human_time(x.created)).unwrap_or_default();
+                text(t)
+                    .font(theme::MONO)
+                    .size(theme::TEXT_XS)
+                    .width(cols.width(Col::Created))
+                    .wrapping(Wrapping::None)
+                    .style(theme::ink3)
+                    .into()
+            }
+            Col::Dims => {
+                let t = lazy.map(|x| crate::extra_cols::dims_text(x.dims)).unwrap_or_default();
+                text(t)
+                    .font(theme::MONO)
+                    .size(theme::TEXT_XS)
+                    .width(cols.width(Col::Dims))
+                    .wrapping(Wrapping::None)
+                    .style(theme::ink3)
+                    .into()
+            }
+        };
+        line = line.push(cell);
     }
     let hot = app.hover == Some((tab.id, i)) && !selected && !cursor && !drop_here;
-    let cell = container(line).height(ROW_H).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {
+    let cell = container(line).height(row_h()).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {
         let s = theme::row(t, selected || drop_here, cursor || drop_here, pane_active);
         if hot {
             theme::hovered(t, s)
@@ -721,8 +765,22 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
     // o arraste troca estes avisos pelos dele (ver `drop_zone`)
     drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
-        .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
+        .on_right_press(Message::PressItemRight { tab: tab.id, index: i })
         .into()
+}
+
+/// Caixa de seleção da linha (preferência `checkboxes`): marca o item sem `Ctrl` nem `Shift`.
+fn check_box<'a>(tab: u64, index: usize, on: bool) -> Element<'a, Message> {
+    let mark: Element<'a, Message> = if on { icon(Icon::Check, 12.0, Color::WHITE) } else { space().into() };
+    let boxed = container(mark).width(18).height(18).align_x(Alignment::Center).align_y(Alignment::Center).style(move |t: &Theme| {
+        let k = theme::tokens(t);
+        container::Style {
+            background: on.then(|| k.hues.iris.into()),
+            border: iced::Border { color: if on { k.hues.iris } else { theme::alpha(k.ink, 0.45) }, width: 1.5, radius: 5.0.into() },
+            ..Default::default()
+        }
+    });
+    mouse_area(boxed).on_press(Message::ToggleCheck { tab, index }).into()
 }
 
 fn grid<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
@@ -902,7 +960,7 @@ fn grid_cell<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Ele
     let cell = container(cell).padding(if mode.shape == Shape::Line { [2, 5] } else { [5, 5] });
     drop_zone(app, tab, e, hover_area(tab.id, i, cell))
         .on_press(Message::PressItem { tab: tab.id, index: i })
-        .on_right_press(Message::ContextMenu { tab: tab.id, index: Some(i) })
+        .on_right_press(Message::PressItemRight { tab: tab.id, index: i })
         .into()
 }
 
@@ -1310,6 +1368,34 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         Overlay::Conflict { clashes, .. } => conflict_sheet(clashes),
         Overlay::Menu(m) => return Some(menu_view::menu(app, m)),
         Overlay::Jump(j) => return Some(menu_view::jump(app, j)),
+        Overlay::DropChoice { paths, dest } => {
+            let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| dest.display().to_string());
+            let choice = |label: &'static str, action: crate::app::DropAction, primary: bool| {
+                button(text(tr(label)).size(theme::TEXT_BODY).width(Fill))
+                    .padding([8, 14])
+                    .width(Fill)
+                    .on_press(Message::DropChoose(action))
+                    .style(if primary { theme::primary } else { theme::ghost })
+            };
+            sheet(
+                column![
+                    row![text(tr("Soltar aqui")).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), close_gap()],
+                    text(format!("{} → {name}", paths.len())).size(theme::TEXT_SM).style(theme::ink3),
+                    choice("Copiar aqui", crate::app::DropAction::Copy, true),
+                    choice("Mover aqui", crate::app::DropAction::Move, false),
+                    choice("Criar atalho aqui", crate::app::DropAction::Shortcut, false),
+                    row![
+                        space().width(Fill),
+                        button(text(tr("Cancelar")).size(theme::TEXT_BODY))
+                            .padding([7, 14])
+                            .on_press(Message::CloseOverlay)
+                            .style(theme::ghost)
+                    ],
+                ]
+                .spacing(8),
+                380.0,
+            )
+        }
         Overlay::Confirm { text: question, action } => sheet(
             column![
                 row![text(tr("Confirmar")).font(theme::DISPLAY).size(theme::TEXT_TITLE).width(Fill), close_gap()],

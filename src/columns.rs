@@ -52,11 +52,12 @@ impl Col {
 pub struct Columns {
     show: [bool; 5],
     width: [f32; 5],
+    order: [Col; 5],
 }
 
 impl Default for Columns {
     fn default() -> Self {
-        Columns { show: [true, true, true, false, false], width: ALL.map(Col::default_width) }
+        Columns { show: [true, true, true, false, false], width: ALL.map(Col::default_width), order: ALL }
     }
 }
 
@@ -69,6 +70,10 @@ impl Columns {
         self.width[c.index()]
     }
 
+    pub fn order(&self) -> &[Col; 5] {
+        &self.order
+    }
+
     pub fn any_lazy(&self) -> bool {
         LAZY.into_iter().any(|c| self.shown(c))
     }
@@ -77,16 +82,25 @@ impl Columns {
         self.show[c.index()] = !self.show[c.index()];
     }
 
+    /// Move `c` uma posição para a esquerda (ou direita) na ordem exibida.
+    pub fn move_col(&mut self, c: Col, left: bool) -> bool {
+        let Some(pos) = self.order.iter().position(|&x| x == c) else { return false };
+        let target = if left { pos.checked_sub(1) } else { (pos + 1 < self.order.len()).then_some(pos + 1) };
+        let Some(target) = target else { return false };
+        self.order.swap(pos, target);
+        true
+    }
+
     pub fn set_width(&mut self, c: Col, w: f32) {
         self.width[c.index()] = if w.is_finite() { w.clamp(MIN_W, MAX_W) } else { c.default_width() };
     }
 
-    /// As colunas que cabem em `avail` px de lista: o nome guarda `NAME_MIN` e as da direita saem primeiro
-    /// (Dimensões, Criado, Modificado, Tamanho, Tipo). Só a exibição muda; a escolha do usuário não é alterada.
+    /// As colunas que cabem em `avail` px de lista: o nome guarda `NAME_MIN` e as da direita saem primeiro.
+    /// Só a exibição muda; a escolha do usuário não é alterada.
     pub fn fitted(&self, avail: f32) -> Columns {
         let mut out = self.clone();
-        let mut used: f32 = ALL.iter().filter(|c| out.shown(**c)).map(|c| out.width(*c) + GRIP_W).sum();
-        for c in ALL.iter().rev() {
+        let mut used: f32 = self.order.iter().filter(|c| out.shown(**c)).map(|c| out.width(*c) + GRIP_W).sum();
+        for c in self.order.iter().rev() {
             if used <= (avail - NAME_MIN).max(0.0) {
                 break;
             }
@@ -105,14 +119,26 @@ impl Columns {
     pub fn load(file: Option<&Path>) -> Columns {
         let mut c = Columns::default();
         let text = file.and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
+        let mut seen = Vec::with_capacity(ALL.len());
         for line in text.lines() {
             let mut it = line.split_whitespace();
             let (Some(code), Some(w), Some(show)) = (it.next(), it.next(), it.next()) else { continue };
             let Some(col) = ALL.into_iter().find(|c| c.code() == code) else { continue };
+            if !seen.contains(&col) {
+                seen.push(col);
+            }
             if let Ok(w) = w.parse::<f32>() {
                 c.set_width(col, w);
             }
             c.show[col.index()] = show != "0";
+        }
+        if !seen.is_empty() {
+            for col in ALL {
+                if !seen.contains(&col) {
+                    seen.push(col);
+                }
+            }
+            c.order = seen.try_into().unwrap_or(ALL);
         }
         c
     }
@@ -122,7 +148,7 @@ impl Columns {
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        let text: String = ALL.iter().map(|&c| format!("{} {:.0} {}\n", c.code(), self.width(c), self.shown(c) as u8)).collect();
+        let text: String = self.order.iter().map(|&c| format!("{} {:.0} {}\n", c.code(), self.width(c), self.shown(c) as u8)).collect();
         std::fs::write(file, text).map_err(|e| e.to_string())
     }
 }
@@ -170,5 +196,21 @@ mod tests {
         let mut c = c;
         c.set_width(Col::Size, f32::NAN);
         assert_eq!(c.width(Col::Size), 80.0);
+    }
+
+    #[test]
+    fn reordenar_colunas_sobrevive_e_fitted_respeita_a_ordem() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("columns");
+        let mut c = Columns::default();
+        assert_eq!(c.order(), &[Col::Kind, Col::Size, Col::Modified, Col::Created, Col::Dims]);
+        assert!(!c.move_col(Col::Kind, true), "primeira não vai mais para a esquerda");
+        assert!(c.move_col(Col::Modified, true));
+        assert_eq!(c.order(), &[Col::Kind, Col::Modified, Col::Size, Col::Created, Col::Dims]);
+        let narrow = c.fitted(430.0);
+        assert!(!narrow.shown(Col::Size) && narrow.shown(Col::Modified), "Size agora está mais à direita e sai antes");
+        c.save(Some(&f)).unwrap();
+        let loaded = Columns::load(Some(&f));
+        assert_eq!(loaded.order(), c.order());
     }
 }

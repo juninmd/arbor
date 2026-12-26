@@ -2,6 +2,7 @@
 //! `~/.config/arbor/views`: `chave desc grade<TAB>caminho`.
 
 use arbor_core::entry::{Sort, SortKey};
+use arbor_core::group::GroupBy;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -12,6 +13,7 @@ const MAX: usize = 2000;
 pub struct View {
     pub sort: Sort,
     pub grid: bool,
+    pub group: Option<GroupBy>,
 }
 
 #[derive(Debug, Default)]
@@ -29,6 +31,24 @@ fn key_code(k: SortKey) -> &'static str {
     }
 }
 
+fn group_code(g: Option<GroupBy>) -> &'static str {
+    match g {
+        None => "none",
+        Some(GroupBy::Kind) => "kind",
+        Some(GroupBy::Modified) => "modified",
+        Some(GroupBy::Size) => "size",
+    }
+}
+
+fn parse_group(code: &str) -> Option<GroupBy> {
+    match code {
+        "kind" => Some(GroupBy::Kind),
+        "modified" => Some(GroupBy::Modified),
+        "size" => Some(GroupBy::Size),
+        _ => None,
+    }
+}
+
 fn parse_line(line: &str) -> Option<(PathBuf, View)> {
     let (head, path) = line.split_once('\t')?;
     let mut it = head.split(' ');
@@ -41,7 +61,8 @@ fn parse_line(line: &str) -> Option<(PathBuf, View)> {
     };
     let desc = it.next()? == "1";
     let grid = it.next()? == "1";
-    (!path.is_empty()).then(|| (PathBuf::from(path), View { sort: Sort { key, desc }, grid }))
+    let group = it.next().and_then(parse_group);
+    (!path.is_empty()).then(|| (PathBuf::from(path), View { sort: Sort { key, desc }, grid, group }))
 }
 
 impl FolderViews {
@@ -80,7 +101,17 @@ impl FolderViews {
             .map
             .iter()
             .filter(|(p, _)| !p.to_string_lossy().contains(['\n', '\t']))
-            .map(|(p, v)| format!("{} {} {}\t{}\n", key_code(v.sort.key), v.sort.desc as u8, v.grid as u8, p.to_string_lossy()))
+            .map(|(p, v)| match v.group {
+                None => format!("{} {} {}\t{}\n", key_code(v.sort.key), v.sort.desc as u8, v.grid as u8, p.to_string_lossy()),
+                Some(g) => format!(
+                    "{} {} {} {}\t{}\n",
+                    key_code(v.sort.key),
+                    v.sort.desc as u8,
+                    v.grid as u8,
+                    group_code(Some(g)),
+                    p.to_string_lossy()
+                ),
+            })
             .collect();
         std::fs::write(file, text).map_err(|e| e.to_string())
     }
@@ -97,7 +128,7 @@ mod tests {
         let mut v = FolderViews::load(Some(f.clone()));
         let fotos = Path::new("/home/ana/Fotos ação");
         assert_eq!(v.get(fotos), View::default(), "pasta nova usa o padrão");
-        let grade = View { sort: Sort { key: SortKey::Modified, desc: true }, grid: true };
+        let grade = View { sort: Sort { key: SortKey::Modified, desc: true }, grid: true, group: Some(GroupBy::Modified) };
         v.set(fotos, grade).unwrap();
         let v = FolderViews::load(Some(f.clone()));
         assert_eq!(v.get(fotos), grade);
@@ -111,6 +142,7 @@ mod tests {
         std::fs::write(&f, "lixo\nsize 0 1\t/a\nzzz 1 1\t/b\n").unwrap();
         let mut v = FolderViews::load(Some(f.clone()));
         assert!(v.get(Path::new("/a")).grid);
+        assert_eq!(v.get(Path::new("/a")).group, None);
         assert_eq!(v.get(Path::new("/b")), View::default());
         v.set(Path::new("/a"), View::default()).unwrap();
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "");
