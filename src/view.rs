@@ -771,7 +771,7 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
 
 /// Caixa de seleção da linha (preferência `checkboxes`): marca o item sem `Ctrl` nem `Shift`.
 fn check_box<'a>(tab: u64, index: usize, on: bool) -> Element<'a, Message> {
-    let mark: Element<'a, Message> = if on { icon(Icon::Check, 12.0, Color::WHITE).into() } else { space().into() };
+    let mark: Element<'a, Message> = if on { icon(Icon::Check, 12.0, Color::WHITE) } else { space().into() };
     let boxed = container(mark).width(18).height(18).align_x(Alignment::Center).align_y(Alignment::Center).style(move |t: &Theme| {
         let k = theme::tokens(t);
         container::Style {
