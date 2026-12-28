@@ -3,6 +3,7 @@
 
 use super::drag::Gesture;
 use super::{App, Message};
+use crate::i18n::trf;
 use crate::{computer, launch, pointer};
 use iced::{Point, Task};
 use std::time::{Duration, Instant};
@@ -126,7 +127,7 @@ impl App {
         let dir = (!computer::is_virtual(&tab.path)).then(|| tab.path.clone());
         match launch::new_window(dir.as_deref()) {
             Ok(()) => self.close_tab(pane, index),
-            Err(e) => self.notify(format!("Não abri a janela: {e}"), true),
+            Err(e) => self.notify(trf("Não abri a janela: {}", &[&e]), true),
         }
     }
 }

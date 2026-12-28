@@ -2,7 +2,7 @@
 
 use super::sheet as card;
 use crate::app::Message;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::theme;
 use arbor_core::human_size;
 use arbor_core::treemap::{layout, Node, Rect};
@@ -78,7 +78,7 @@ pub fn sheet<'a>(dir: &'a Path, nodes: Option<&'a [Node]>) -> Element<'a, Messag
     };
     let total: u64 = nodes.map_or(0, |l| l.iter().map(|n| n.bytes).sum());
     let incomplete = nodes.is_some_and(|l| l.iter().any(|n| !n.complete));
-    let foot = text(format!("{}{} · clique numa pasta para entrar", if incomplete { "≥ " } else { "" }, human_size(total)))
+    let foot = text(trf("{} · clique numa pasta para entrar", &[&format!("{}{}", if incomplete { "≥ " } else { "" }, human_size(total))]))
         .size(theme::TEXT_XS)
         .style(theme::ink3);
     card(column![head, body, foot].spacing(10), W + 40.0)

@@ -2,7 +2,7 @@
 
 use super::{App, Message, Overlay};
 use crate::commands::Cmd;
-use crate::i18n::tr;
+use crate::i18n::{items, tr, trf};
 use crate::{computer, trashbin};
 use arbor_core::ops::{self, Op};
 use arbor_core::{Entry, Snapshot};
@@ -42,14 +42,6 @@ fn blocking(f: impl FnOnce() -> Result<String, String> + Send + 'static) -> Task
     Task::perform(async move { tokio::task::spawn_blocking(f).await.unwrap_or_else(|e| Err(e.to_string())) }, Message::TrashDone)
 }
 
-fn count(n: usize) -> String {
-    if n == 1 {
-        "1 item".into()
-    } else {
-        format!("{n} itens")
-    }
-}
-
 impl App {
     pub(super) fn on_trash_listed(&mut self, result: Result<Vec<Entry>, String>) -> Task<Message> {
         let (entries, error) = match result {
@@ -67,19 +59,20 @@ impl App {
         let targets = self.tab().targets();
         match cmd {
             Cmd::Restore if in_trash && !targets.is_empty() => blocking(move || {
-                trashbin::restore(&targets).map(|n| format!("{} {}", count(n), if n == 1 { "restaurado" } else { "restaurados" }))
+                trashbin::restore(&targets).map(|n| trf(if n == 1 { "{} restaurado" } else { "{} restaurados" }, &[&items(n)]))
             }),
             Cmd::Purge if in_trash && !targets.is_empty() => {
-                let text = format!("Excluir {} da Lixeira para sempre?", count(targets.len()));
+                let text = trf("Excluir {} da Lixeira para sempre?", &[&items(targets.len())]);
                 self.overlay = Overlay::Confirm { text, action: Irreversible::Purge(targets) };
                 Task::none()
             }
             Cmd::EmptyTrash => {
-                self.overlay = Overlay::Confirm { text: "Esvaziar a Lixeira? Não dá para desfazer.".into(), action: Irreversible::Empty };
+                self.overlay =
+                    Overlay::Confirm { text: tr("Esvaziar a Lixeira? Não dá para desfazer.").into(), action: Irreversible::Empty };
                 Task::none()
             }
             Cmd::DeleteNow if !computer::is_virtual(&self.tab().path) && !targets.is_empty() => {
-                let text = format!("Excluir {} permanentemente, sem passar pela Lixeira?", count(targets.len()));
+                let text = trf("Excluir {} permanentemente, sem passar pela Lixeira?", &[&items(targets.len())]);
                 self.overlay = Overlay::Confirm { text, action: Irreversible::DeleteNow(targets) };
                 Task::none()
             }
@@ -92,12 +85,13 @@ impl App {
         let Overlay::Confirm { action, .. } = std::mem::replace(&mut self.overlay, Overlay::None) else { return Task::none() };
         match action {
             Irreversible::Purge(paths) => blocking(move || {
-                trashbin::purge(&paths).map(|n| format!("{} {} da Lixeira", count(n), if n == 1 { "excluído" } else { "excluídos" }))
+                trashbin::purge(&paths)
+                    .map(|n| trf(if n == 1 { "{} excluído da Lixeira" } else { "{} excluídos da Lixeira" }, &[&items(n)]))
             }),
-            Irreversible::Empty => blocking(|| trashbin::empty().map(|n| format!("Lixeira esvaziada ({})", count(n)))),
+            Irreversible::Empty => blocking(|| trashbin::empty().map(|n| trf("Lixeira esvaziada ({})", &[&items(n)]))),
             Irreversible::DeleteNow(paths) => blocking(move || {
                 trashbin::delete_now(&paths)
-                    .map(|n| format!("{} {} permanentemente", count(n), if n == 1 { "excluído" } else { "excluídos" }))
+                    .map(|n| trf(if n == 1 { "{} excluído permanentemente" } else { "{} excluídos permanentemente" }, &[&items(n)]))
             }),
             Irreversible::Sync { sources, dest } => self.start_sync(sources, dest),
         }

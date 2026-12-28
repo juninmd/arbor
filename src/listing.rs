@@ -1,5 +1,6 @@
 //! Ponte entre a listagem do `arbor-core` (uma thread que não bloqueia a interface) e o iced.
 
+use crate::i18n::trf;
 use arbor_core::{scan, Snapshot, Sort};
 use iced::futures::channel::mpsc;
 use iced::futures::Stream;
@@ -57,7 +58,7 @@ pub fn list_archive(archive: PathBuf, inner: PathBuf, sort: Sort) -> impl Stream
             let start = std::time::Instant::now();
             let (mut entries, error) = match arbor_core::archive::list(&archive, &inner) {
                 Ok(e) => (e, None),
-                Err(e) => (vec![], Some(format!("Não abriu {}: {e}", archive.display()))),
+                Err(e) => (vec![], Some(trf("Não abriu {}: {}", &[&archive.display(), &e]))),
             };
             arbor_core::sort_entries(&mut entries, sort);
             let _ = tx.unbounded_send(Snapshot { entries: std::sync::Arc::new(entries), complete: true, elapsed: start.elapsed(), error });

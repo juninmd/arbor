@@ -26,12 +26,12 @@ pub struct Item {
 pub fn plan(pattern: &str, items: &[Item]) -> Result<Vec<(PathBuf, PathBuf)>, String> {
     let pattern = pattern.trim();
     if pattern.is_empty() {
-        return Err("Escreva um modelo, como \"Foto {n:3}\", ou \"antigo => novo\"".into());
+        return Err(crate::msg::t("Escreva um modelo, como \"Foto {n:3}\", ou \"antigo => novo\"").into());
     }
     let replace = pattern.split_once("=>").map(|(a, b)| (a.trim(), b.trim()));
     if let Some((from, _)) = replace {
         if from.is_empty() {
-            return Err("Diga o texto a trocar antes de =>".into());
+            return Err(crate::msg::t("Diga o texto a trocar antes de =>").into());
         }
     }
     // Como o F2 do Explorer em vários itens: "foto" vira "foto (1)", "foto (2)"...
@@ -55,14 +55,14 @@ pub fn plan(pattern: &str, items: &[Item]) -> Result<Vec<(PathBuf, PathBuf)>, St
         crate::filename::check(&new)?;
         let to = item.path.with_file_name(&new);
         if !targets.insert(to.clone()) {
-            return Err(format!("Dois itens ficariam com o nome \"{new}\"; use {{n}} no modelo"));
+            return Err(crate::msg::f("Dois itens ficariam com o nome \"{}\"; use {n} no modelo", &[&new]));
         }
         if to == item.path {
             continue;
         }
         let case_only = name.to_lowercase() == new.to_lowercase();
         if !case_only && !sources.contains(to.as_path()) && std::fs::symlink_metadata(&to).is_ok() {
-            return Err(format!("\"{new}\" já existe nesta pasta"));
+            return Err(crate::msg::f("\"{}\" já existe nesta pasta", &[&new]));
         }
         pairs.push((item.path.clone(), to));
     }
@@ -91,7 +91,7 @@ fn render(pattern: &str, item: &Item, name: &str, n: usize) -> Result<String, St
     while let Some(open) = rest.find('{') {
         out.push_str(&rest[..open]);
         let Some(close) = rest[open..].find('}') else {
-            return Err("Falta fechar uma chave }".into());
+            return Err(crate::msg::t("Falta fechar uma chave }").into());
         };
         let token = &rest[open + 1..open + close];
         match token {
@@ -108,15 +108,16 @@ fn render(pattern: &str, item: &Item, name: &str, n: usize) -> Result<String, St
             }
             "n" => out.push_str(&n.to_string()),
             t if t.starts_with("n:") => {
-                let w: usize = t[2..].parse().map_err(|_| format!("{{{t}}}: use um número, como {{n:3}}"))?;
+                let w: usize = t[2..].parse().map_err(|_| crate::msg::f("{}: use um número, como {n:3}", &[&format!("{{{t}}}")]))?;
                 if w > 32 {
-                    return Err(format!("{{{t}}}: use no máximo 32 dígitos"));
+                    return Err(crate::msg::f("{}: use no máximo 32 dígitos", &[&format!("{{{t}}}")]));
                 }
                 out.push_str(&format!("{n:0w$}"));
             }
             other => {
-                return Err(format!(
-                    "Marcador desconhecido {{{other}}}. Use {{name}}, {{n}}, {{n:3}}, {{ext}}, {{date}}, {{upper}} ou {{lower}}"
+                return Err(crate::msg::f(
+                    "Marcador desconhecido {}. Use {name}, {n}, {n:3}, {ext}, {date}, {upper} ou {lower}",
+                    &[&format!("{{{other}}}")],
                 ))
             }
         }

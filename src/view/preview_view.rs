@@ -1,7 +1,7 @@
 //! Preview (Espaço): título com a troca Formatado/Bruto e o corpo de cada tipo de conteúdo.
 
 use crate::app::{Message, Playing};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::media::Preview;
 use crate::theme;
 use arbor_core::human_size;
@@ -168,9 +168,12 @@ pub fn body<'a>(content: Option<&'a Preview>, height: f32, look: &Theme, playing
             center(
                 column![
                     badge(Icon::Folder, theme::now().hues.ice),
-                    text(format!("{dirs}{plus} pastas · {files}{plus} arquivos · {}{plus}", human_size(*bytes)))
-                        .size(theme::TEXT_BODY)
-                        .style(theme::ink2)
+                    text(trf(
+                        "{} pastas · {} arquivos · {}",
+                        &[&format!("{dirs}{plus}"), &format!("{files}{plus}"), &format!("{}{plus}", human_size(*bytes))]
+                    ))
+                    .size(theme::TEXT_BODY)
+                    .style(theme::ink2)
                 ]
                 .spacing(14)
                 .align_x(Alignment::Center),

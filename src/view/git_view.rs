@@ -5,7 +5,7 @@ use super::text_w;
 use crate::app::{App, Message, Tab};
 use crate::commands::Cmd;
 use crate::git::{Change, GitInfo};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::theme::{self, icon, Icon};
 use iced::widget::text::Wrapping;
 use iced::widget::{button, column, container, row, scrollable, space, text, tooltip, Column, Row};
@@ -48,23 +48,18 @@ fn summary(g: &GitInfo) -> Vec<String> {
         lines.push(format!("{} branches", g.branches.len()));
     }
     lines.push(if !g.upstream {
-        "Sem branch remota".into()
+        tr("Sem branch remota").into()
     } else if g.ahead == 0 && g.behind == 0 {
-        "Em dia com a remota".into()
+        tr("Em dia com a remota").into()
     } else {
-        format!("{} à frente, {} atrás da remota", g.ahead, g.behind)
+        trf("{} à frente, {} atrás da remota", &[&g.ahead, &g.behind])
     });
     if g.changed() == 0 {
-        lines.push("Nada alterado".into());
+        lines.push(tr("Nada alterado").into());
     } else {
-        lines.push(format!(
-            "{} preparados · {} modificados · {} novos{}",
-            g.staged,
-            g.unstaged,
-            g.untracked,
-            if g.conflicts > 0 { format!(" · {} em conflito", g.conflicts) } else { String::new() }
-        ));
-        lines.push(format!("+{} −{} linhas em relação ao último commit", g.added_lines, g.removed_lines));
+        let conflicts = if g.conflicts > 0 { trf(" · {} em conflito", &[&g.conflicts]) } else { String::new() };
+        lines.push(trf("{} preparados · {} modificados · {} novos", &[&g.staged, &g.unstaged, &g.untracked]) + &conflicts);
+        lines.push(trf("+{} −{} linhas em relação ao último commit", &[&g.added_lines, &g.removed_lines]));
     }
     if g.stash > 0 {
         lines.push(format!("Stash: {}", g.stash));

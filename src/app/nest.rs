@@ -5,6 +5,7 @@
 
 use super::{App, Message, Tab};
 use crate::computer;
+use crate::i18n::trf;
 use arbor_core::{scan, sort_entries, Snapshot};
 use iced::Task;
 use std::collections::{HashMap, HashSet};
@@ -115,7 +116,7 @@ impl App {
         }
         let Some(snap) = snap.filter(|s| s.error.is_none()) else {
             tab.expanded.remove(&dir);
-            return self.notify(format!("Não consegui abrir {}", dir.display()), true);
+            return self.notify(trf("Não consegui abrir {}", &[&dir.display()]), true);
         };
         let sort = tab.sort;
         tab.kids = true;

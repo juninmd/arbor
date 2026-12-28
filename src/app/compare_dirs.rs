@@ -6,6 +6,7 @@
 
 use super::trash_view::Irreversible;
 use super::{App, Message, Overlay};
+use crate::i18n::trf;
 use arbor_core::compare::{compare, Diff};
 use arbor_core::ops::{self, Conflict, Op};
 use arbor_core::Entry;
@@ -42,14 +43,15 @@ impl App {
         self.panes[0].tab_mut().selected = diff.left.into_iter().collect();
         self.panes[1].tab_mut().selected = diff.right.into_iter().collect();
         let mut text = if nl + nr + clash == 0 {
-            format!("Pastas iguais ({same} itens)")
+            trf("Pastas iguais ({} itens)", &[&same])
         } else {
-            format!("Esquerda: {nl} com diferença · Direita: {nr} com diferença · {same} iguais. Shift+F5 copia a seleção")
+            trf("Esquerda: {} com diferença · Direita: {} com diferença · {} iguais. Shift+F5 copia a seleção", &[&nl, &nr, &same])
         };
         if clash > 0 {
-            text.push_str(&format!(
-                " · {} pasta de um lado e arquivo do outro: resolva à mão",
-                arbor_core::count_of(clash, "nome é", "nomes são")
+            text.push_str(&crate::i18n::count(
+                clash,
+                " · 1 nome é pasta de um lado e arquivo do outro: resolva à mão",
+                " · {} nomes são pasta de um lado e arquivo do outro: resolva à mão",
             ));
         }
         self.notify(text, false)
@@ -63,17 +65,19 @@ impl App {
         let sources = if self.active == 0 { diff.left } else { diff.right };
         let dest = self.panes[self.other_pane()].tab().path.clone();
         if sources.is_empty() {
-            return self.notify(format!("{} já tem tudo desta pasta", ops::name(&dest)), false);
+            return self.notify(trf("{} já tem tudo desta pasta", &[&ops::name(&dest)]), false);
         }
-        let text = format!(
-            "Copiar {} para \"{}\"? As versões antigas de lá serão substituídas; nada é apagado.",
-            if sources.len() == 1 {
-                "1 item novo ou mais recente".to_string()
-            } else {
-                format!("{} itens novos ou mais recentes", sources.len())
-            },
-            ops::name(&dest)
-        );
+        let text = if sources.len() == 1 {
+            trf(
+                "Copiar 1 item novo ou mais recente para \"{}\"? As versões antigas de lá serão substituídas; nada é apagado.",
+                &[&ops::name(&dest)],
+            )
+        } else {
+            trf(
+                "Copiar {} itens novos ou mais recentes para \"{}\"? As versões antigas de lá serão substituídas; nada é apagado.",
+                &[&sources.len(), &ops::name(&dest)],
+            )
+        };
         self.overlay = Overlay::Confirm { text, action: Irreversible::Sync { sources, dest } };
         Task::none()
     }

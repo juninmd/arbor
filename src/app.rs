@@ -1,6 +1,7 @@
 //! Estado e lógica do app (o `update` do iced). A interface fica em `view.rs`.
 
 use crate::commands::{self, Cmd};
+use crate::i18n::{tr, trf};
 mod address;
 mod cards;
 mod compare_dirs;
@@ -357,7 +358,7 @@ impl Tab {
             return crate::i18n::tr("Computador: {}").replace("{}", q);
         }
         if flat::is_shelf(&self.search) {
-            return crate::i18n::tr("Cesta").into();
+            return tr("Cesta").into();
         }
         if flat::is_dupes(&self.search) {
             return crate::i18n::tr("Duplicados: {}").replace("{}", &ops::name(&self.path));
@@ -1094,9 +1095,9 @@ impl App {
         ]);
         let resume = match crate::copy_opts::interrupted() {
             Some((_, n)) => app.notify(
-                format!(
+                trf(
                     "Uma cópia foi interrompida (faltam {}). Paleta: \"Retomar cópia interrompida\"",
-                    arbor_core::count_of(n, "arquivo", "arquivos")
+                    &[&crate::i18n::count(n, "1 arquivo", "{} arquivos")],
                 ),
                 false,
             ),
@@ -1152,7 +1153,7 @@ impl App {
         self.refresh_aurora();
         match crate::palettes::save(p) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou o tema: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou o tema: {}", &[&e]), true),
         }
     }
 
@@ -1515,7 +1516,7 @@ impl App {
                     home::save(&self.recent);
                     Task::none()
                 }
-                Err(e) => self.notify(format!("Não abriu {}: {e}", entry.name), true),
+                Err(e) => self.notify(trf("Não abriu {}: {}", &[&entry.name, &e]), true),
             }
         }
     }
@@ -1836,7 +1837,9 @@ impl App {
     fn notify(&mut self, text: impl Into<String>, error: bool) -> Task<Message> {
         self.next_toast += 1;
         let id = self.next_toast;
-        self.toast = Some(Toast { id, text: text.into(), error });
+        // Aviso fixo chega em português; o que tem lacuna já veio traduzido por `trf` e passa direto.
+        let text = text.into();
+        self.toast = Some(Toast { id, text: tr(&text).to_string(), error });
         Task::perform(tokio::time::sleep(Duration::from_secs(if error { 7 } else { 4 })), move |_| Message::ToastExpired(id))
     }
 
@@ -1881,14 +1884,15 @@ impl App {
         // No Linux e no macOS o recorte fica marcado só aqui; no Windows o Explorer também o respeita.
         let shared = self.sysclip.set_files(&items, cut).is_ok();
         self.clip = Some((cut, items));
-        let verb = match (cut, n == 1) {
-            (true, true) => "recortado",
-            (true, false) => "recortados",
-            (false, true) => "copiado",
-            (false, false) => "copiados",
+        let done = match (cut, n == 1) {
+            (true, true) => "{} recortado",
+            (true, false) => "{} recortados",
+            (false, true) => "{} copiado",
+            (false, false) => "{} copiados",
         };
-        let only_here = if shared { "" } else { " (só no arbor: a área do sistema não respondeu)" };
-        self.notify(format!("{} {verb}. {} cola.{only_here}", arbor_core::count_of(n, "item", "itens"), Cmd::Paste.shortcut()), !shared)
+        let only_here = if shared { "" } else { tr(" (só no arbor: a área do sistema não respondeu)") };
+        let text = trf("{}. {} cola.", &[&trf(done, &[&crate::i18n::items(n)]), &Cmd::Paste.shortcut()]);
+        self.notify(text + only_here, !shared)
     }
 
     /// A pasta atual é o interior de um compactado: (compactado, caminho interno).
@@ -1921,8 +1925,7 @@ impl App {
                     if items.is_empty() {
                         return Task::none();
                     }
-                    let wait =
-                        self.notify(format!("Preparando {} para copiar…", arbor_core::count_of(items.len(), "item", "itens")), false);
+                    let wait = self.notify(trf("Preparando {} para copiar…", &[&crate::i18n::items(items.len())]), false);
                     let extract = Task::perform(
                         async move {
                             tokio::task::spawn_blocking(move || {
@@ -1951,7 +1954,7 @@ impl App {
         let writes_here =
             matches!(cmd, Cmd::Paste | Cmd::Trash | Cmd::Rename | Cmd::NewFolder | Cmd::NewTextFile | Cmd::Cut | Cmd::MoveToOther);
         if (here && writes_here) || (there && matches!(cmd, Cmd::CopyToOther | Cmd::MoveToOther)) {
-            return self.notify(format!("{} não aceita essa operação; abra uma pasta", computer::TITLE), true);
+            return self.notify(trf("{} não aceita essa operação; abra uma pasta", &[&tr(computer::TITLE)]), true);
         }
         match cmd {
             Cmd::Extract => {
@@ -2038,9 +2041,9 @@ impl App {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
                 match pins::save(pins::file().as_deref(), &self.pins) {
                     Ok(()) => {
-                        self.notify(if pinned { format!("{name} fixada na barra lateral") } else { format!("{name} desafixada") }, false)
+                        self.notify(if pinned { trf("{} fixada na barra lateral", &[&name]) } else { format!("{name} desafixada") }, false)
                     }
-                    Err(e) => self.notify(format!("Não salvou as pastas fixadas: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou as pastas fixadas: {}", &[&e]), true),
                 }
             }
             Cmd::Details => {
@@ -2164,7 +2167,7 @@ impl App {
                         self.persist();
                         self.notify(if on { "O arbor vai abrir com estas abas" } else { "O arbor vai abrir do zero" }, false)
                     }
-                    Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
                 }
             }
             Cmd::MoveTabLeft => self.move_active_tab(-1),
@@ -2401,7 +2404,7 @@ impl App {
                 self.vertical_tabs = !self.vertical_tabs;
                 match crate::session::set_setting("vertical_tabs", if self.vertical_tabs { "true" } else { "false" }) {
                     Ok(()) => Task::none(),
-                    Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
                 }
             }
             Cmd::SidebarAutoHide => {
@@ -2409,7 +2412,7 @@ impl App {
                 self.sidebar_hover = false;
                 match crate::session::set_setting("sidebar_autohide", if self.sidebar_hide { "true" } else { "false" }) {
                     Ok(()) => Task::none(),
-                    Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
                 }
             }
             Cmd::CopyPath => {
@@ -2468,7 +2471,7 @@ impl App {
                             if lines.is_empty() {
                                 "Nenhum programa está usando a seleção".to_string()
                             } else {
-                                format!("Em uso por {}", lines.join(" · "))
+                                trf("Em uso por {}", &[&lines.join(" · ")])
                             }
                         })
                         .await
@@ -2501,12 +2504,12 @@ impl App {
                 Ok(on) => {
                     self.notify(if on { "Cópias conferidas byte a byte (mais lento)" } else { "Cópias sem conferência extra" }, false)
                 }
-                Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
             },
             Cmd::CycleCopyLimit => match crate::copy_opts::cycle_limit() {
                 Ok(0) => self.notify("Cópia sem limite de velocidade", false),
-                Ok(mb) => self.notify(format!("Cópia limitada a {mb} MB/s"), false),
-                Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                Ok(mb) => self.notify(trf("Cópia limitada a {} MB/s", &[&mb]), false),
+                Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
             },
             Cmd::ResumeCopy => match crate::copy_opts::interrupted() {
                 Some((journal, _)) => self.start(Op::Resume { journal }),
@@ -2516,7 +2519,7 @@ impl App {
                 let on = !update::auto_enabled();
                 match update::set_auto_enabled(on) {
                     Ok(()) => self.notify(if on { "Atualização automática ligada" } else { "Atualização automática desligada" }, false),
-                    Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
                 }
             }
             Cmd::EditKeys => match keymap::ensure_file().and_then(|f| launch::open_default(&f).map(|_| f)) {
@@ -2538,21 +2541,18 @@ impl App {
                     } else if n == 0 {
                         "Nenhum filtro de cor ativo".to_string()
                     } else {
-                        format!("{n} filtros de cor ativos")
+                        trf("{} filtros de cor ativos", &[&n])
                     },
                     false,
                 ),
-                (n, bad) => self.notify(format!("{n} filtros de cor; linhas ignoradas: {}", bad.join(" | ")), true),
+                (n, bad) => self.notify(trf("Filtros de cor: {}; linhas ignoradas: {}", &[&n, &bad.join(" | ")]), true),
             },
             Cmd::ReloadKeys => {
                 let (n, bad) = keymap::reload();
                 if bad.is_empty() {
-                    self.notify(format!("{} ativos", arbor_core::count_of(n, "atalho personalizado", "atalhos personalizados")), false)
+                    self.notify(trf("Atalhos personalizados ativos: {}", &[&n]), false)
                 } else {
-                    self.notify(
-                        format!("{} ativos; linhas ignoradas: {}", arbor_core::count_of(n, "atalho", "atalhos"), bad.join(" | ")),
-                        true,
-                    )
+                    self.notify(trf("Atalhos ativos: {}; linhas ignoradas: {}", &[&n, &bad.join(" | ")]), true)
                 }
             }
             Cmd::Jump => {
@@ -2588,8 +2588,8 @@ impl App {
                     self.update = UpdateState::Available(u);
                     Task::none()
                 }
-                Ok(None) if manual => self.notify(format!("O arbor {} já é a versão mais nova", update::CURRENT), false),
-                Err(e) if manual => self.notify(format!("Atualização: {e}"), true),
+                Ok(None) if manual => self.notify(trf("O arbor {} já é a versão mais nova", &[&update::CURRENT]), false),
+                Err(e) if manual => self.notify(trf("Atualização: {}", &[&e]), true),
                 _ => Task::none(),
             },
             Message::UpdateInstall => {
@@ -2616,7 +2616,7 @@ impl App {
             }
             Message::UpdateProgress(p) => {
                 if let update::Progress::Failed(e) = &p {
-                    let text = format!("A atualização falhou: {e}");
+                    let text = trf("A atualização falhou: {}", &[&e]);
                     self.update = UpdateState::Idle;
                     return self.notify(text, true);
                 }
@@ -2625,7 +2625,7 @@ impl App {
             }
             Message::UpdateRestart => match update::restart() {
                 Ok(()) => iced::exit(),
-                Err(e) => self.notify(format!("Reabra o arbor para usar a versão nova ({e})"), true),
+                Err(e) => self.notify(trf("Reabra o arbor para usar a versão nova ({})", &[&e]), true),
             },
             Message::UpdateDismiss => {
                 if matches!(self.update, UpdateState::Working(update::Progress::Downloading { .. })) {
@@ -2661,7 +2661,7 @@ impl App {
             return Task::none();
         }
         match self.views.set(&path, view) {
-            Err(e) => self.notify(format!("Não salvou a visão da pasta: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou a visão da pasta: {}", &[&e]), true),
             Ok(()) => Task::none(),
         }
     }
@@ -2696,7 +2696,7 @@ impl App {
         }
         match saved_searches::save(saved_searches::file().as_deref(), &self.searches) {
             Ok(()) => self.notify("Busca salva na barra lateral", false),
-            Err(e) => self.notify(format!("Não salvou a busca: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou a busca: {}", &[&e]), true),
         }
     }
 
@@ -2707,7 +2707,7 @@ impl App {
         self.searches.remove(i);
         match saved_searches::save(saved_searches::file().as_deref(), &self.searches) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou as buscas: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou as buscas: {}", &[&e]), true),
         }
     }
 
@@ -2854,7 +2854,7 @@ impl App {
             PromptKind::GlobalSearch => self.start_search(format!("{}{value}", crate::global_search::PREFIX)),
             PromptKind::SelectMask | PromptKind::DeselectMask => self.submit_mask(kind, &value),
             PromptKind::SaveLayout => match crate::layouts::save(&value, &self.session()) {
-                Ok(()) => self.notify(format!("Layout \"{}\" salvo", value.trim()), false),
+                Ok(()) => self.notify(trf("Layout \"{}\" salvo", &[&value.trim()]), false),
                 Err(e) => self.notify(e, true),
             },
             PromptKind::OpenLayout => match crate::layouts::load(&value) {
@@ -2939,7 +2939,7 @@ impl App {
                         Err(e) => self.notify(e, true),
                     }
                 } else {
-                    self.notify(format!("Caminho não encontrado: {}", target.display()), true)
+                    self.notify(trf("Caminho não encontrado: {}", &[&target.display()]), true)
                 }
             }
         }
@@ -3643,7 +3643,7 @@ impl App {
             Message::Ejected(result) => {
                 let note = match result {
                     Ok(()) => self.notify("Pode remover a mídia com segurança", false),
-                    Err(e) => self.notify(format!("Não ejetou: {e}"), true),
+                    Err(e) => self.notify(trf("Não ejetou: {}", &[&e]), true),
                 };
                 Task::batch([note, scan_drives()])
             }
@@ -3673,7 +3673,7 @@ impl App {
             },
             Message::Created(result) => match result {
                 Ok(_) => Task::none(),
-                Err(e) => self.notify(format!("Não criou o arquivo: {e}"), true),
+                Err(e) => self.notify(trf("Não criou o arquivo: {}", &[&e]), true),
             },
             Message::PressItem { tab, index } => self.press_item(tab, index),
             Message::PressEmpty(tab) => self.press_empty(tab),
@@ -3770,7 +3770,7 @@ impl App {
                 // o documento não é confiável: só endereços de rede e e-mail, nunca arquivos ou programas
                 if ["https://", "http://", "mailto:"].iter().any(|p| url.starts_with(p)) {
                     if let Err(e) = open::that_detached(&url) {
-                        return self.notify(format!("Não abriu o link: {e}"), true);
+                        return self.notify(trf("Não abriu o link: {}", &[&e]), true);
                     }
                 }
                 Task::none()
@@ -3849,7 +3849,7 @@ impl App {
                         }
                         Err(e) if e == arbor_core::ops::NO_TRASH => self.no_trash_here(job.op),
                         Err(e) => {
-                            self.cards.push(format!("Erro: {e}"), detail, true, false);
+                            self.cards.push(trf("Erro: {}", &[&e]), detail, true, false);
                             Task::none()
                         }
                     };
@@ -3859,11 +3859,11 @@ impl App {
             Message::Info(text) => self.notify(text, false),
             Message::ArchiveCopied(result) => match result {
                 Ok(items) => self.put_on_clip(false, items),
-                Err(e) => self.notify(format!("Não copiou: {e}"), true),
+                Err(e) => self.notify(trf("Não copiou: {}", &[&e]), true),
             },
             Message::Opened { name, result } => match result {
                 Ok(()) => Task::none(),
-                Err(e) => self.notify(format!("Não abriu {name}: {e}"), true),
+                Err(e) => self.notify(trf("Não abriu {}: {}", &[&name, &e]), true),
             },
             Message::CancelJob(id) => {
                 // Na fila, ainda não começou: basta tirar.

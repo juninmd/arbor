@@ -8,7 +8,7 @@ use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateS
 use crate::columns::Col;
 use crate::commands::Cmd;
 use crate::computer::{self, Drive, Media};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::media::Preview;
 use crate::theme::{self, icon, Icon};
 use crate::update::{self, Progress};
@@ -1036,14 +1036,17 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
     for job in &app.jobs {
         let pct = if job.total > 0 { job.done as f32 / job.total as f32 } else { 0.0 };
         let detail = if job.queued {
-            "na fila".to_string()
+            tr("na fila").to_string()
         } else if job.paused {
-            format!("pausado  {}", job.current)
+            trf("pausado  {}", &[&job.current])
         } else if job.total > 1000 {
             // Como o Explorer: velocidade e tempo restante junto do total.
             let speed = job.rate.per_sec().map(|v| format!("  {}/s", human_size(v as u64))).unwrap_or_default();
             let eta = job.rate.eta(job.done, job.total).map(|d| format!(" · {}", crate::app::rate::human_eta(d))).unwrap_or_default();
-            format!("{} de {}{speed}{eta}  {}", human_size(job.done), human_size(job.total), job.current)
+            {
+                let sizes = trf("{} de {}", &[&human_size(job.done), &human_size(job.total)]);
+                format!("{sizes}{speed}{eta}  {}", job.current)
+            }
         } else {
             job.current.clone()
         };
@@ -1126,8 +1129,8 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
             row![
                 icon(Icon::Bolt, 15.0, theme::now().hues.ice),
                 column![
-                    text(format!("arbor {} disponível", u.version)).font(theme::UI_BOLD).size(theme::TEXT_BODY),
-                    text(format!("você usa a {}", update::CURRENT)).size(theme::TEXT_SM).style(theme::ink3),
+                    text(trf("arbor {} disponível", &[&u.version])).font(theme::UI_BOLD).size(theme::TEXT_BODY),
+                    text(trf("você usa a {}", &[&update::CURRENT])).size(theme::TEXT_SM).style(theme::ink3),
                 ]
                 .spacing(1)
                 .width(Fill),
@@ -1150,11 +1153,11 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
         UpdateState::Working(p) => {
             let (label, pct) = match p {
                 Progress::Downloading { received, total: Some(t) } => {
-                    (format!("Baixando {} de {}", human_size(*received), human_size(*t)), *received as f32 / (*t).max(1) as f32)
+                    (trf("Baixando {} de {}", &[&human_size(*received), &human_size(*t)]), *received as f32 / (*t).max(1) as f32)
                 }
-                Progress::Downloading { received, total: None } => (format!("Baixando {}", human_size(*received)), 0.0),
-                Progress::Verifying => ("Conferindo SHA-256…".into(), 1.0),
-                Progress::Ready => ("Atualização instalada".into(), 1.0),
+                Progress::Downloading { received, total: None } => (trf("Baixando {}", &[&human_size(*received)]), 0.0),
+                Progress::Verifying => (tr("Conferindo SHA-256…").into(), 1.0),
+                Progress::Ready => (tr("Atualização instalada").into(), 1.0),
                 Progress::Failed(e) => (e.clone(), 0.0),
             };
             let ready = matches!(p, Progress::Ready);
@@ -1320,7 +1323,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
                         .padding([7, 14])
                         .on_press(Message::CloseOverlay)
                         .style(theme::ghost),
-                    button(text(action.verb()).size(theme::TEXT_BODY))
+                    button(text(tr(action.verb())).size(theme::TEXT_BODY))
                         .padding([7, 14])
                         .on_press(Message::Confirmed)
                         .style(if action.destroys() { theme::destructive } else { theme::primary }),
@@ -1343,12 +1346,12 @@ fn close_gap<'a>() -> Element<'a, Message> {
 fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
     let n = clashes.len();
     let title = match clashes {
-        [one] => format!("\"{}\" já existe no destino", shorten(&one.name, 40)),
-        _ => format!("{n} itens já existem no destino"),
+        [one] => trf("\"{}\" já existe no destino", &[&shorten(&one.name, 40)]),
+        _ => trf("{} itens já existem no destino", &[&n]),
     };
     let side = |label: &'static str, info: String| {
         row![
-            text(label).size(theme::TEXT_SM).style(theme::ink3).width(58),
+            text(tr(label)).size(theme::TEXT_SM).style(theme::ink3).width(58),
             text(info).size(theme::TEXT_SM).font(theme::MONO).style(theme::ink2)
         ]
         .spacing(6)
@@ -1362,16 +1365,16 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
             let same = c.same().then(|| text(tr("mesmo tamanho e data")).size(theme::TEXT_XS).style(theme::ink3));
             column![
                 row![text(shorten(&c.name, 52)).size(theme::TEXT_BODY), same].spacing(8).align_y(Alignment::Center),
-                side("Origem", crate::clash::describe(&c.source, newer)),
-                side("Destino", crate::clash::describe(&c.dest, older)),
+                side("De", crate::clash::describe(&c.source, newer)),
+                side("Para", crate::clash::describe(&c.dest, older)),
             ]
             .spacing(1)
             .into()
         })
         .collect();
-    let more = (n > 4).then(|| text(format!("… e mais {}", n - 4)).size(theme::TEXT_SM).style(theme::ink3));
+    let more = (n > 4).then(|| text(trf("… e mais {}", &[&(n - 4)])).size(theme::TEXT_SM).style(theme::ink3));
     let choice = |label: &'static str, key: &'static str, msg: Message| {
-        button(row![kbd(key.to_string()), text(label).size(theme::TEXT_BODY)].spacing(8).align_y(Alignment::Center))
+        button(row![kbd(key.to_string()), text(tr(label)).size(theme::TEXT_BODY)].spacing(8).align_y(Alignment::Center))
             .padding([6, 12])
             .on_press(msg)
             .style(theme::ghost)
@@ -1385,12 +1388,18 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
             text(tr("Substituir manda o que já existe para a lixeira. Manter os dois cria \"nome (2)\". Só os mais novos substitui onde a origem é mais recente e pula o resto."))
                 .size(theme::TEXT_SM)
                 .style(theme::ink3),
+            // Em alemão e francês as quatro escolhas não cabem numa linha: elas quebram, e o Cancelar fica no canto.
             row![
+                row![
                 choice("Substituir", "S", Message::ResolveConflict(Some(Conflict::Replace))),
                 choice("Pular", "P", Message::ResolveConflict(Some(Conflict::Skip))),
                 choice("Manter os dois", "M", Message::ResolveConflict(Some(Conflict::KeepBoth))),
                 choice("Só os mais novos", "N", Message::KeepNewer),
-                space().width(Fill),
+                ]
+                .spacing(4)
+                .width(Fill)
+                .wrap()
+                .vertical_spacing(4),
                 choice("Cancelar", "Esc", Message::ResolveConflict(None)),
             ]
             .spacing(4)
@@ -1436,15 +1445,14 @@ fn suggestions(app: &App, kind: PromptKind) -> Element<'_, Message> {
 /// Etiqueta que segue o mouse no arraste: quantos itens e o que vai acontecer ao soltar.
 fn drag_ghost(app: &App) -> Option<Element<'_, Message>> {
     let (paths, at, over) = app.dragging()?;
-    let what = if paths.len() == 1 { shorten(&paths[0].file_name()?.to_string_lossy(), 28) } else { format!("{} itens", paths.len()) };
+    let what = if paths.len() == 1 { shorten(&paths[0].file_name()?.to_string_lossy(), 28) } else { crate::i18n::items(paths.len()) };
     let action = match over {
-        Some(dest) if crate::pins::is_drop(dest) => "Fixar na barra lateral".to_string(),
+        Some(dest) if crate::pins::is_drop(dest) => tr("Fixar na barra lateral").to_string(),
         Some(dest) if crate::app::drag_valid(paths, dest) => {
             let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| dest.display().to_string());
-            let verb = if app.drag_copies(paths, dest) { "Copiar para" } else { "Mover para" };
-            format!("{verb} {name}")
+            trf(if app.drag_copies(paths, dest) { "Copiar para {}" } else { "Mover para {}" }, &[&name])
         }
-        _ => "Solte numa pasta".to_string(),
+        _ => tr("Solte numa pasta").to_string(),
     };
     let tag = container(
         column![text(what).size(theme::TEXT_BODY).font(theme::UI_BOLD), text(action).size(theme::TEXT_SM).style(theme::ink2)].spacing(2),
@@ -1456,7 +1464,7 @@ fn drag_ghost(app: &App) -> Option<Element<'_, Message>> {
 
 /// Ajuda e prévia ao vivo da renomeação em lote.
 fn batch_hint<'a>(app: &'a App, value: &str) -> Element<'a, Message> {
-    let help = text("{name} nome · {n} ou {n:3} contador · {ext} extensão · {date} data · {upper} {lower} · antigo => novo")
+    let help = text(tr("{name} nome · {n} ou {n:3} contador · {ext} extensão · {date} data · {upper} {lower} · antigo => novo"))
         .size(theme::TEXT_SM)
         .style(theme::ink3);
     let preview: Element<_> = match app.batch_preview(value) {
@@ -1470,9 +1478,10 @@ fn batch_hint<'a>(app: &'a App, value: &str) -> Element<'a, Message> {
                 .spacing(8)
                 .into()
             });
-            let more = (n > 6).then(|| text(format!("… e mais {}", n - 6)).size(theme::TEXT_SM).style(theme::ink3));
+            let more = (n > 6).then(|| text(trf("… e mais {}", &[&(n - 6)])).size(theme::TEXT_SM).style(theme::ink3));
             column![
-                text(if n == 1 { "1 item muda de nome".to_string() } else { format!("{n} itens mudam de nome") }).size(theme::TEXT_SM),
+                text(if n == 1 { tr("1 item muda de nome").to_string() } else { trf("{} itens mudam de nome", &[&n]) })
+                    .size(theme::TEXT_SM),
                 column(rows).spacing(3),
                 more
             ]
