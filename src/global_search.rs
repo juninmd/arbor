@@ -2,6 +2,7 @@
 //! roteiro sem o custo): Everything (`es.exe`) no Windows, como fazem Directory Opus, Files e XYplorer;
 //! Spotlight (`mdfind`) no macOS; `plocate`/`locate` no Linux. A consulta vai como argumento, nunca por shell.
 
+use crate::i18n::trf;
 use arbor_core::{sort_entries, Entry, Snapshot, Sort};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -67,7 +68,7 @@ pub fn snapshot(query: &str, sort: Sort) -> Snapshot {
         Ok((paths, own)) => {
             let n = paths.len();
             let e: Vec<Entry> = paths.iter().filter_map(|p| entry(p)).collect();
-            let note = (n >= MAX).then(|| format!("Mostrando os primeiros {MAX} resultados; refine a busca"));
+            let note = (n >= MAX).then(|| trf("Mostrando os primeiros {} resultados; refine a busca", &[&MAX]));
             (
                 e,
                 note.or_else(|| {

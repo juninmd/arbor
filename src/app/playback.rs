@@ -2,6 +2,7 @@
 //! No modo compacto a reprodução desce para um mini player no rodapé e segue tocando enquanto se navega.
 
 use super::{App, Message, Overlay};
+use crate::i18n::trf;
 use crate::media::player::{Event, Player, Spec};
 use crate::media::Preview;
 use iced::widget::image::Handle;
@@ -180,7 +181,7 @@ impl App {
             }
             Event::Failed(e) => {
                 self.playing = None;
-                return self.notify(format!("Não tocou: {e}"), true);
+                return self.notify(trf("Não tocou: {}", &[&e]), true);
             }
         }
         Task::none()

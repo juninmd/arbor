@@ -192,7 +192,7 @@ pub fn search(root: &Path, query: &str, sort: Sort, show_hidden: bool, mut emit:
     results.truncate(MAX_RESULTS);
     sort_entries(&mut results, sort);
     let error = (found.load(Ordering::Relaxed) >= MAX_RESULTS)
-        .then(|| format!("Mostrando os primeiros {} resultados; refine a busca", crate::human_count(MAX_RESULTS)));
+        .then(|| crate::msg::f("Mostrando os primeiros {} resultados; refine a busca", &[&crate::human_count(MAX_RESULTS)]));
     emit(Snapshot { entries: Arc::new(results), complete: true, elapsed: start.elapsed(), error });
 }
 

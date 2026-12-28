@@ -3,13 +3,13 @@
 /// Aceita `name` como nome de um único item na pasta, ou diz por que não.
 pub fn check(name: &str) -> Result<(), String> {
     if name.is_empty() {
-        return Err("O nome não pode ficar vazio".into());
+        return Err(crate::msg::t("O nome não pode ficar vazio").into());
     }
     if name == "." || name == ".." {
-        return Err(format!("\"{name}\" não pode ser usado como nome"));
+        return Err(crate::msg::f("\"{}\" não pode ser usado como nome", &[&name]));
     }
     if name.contains(['/', '\\']) {
-        return Err("O nome não pode ter barras".into());
+        return Err(crate::msg::t("O nome não pode ter barras").into());
     }
     if cfg!(windows) {
         check_windows(name)?;
@@ -21,13 +21,13 @@ pub fn check(name: &str) -> Result<(), String> {
 /// conteúdo e o ponto ou espaço no fim some.
 fn check_windows(name: &str) -> Result<(), String> {
     if name.contains(['<', '>', ':', '"', '|', '?', '*']) || name.chars().any(|c| c < ' ') {
-        return Err("O Windows não aceita < > : \" | ? * em nomes".into());
+        return Err(crate::msg::t("O Windows não aceita < > : \" | ? * em nomes").into());
     }
     if name.ends_with(['.', ' ']) {
-        return Err("O Windows não aceita nome terminado em ponto ou espaço".into());
+        return Err(crate::msg::t("O Windows não aceita nome terminado em ponto ou espaço").into());
     }
     if is_device(name) {
-        return Err(format!("\"{name}\" é um nome reservado do Windows"));
+        return Err(crate::msg::f("\"{}\" é um nome reservado do Windows", &[&name]));
     }
     Ok(())
 }

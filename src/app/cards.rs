@@ -1,6 +1,7 @@
 //! Cartões de operações concluídas: o resultado fica na tela com tempo, velocidade média e, na última
 //! operação desfazível, o botão Desfazer. Erros ficam até serem dispensados. Modelo puro, sem janela.
 
+use crate::i18n::trf;
 use std::time::Duration;
 
 pub const MAX: usize = 4;
@@ -58,7 +59,7 @@ pub fn detail(bytes: u64, took: Duration) -> String {
         return String::new();
     }
     let speed = arbor_core::human_size((bytes as f64 / secs) as u64);
-    format!("{} em {} · {speed}/s", arbor_core::human_size(bytes), took_text(took))
+    trf("{} em {} · {}/s", &[&arbor_core::human_size(bytes), &took_text(took), &speed])
 }
 
 fn took_text(d: Duration) -> String {

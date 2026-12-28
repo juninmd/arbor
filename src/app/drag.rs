@@ -4,6 +4,7 @@
 
 use super::{App, Message, ROW_H};
 use crate::columns::{Col, Columns};
+use crate::i18n::trf;
 use crate::{computer, pins, pointer};
 use arbor_core::ops::{Conflict, Op};
 use iced::{Point, Rectangle, Task};
@@ -293,10 +294,14 @@ impl App {
         match pins::save(pins::file().as_deref(), &self.pins) {
             Ok(()) if added == 0 => self.notify("Já estavam fixadas", false),
             Ok(()) => self.notify(
-                if added == 1 { "1 pasta fixada na barra lateral".to_string() } else { format!("{added} pastas fixadas na barra lateral") },
+                if added == 1 {
+                    "1 pasta fixada na barra lateral".to_string()
+                } else {
+                    trf("{} pastas fixadas na barra lateral", &[&added])
+                },
                 false,
             ),
-            Err(e) => self.notify(format!("Não salvou as pastas fixadas: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou as pastas fixadas: {}", &[&e]), true),
         }
     }
 
@@ -309,7 +314,7 @@ impl App {
     pub(super) fn save_columns(&mut self) -> Task<Message> {
         match self.columns.save(Columns::file().as_deref()) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou as colunas: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou as colunas: {}", &[&e]), true),
         }
     }
 }

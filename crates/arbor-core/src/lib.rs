@@ -16,6 +16,7 @@ pub mod journal;
 pub mod limiter;
 pub mod lockers;
 pub mod materialize;
+pub mod msg;
 pub mod ops;
 pub mod rename;
 pub mod scan;

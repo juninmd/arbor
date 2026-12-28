@@ -3,7 +3,7 @@
 use super::{drive_of, entry_chip, entry_kind};
 use crate::app::{App, Message};
 use crate::commands::Cmd;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::media::Preview;
 use crate::theme;
 use arbor_core::{human_count, human_size};
@@ -19,8 +19,8 @@ pub fn panel(app: &App) -> Element<'_, Message> {
         _ if selected > 1 => {
             let bytes: u64 = tab.entries.iter().filter(|e| tab.selected.contains(&e.path)).map(|e| e.size).sum();
             col = col
-                .push(text(format!("{} itens selecionados", human_count(selected))).font(theme::DISPLAY).size(theme::TEXT_TITLE))
-                .push(text(format!("{} no total (arquivos)", human_size(bytes))).size(theme::TEXT_BODY).style(theme::ink2));
+                .push(text(trf("{} itens selecionados", &[&human_count(selected)])).font(theme::DISPLAY).size(theme::TEXT_TITLE))
+                .push(text(trf("{} no total (arquivos)", &[&human_size(bytes)])).size(theme::TEXT_BODY).style(theme::ink2));
             if app.selected_pair().is_some() {
                 col = col.push(
                     button(text(tr("Ver diferenças")).size(theme::TEXT_SM))

@@ -2,6 +2,7 @@
 //! sob o cursor, lidos fora da interface sempre que o cursor muda de item.
 
 use super::{App, Message};
+use crate::i18n::trf;
 use crate::media::{self, Preview};
 use crate::props;
 use iced::Task;
@@ -65,7 +66,7 @@ impl App {
     pub(super) fn save_details_width(&mut self) -> Task<Message> {
         match crate::session::set_setting("details_width", &format!("{:.0}", self.details_w)) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou a largura do painel: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou a largura do painel: {}", &[&e]), true),
         }
     }
 
@@ -162,7 +163,7 @@ impl App {
 
     pub(super) fn on_hashed(&mut self, path: PathBuf, result: Result<String, String>) -> Task<Message> {
         if let Some(d) = self.details.as_mut().filter(|d| d.path == path) {
-            d.hash = Some(result.unwrap_or_else(|e| format!("Não foi possível ler: {e}")));
+            d.hash = Some(result.unwrap_or_else(|e| trf("Não foi possível ler: {}", &[&e])));
         }
         Task::none()
     }

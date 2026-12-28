@@ -100,7 +100,7 @@ pub fn fold_tail(mut nodes: Vec<Node>, max: usize, dir: &Path) -> Vec<Node> {
     }
     let tail = nodes.split_off(max.max(2) - 1);
     nodes.push(Node {
-        name: format!("outros {} itens", tail.len()),
+        name: crate::msg::f("outros {} itens", &[&tail.len()]),
         path: dir.to_path_buf(),
         bytes: tail.iter().map(|n| n.bytes).sum(),
         is_dir: false,
