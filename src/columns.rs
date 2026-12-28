@@ -22,6 +22,15 @@ const NAME_MIN: f32 = 220.0;
 /// Alça de arraste e espaçamento ao lado de cada coluna.
 const GRIP_W: f32 = 10.0;
 
+/// Lista mais larga que isto (ultra-wide): as colunas param de se afastar do nome, senão o olho perde a linha.
+pub const LIST_MAX: f32 = 1700.0;
+
+/// O que sobra à direita das colunas numa lista de `avail` px.
+pub fn spare(avail: f32) -> Option<f32> {
+    // abaixo de 10 px não paga o espaçamento da linha
+    Some(avail - LIST_MAX).filter(|s| *s >= 10.0)
+}
+
 impl Col {
     fn index(self) -> usize {
         self as usize
@@ -154,6 +163,12 @@ mod tests {
         let tiny = c.fitted(100.0);
         assert!(ALL.iter().all(|col| !tiny.shown(*col)), "sem espaço fica só o nome");
         assert!(c.shown(Col::Modified), "o original não muda");
+    }
+
+    #[test]
+    fn so_o_ultra_wide_deixa_sobra_a_direita() {
+        assert_eq!(spare(1920.0 - 241.0), None, "Full HD fica como está");
+        assert_eq!(spare(LIST_MAX + 300.0), Some(300.0));
     }
 
     #[test]

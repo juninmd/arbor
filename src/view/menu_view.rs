@@ -220,8 +220,12 @@ fn card<'a>(app: &App, content: Element<'a, Message>, x: f32, y: f32, w: f32, h:
     let t = app.motion.overlay(std::time::Instant::now());
     // mais alto que a janela (muitos temas numa janela baixa): rola em vez de cortar
     let room = app.window.height - 8.0;
-    let content: Element<_> =
-        if h > room { scrollable(content).height(room - 2.0 * CARD_PAD).style(theme::scrollbar).into() } else { content };
+    let content: Element<_> = if h > room {
+        // a barra fica ao lado: por cima, ela cobria os atalhos
+        scrollable(content).direction(theme::side_scrollbar()).height(room - 2.0 * CARD_PAD).style(theme::scrollbar).into()
+    } else {
+        content
+    };
     let mut card = container(content).width(w).padding(CARD_PAD).style(card_style);
     if t < 1.0 {
         card = card.height(h.min(room) * (0.82 + 0.18 * t)).clip(true);

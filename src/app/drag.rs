@@ -240,7 +240,8 @@ impl App {
                 self.columns.set_width(col, w);
             }
             Gesture::DetailsResize { from_x, start_w } => {
-                self.details_w = super::details::clamp_width(*start_w + *from_x - at.x, self.window.width);
+                let w = *start_w + *from_x - at.x;
+                self.details_w = super::details::clamp_width(w, self.window.width, self.side_total());
             }
             Gesture::SidebarResize { from_x, start_w } => {
                 self.sidebar.width = super::sidebar::clamp_width(*start_w + at.x - *from_x, self.window.width);

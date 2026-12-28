@@ -17,7 +17,7 @@ pub fn panel(app: &App) -> Element<'_, Message> {
     let selected = tab.selected.len();
     match (tab.current(), &app.details) {
         _ if selected > 1 => {
-            let bytes: u64 = tab.entries.iter().filter(|e| tab.selected.contains(&e.path)).map(|e| e.size).sum();
+            let bytes = tab.tally.selected_bytes;
             col = col
                 .push(text(trf("{} itens selecionados", &[&human_count(selected)])).font(theme::DISPLAY).size(theme::TEXT_TITLE))
                 .push(text(trf("{} no total (arquivos)", &[&human_size(bytes)])).size(theme::TEXT_BODY).style(theme::ink2));
