@@ -181,6 +181,12 @@ pub fn glass(t: &Theme, active: bool) -> container::Style {
     }
 }
 
+/// Filete da alça que redimensiona os painéis: mais fraco que um separador comum.
+pub fn split_line(t: &Theme) -> container::Style {
+    let k = tokens(t);
+    container::Style { background: Some(alpha(k.stroke, k.stroke.a * 0.6).into()), ..Default::default() }
+}
+
 /// Faixa de cima (endereço e comandos) na cor da aba ativa.
 pub fn surface(t: &Theme) -> container::Style {
     let k = tokens(t);
@@ -630,6 +636,19 @@ pub fn scrollbar(t: &Theme, status: iced::widget::scrollable::Status) -> iced::w
     s.container = container::Style::default();
     s.vertical_rail = rail;
     s.horizontal_rail = rail;
+    s
+}
+
+/// Rolagem das laterais: quase some em repouso, volta ao normal com o mouse na lateral e acende sobre a barra.
+pub fn side_scrollbar_style(t: &Theme, status: iced::widget::scrollable::Status) -> iced::widget::scrollable::Style {
+    use iced::widget::scrollable::Status;
+    let a = match status {
+        Status::Active { .. } => 0.07,
+        Status::Hovered { is_vertical_scrollbar_hovered: false, .. } => 0.16,
+        Status::Hovered { .. } | Status::Dragged { .. } => 0.32,
+    };
+    let mut s = scrollbar(t, status);
+    s.vertical_rail.scroller.background = alpha(tokens(t).ink, a).into();
     s
 }
 
