@@ -8,6 +8,8 @@ use iced::widget::{button, column, container, image, responsive, row, scrollable
 use iced::{Alignment, ContentFit, Element, Fill, Length, Padding};
 
 const COVER: f32 = 40.0;
+/// Altura da barra com a playlist recolhida: capa, respiros e o filete de cima.
+pub const DOCK_H: f32 = COVER + 13.0;
 const SEEK_W: f32 = 360.0;
 /// Abaixo desta largura os botões de 10 s saem (J e L continuam na prévia).
 const NARROW: f32 = 860.0;

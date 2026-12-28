@@ -251,7 +251,16 @@ impl Pane {
     }
 }
 
+/// Números da barra que dependem da pasta inteira (ver `Tab::retally`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Tally {
+    pub selected_bytes: u64,
+    /// Itens ocultos; só contado com filtro digitado, o único lugar que o usa.
+    pub hidden: usize,
+}
+
 pub struct Tab {
+    pub tally: Tally,
     pub id: u64,
     pub path: PathBuf,
     /// Snapshot imutável vindo da listagem; só é copiado se a ordenação mudar enquanto ainda é compartilhado.
@@ -334,6 +343,7 @@ impl Tab {
             forward: vec![],
             scroll_y: 0.0,
             viewport_h: 600.0,
+            tally: Tally::default(),
             grid: false,
             focus_on_load: vec![],
             search: None,
@@ -489,6 +499,45 @@ impl Tab {
 
     fn position(&self, path: &Path) -> Option<usize> {
         self.view.iter().position(|&i| self.entries[i].path == path)
+    }
+
+    /// Quais de `wanted` estão na lista e a posição do primeiro deles. Uma passada só: colar milhares de arquivos numa
+    /// pasta grande com `position` para cada um travava a interface.
+    fn locate(&self, wanted: &[PathBuf]) -> Option<(usize, HashSet<PathBuf>)> {
+        let order: HashMap<&Path, usize> = wanted.iter().enumerate().map(|(i, p)| (p.as_path(), i)).collect();
+        let mut first: Option<(usize, usize)> = None;
+        let mut found = HashSet::new();
+        for (at, &i) in self.view.iter().enumerate() {
+            let path = &self.entries[i].path;
+            if let Some(&rank) = order.get(path.as_path()) {
+                found.insert(path.clone());
+                first = first.min(Some((rank, at))).or(Some((rank, at)));
+            }
+        }
+        first.map(|(_, at)| (at, found))
+    }
+
+    /// Soma da seleção e total de ocultos para a barra; a interface lê o resultado em vez de varrer a pasta a cada quadro.
+    fn retally(&mut self) {
+        let mut left = self.selected.len();
+        let mut selected_bytes = 0;
+        // o item sob o cursor quase sempre é toda a seleção: nem precisa procurar
+        match self.current() {
+            Some(e) if left == 1 && self.selected.contains(&e.path) => selected_bytes = e.size,
+            _ => {
+                for e in self.entries.iter() {
+                    if left == 0 {
+                        break;
+                    }
+                    if self.selected.contains(&e.path) {
+                        selected_bytes += e.size;
+                        left -= 1;
+                    }
+                }
+            }
+        }
+        let hidden = if self.filter.is_empty() { 0 } else { self.entries.iter().filter(|e| e.hidden).count() };
+        self.tally = Tally { selected_bytes, hidden };
     }
 }
 
@@ -766,6 +815,11 @@ pub enum Message {
     Scrolled {
         tab: u64,
         viewport: Viewport,
+    },
+    /// Tamanho da área da lista. O `Scrolled` só chega quando há o que rolar.
+    ListSized {
+        tab: u64,
+        size: Size,
     },
     Navigate(PathBuf),
     NavigateIn {
@@ -1085,6 +1139,7 @@ impl App {
         }
         let tasks = Task::batch([
             window::oldest().and_then(|id| window::run(id, crate::glass::apply)).map(Message::Glass),
+            fit_monitor(),
             lists,
             scan_drives(),
             if update::auto_enabled() {
@@ -1191,6 +1246,12 @@ impl App {
         }
     }
 
+    /// Barra lateral mais o filete ou a alça que a separa dos arquivos.
+    pub fn side_total(&self) -> f32 {
+        let divider = if self.vertical_tabs && self.sidebar_hide { 1.0 } else { crate::view::SPLIT_W };
+        self.side_w() + divider
+    }
+
     /// Largura da barra lateral aberta: respeita o tamanho ajustado pelo usuário e cabe na janela.
     pub fn open_side_w(&self) -> f32 {
         if self.window.width < COMPACT_W {
@@ -1214,7 +1275,7 @@ impl App {
         // Painel de detalhes aberto tira largura da grade; sem isso a última coluna sai cortada.
         let details = if self.details_on { self.details_w + crate::view::SPLIT_W } else { 0.0 };
         // painéis encostados (filete de 1 px entre eles) e o recuo da grade
-        (self.window.width - self.side_w() - 1.0 - details - (panes - 1.0)) / panes - 20.0
+        (self.window.width - self.side_total() - details - (panes - 1.0)) / panes - 20.0
     }
 
     pub fn mode(&self) -> &'static crate::view_modes::Mode {
@@ -1223,7 +1284,7 @@ impl App {
 
     pub fn cell_w(&self) -> f32 {
         if self.mode().shape == crate::view_modes::Shape::Content {
-            return self.grid_width().max(200.0);
+            return self.grid_width().clamp(200.0, crate::columns::LIST_MAX);
         }
         self.mode().w
     }
@@ -1280,7 +1341,9 @@ impl App {
                 pointer::track(&event);
                 pointer::armed().then_some(Message::PointerMoved(position))
             }
-            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) if pointer::armed() => Some(Message::PointerUp),
+            // Sempre, mesmo sem gesto armado: num toque rápido o soltar chega antes de o apertar ser tratado. Perdê-lo
+            // deixava o gesto preso, e o próximo movimento arrastava o arquivo sem botão nenhum apertado.
+            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => Some(Message::PointerUp),
             // Botões laterais do mouse voltam e avançam.
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Back)) => Some(Message::Run(Cmd::Back)),
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Forward)) => Some(Message::Run(Cmd::Forward)),
@@ -1535,6 +1598,9 @@ impl App {
         // "Este Computador" chega já agrupado (pastas, depois discos); só reordena se pedirem.
         let sort = tab.sort;
         let grouped = computer::is(&tab.path) || home::is(&tab.path);
+        // Sem isto o cursor acompanhava o primeiro arquivo do trecho inicial (a ordem do disco) até onde a ordenação o
+        // levasse: abrir uma pasta grande marcava um item qualquer, às vezes fora da tela.
+        let untouched = !tab.refreshing && tab.cursor == 0 && tab.selected.is_empty();
         tab.kids = false; // o snapshot novo traz só os itens desta pasta; `reopen_expanded` relê as abertas
         tab.edit_entries(show_hidden, |entries| {
             *entries = snap.entries;
@@ -1542,6 +1608,9 @@ impl App {
                 sort_entries(Arc::<Vec<Entry>>::make_mut(entries), sort);
             }
         });
+        if untouched {
+            tab.cursor = 0;
+        }
         let complete = snap.complete;
         if complete {
             if !tab.refreshing && snap.error.is_none() {
@@ -1565,10 +1634,10 @@ impl App {
         let mut task = Task::none();
         if !tab.focus_on_load.is_empty() {
             let wanted = tab.focus_on_load.clone();
-            if let Some(first) = wanted.iter().find_map(|p| tab.position(p)) {
+            if let Some((first, found)) = tab.locate(&wanted) {
                 tab.cursor = first;
                 tab.anchor = first;
-                tab.selected = wanted.iter().filter(|p| tab.position(p).is_some()).cloned().collect();
+                tab.selected = found;
                 if !tab.loading || tab.selected.len() == wanted.len() {
                     tab.focus_on_load.clear();
                 }
@@ -3288,8 +3357,30 @@ impl App {
                 | Message::PromptSubmit
                 | Message::PaletteRun(_)
         );
+        // estas chegam às dezenas por segundo e não mexem na seleção nem nos itens
+        let passive = matches!(
+            message,
+            Message::Hover { .. }
+                | Message::Scrolled { .. }
+                | Message::ListSized { .. }
+                | Message::PointerMoved(_)
+                | Message::DragOver(_)
+                | Message::DragLeave { .. }
+                | Message::Thumb { .. }
+                | Message::Extras(_)
+                | Message::Frame(_)
+                | Message::MotionTick
+                | Message::StallTick(_)
+                | Message::Modifiers(_)
+                | Message::MenuHover(_)
+                | Message::SubmenuHover(_)
+                | Message::PaletteHover(_)
+        );
         let before = std::mem::discriminant(&self.overlay);
         let task = self.handle(message);
+        if !passive {
+            self.panes.iter_mut().for_each(|p| p.tab_mut().retally());
+        }
         if structural {
             self.persist();
         }
@@ -3326,7 +3417,7 @@ impl App {
             }
             Message::Resized(size) => {
                 self.window = size;
-                self.details_w = details::clamp_width(self.details_w, size.width);
+                self.details_w = details::clamp_width(self.details_w, size.width, self.side_total());
                 let ids: Vec<u64> = self.panes.iter().map(|p| p.tab().id).collect();
                 let maximized = window::latest().and_then(window::is_maximized).map(Message::Maximized);
                 Task::batch(ids.into_iter().map(|id| self.request_thumbs(id)).chain([maximized]).collect::<Vec<_>>())
@@ -3512,6 +3603,12 @@ impl App {
                     Some(e) => self.open_entry(pane, e),
                     None => Task::none(),
                 }
+            }
+            Message::ListSized { tab, size } => {
+                if let Some(t) = self.find_tab(tab) {
+                    t.viewport_h = size.height;
+                }
+                self.request_thumbs(tab)
             }
             Message::Scrolled { tab, viewport } => {
                 // rolando, o item sob o mouse muda sem que ele se mexa: melhor apagar que realçar o errado
@@ -3980,6 +4077,16 @@ impl App {
     }
 }
 
+/// Monitor menor que a janela padrão: encolhe (vale ao restaurar) e maximiza, para nada ficar fora da tela.
+fn fit_monitor() -> Task<Message> {
+    window::oldest().and_then(|id| {
+        window::monitor_size(id).then(move |monitor| match monitor.and_then(crate::window_fit::shrunk) {
+            Some(size) => window::resize(id, size).chain(window::maximize(id, true)),
+            None => Task::none(),
+        })
+    })
+}
+
 fn frecency_file() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join("arbor").join("frecency"))
 }
@@ -4135,6 +4242,63 @@ mod tests {
         assert_eq!(tab.current().unwrap().name, "e");
         tab.edit_entries(false, |e| *e = vec![entry("a")].into());
         assert_eq!(tab.cursor, 0);
+    }
+
+    #[test]
+    fn a_soma_da_barra_acompanha_a_selecao_e_o_filtro() {
+        let mut tab = Tab::new(0, PathBuf::from("/"));
+        let sized = |n: &str, size| Entry::synthetic(n, false, size);
+        tab.edit_entries(false, |e| *e = vec![sized(".oculto", 1), sized("a", 10), sized("b", 200), sized("c", 3000)].into());
+        tab.selected = ["b"].map(PathBuf::from).into();
+        tab.cursor = tab.position(Path::new("b")).unwrap();
+        tab.retally();
+        assert_eq!(tab.tally.selected_bytes, 200);
+        // o cursor em outro item não entra na soma
+        tab.cursor = tab.position(Path::new("c")).unwrap();
+        tab.retally();
+        assert_eq!(tab.tally.selected_bytes, 200);
+        // um selecionado que já não existe na pasta não conta nem trava a soma
+        tab.selected = ["a", "c", "apagado"].map(PathBuf::from).into();
+        tab.retally();
+        assert_eq!((tab.tally.selected_bytes, tab.tally.hidden), (3010, 0));
+        tab.filter = "a".into();
+        tab.retally();
+        assert_eq!(tab.tally.hidden, 1, "ocultos só interessam ao filtro");
+    }
+
+    #[test]
+    fn localizar_devolve_a_posicao_do_primeiro_pedido() {
+        let mut tab = Tab::new(0, PathBuf::from("/"));
+        tab.edit_entries(false, |e| *e = ["a", "b", "c", "d"].map(entry).to_vec().into());
+        let wanted = ["d", "nao-existe", "b"].map(PathBuf::from);
+        let (at, found) = tab.locate(&wanted).unwrap();
+        assert_eq!((at, found), (3, ["b", "d"].map(PathBuf::from).into()), "a ordem é a de quem pediu, não a da lista");
+        assert!(tab.locate(&["x"].map(PathBuf::from)).is_none() && tab.locate(&[]).is_none());
+    }
+
+    #[test]
+    fn abrir_pasta_grande_deixa_o_cursor_no_primeiro_item() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        let (id, generation) = (app.tab().id, app.tab().generation);
+        app.tab_mut().path = std::env::temp_dir();
+        let snap = |names: &[&str], complete| Snapshot {
+            entries: names.iter().map(|n| entry(n)).collect::<Vec<_>>().into(),
+            complete,
+            elapsed: Duration::ZERO,
+            error: None,
+        };
+        // o primeiro trecho vem na ordem do disco: "m" não é o primeiro da pasta
+        let _ = app.on_listed(id, generation, snap(&["m", "z"], false));
+        app.tab_mut().cursor = 0;
+        let _ = app.on_listed(id, generation, snap(&["a", "b", "m", "z"], true));
+        assert_eq!(app.tab().current().unwrap().name, "a");
+        // já com a pasta lida, atualizar respeita onde a pessoa está
+        app.tab_mut().cursor = 2;
+        app.tab_mut().refreshing = true;
+        let _ = app.on_listed(id, generation, snap(&["a", "b", "c", "m", "z"], true));
+        assert_eq!(app.tab().current().unwrap().name, "m");
     }
 
     #[test]
