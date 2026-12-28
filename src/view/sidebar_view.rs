@@ -223,6 +223,6 @@ pub fn tree(app: &App) -> Column<'_, Message> {
 }
 
 pub fn sidebar(app: &App) -> Element<'_, Message> {
-    let content = scrollable(tree(app)).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar);
+    let content = scrollable(tree(app)).direction(theme::side_scrollbar()).height(Fill).style(theme::side_scrollbar_style);
     container(content).padding([10, 6]).width(app.open_side_w()).height(Fill).style(|t| theme::glass(t, false)).into()
 }

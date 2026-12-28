@@ -59,13 +59,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let panes: Element<_> = if app.dual { row![pane(app, 0), separator_v(), pane(app, 1)].into() } else { pane(app, app.active) };
     let mut body = Row::new().height(Fill);
     let side = if app.vertical_tabs { unified_side::slot(app) } else { sidebar_view::sidebar(app) };
-    let side_div: Element<_> = if app.vertical_tabs && app.sidebar_hide { separator_v() } else { sidebar_split() };
+    let side_div: Element<_> = if app.vertical_tabs && app.sidebar_hide { separator_v() } else { split(Message::SidebarResizeStart) };
     body = body.push(side).push(side_div).push(container(panes).width(Fill).height(Fill));
     // o painel desliza: largura cresce de 0 até a escolhida, com o conteúdo já na largura final (sem refluxo)
     let open = app.motion.details(Instant::now());
     if app.details_on || open > 0.0 {
         let w = (app.details_w * open).round();
-        body = body.push(details_split()).push(container(details_view::panel(app)).width(w).height(Fill).clip(true));
+        body = body.push(split(Message::DetailsResizeStart)).push(container(details_view::panel(app)).width(w).height(Fill).clip(true));
     }
     // faixa da cor da aba ativa: endereço (quando há um painel só) e a barra de comandos
     let mut band = Column::new();
@@ -1490,22 +1490,12 @@ fn scrim<'a>(t: f32) -> Element<'a, Message> {
         .into()
 }
 
-/// Filete entre os arquivos e o painel de detalhes; puxar redimensiona o painel.
-fn details_split<'a>() -> Element<'a, Message> {
-    let line = container(space().width(1).height(Fill))
-        .style(|t: &Theme| iced::widget::container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
-    mouse_area(container(line).center_x(SPLIT_W).height(Fill))
-        .on_press(Message::DetailsResizeStart)
-        .interaction(iced::mouse::Interaction::ResizingHorizontally)
-        .into()
-}
-
-/// Filete entre a barra lateral e os arquivos; puxar redimensiona a barra.
-fn sidebar_split<'a>() -> Element<'a, Message> {
-    let line = container(space().width(1).height(Fill))
-        .style(|t: &Theme| iced::widget::container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
-    mouse_area(container(line).center_x(SPLIT_W).height(Fill))
-        .on_press(Message::SidebarResizeStart)
+/// Filete entre dois painéis; puxar redimensiona. A alça tem o vidro dos vizinhos, senão o fundo escuro
+/// da janela aparece dos dois lados do filete e ele vira uma faixa grossa.
+fn split<'a>(on_press: Message) -> Element<'a, Message> {
+    let line = container(space().width(1).height(Fill)).style(theme::split_line);
+    mouse_area(container(line).center_x(SPLIT_W).height(Fill).style(|t| theme::glass(t, false)))
+        .on_press(on_press)
         .interaction(iced::mouse::Interaction::ResizingHorizontally)
         .into()
 }
