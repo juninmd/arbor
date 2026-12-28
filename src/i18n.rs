@@ -99,6 +99,10 @@ pub fn detect(env: &str) -> Lang {
 }
 
 fn system() -> Lang {
+    // Os testes conferem os textos em português: o idioma da máquina (no GitHub, `C.UTF-8` vira inglês) não pode entrar.
+    if cfg!(test) {
+        return Lang::Pt;
+    }
     let env = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).unwrap_or_default();
     detect(&env)
 }
