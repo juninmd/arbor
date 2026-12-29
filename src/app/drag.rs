@@ -2,7 +2,7 @@
 //! para uma pasta (linha, barra lateral ou outro painel). Enquanto um gesto está ativo, `pointer::arm`
 //! faz a assinatura de eventos mandar movimentos e o soltar do botão; fora disso, nenhuma mensagem.
 
-use super::{App, Message, ROW_H};
+use super::{App, Message};
 use crate::columns::{Col, Columns};
 use crate::i18n::trf;
 use crate::{computer, pins, pointer};
@@ -21,47 +21,26 @@ pub enum Gesture {
     None,
     /// Botão apertado num item; vira `Drag` se o mouse andar. `collapse`: clique simples num item já
     /// selecionado só desfaz a seleção múltipla ao soltar (senão não daria para arrastar vários).
-    Press {
-        tab: u64,
-        index: usize,
-        at: Point,
-        collapse: bool,
-    },
+    Press { tab: u64, index: usize, at: Point, collapse: bool },
     Drag {
         paths: Vec<PathBuf>,
         at: Point,
         over: Option<PathBuf>,
+        /// Arraste com o botão direito: ao soltar pergunta copiar, mover ou criar atalho.
+        right: bool,
     },
+    /// Botão direito apertado num item: sem mover é o menu de contexto; movendo vira `Drag { right: true }`.
+    RightPress { tab: u64, index: usize, at: Point },
     /// Arrastando uma aba da barra de título (`tab_drag.rs`): `from_x` é onde a aba está em relação ao mouse.
-    Tab {
-        pane: usize,
-        index: usize,
-        from_x: f32,
-        moved: bool,
-    },
+    Tab { pane: usize, index: usize, from_x: f32, moved: bool },
     /// Arrastando a borda de uma coluna do cabeçalho: a largura acompanha o mouse.
-    Resize {
-        col: Col,
-        from_x: f32,
-        start_w: f32,
-    },
+    Resize { col: Col, from_x: f32, start_w: f32 },
     /// Arrastando a borda esquerda do painel de detalhes: puxar para a esquerda alarga.
-    DetailsResize {
-        from_x: f32,
-        start_w: f32,
-    },
+    DetailsResize { from_x: f32, start_w: f32 },
     /// Arrastando a borda direita da barra lateral: puxar para a direita alarga.
-    SidebarResize {
-        from_x: f32,
-        start_w: f32,
-    },
+    SidebarResize { from_x: f32, start_w: f32 },
     /// Coordenadas do conteúdo da lista/grade; `start` chega no primeiro movimento.
-    Band {
-        tab: u64,
-        start: Option<Point>,
-        end: Point,
-        base: HashSet<PathBuf>,
-    },
+    Band { tab: u64, start: Option<Point>, end: Point, base: HashSet<PathBuf> },
 }
 
 /// Layout da área rolável, para achar os itens dentro do retângulo.
@@ -73,13 +52,13 @@ pub struct Layout {
 }
 
 /// Índices (na ordem de exibição) que o retângulo `r` toca, em coordenadas do conteúdo.
-pub fn band_hits(r: Rectangle, l: &Layout, n: usize) -> Vec<usize> {
+pub fn band_hits(r: Rectangle, l: &Layout, n: usize, row_h: f32) -> Vec<usize> {
     if n == 0 || r.height <= 0.0 && r.width <= 0.0 {
         return vec![];
     }
     if !l.grid {
-        let first = (r.y / ROW_H).floor().max(0.0) as usize;
-        let last = ((r.y + r.height) / ROW_H).floor().max(0.0) as usize;
+        let first = (r.y / row_h).floor().max(0.0) as usize;
+        let last = ((r.y + r.height) / row_h).floor().max(0.0) as usize;
         return (first..=last.min(n - 1)).filter(|&i| i < n).collect();
     }
     // A grade começa em (10, 4): o recuo da `scrollable` em `view::grid`.
@@ -205,12 +184,13 @@ impl App {
         let (r, base) = (rect(s, p), base.clone());
         let grid = self.find_tab(id).is_some_and(|t| t.grid);
         let layout = self.layout(grid);
+        let row_h = self.row_h();
         let Some(tab) = self.find_tab(id) else { return Task::none() };
         let hits = if grid {
-            band_hits(r, &layout, tab.view.len())
+            band_hits(r, &layout, tab.view.len(), row_h)
         } else {
             // Na lista o retângulo cobre linhas; cabeçalhos de grupo não são itens.
-            band_hits(r, &layout, tab.row_count()).into_iter().filter_map(|row| tab.item_at_row(row)).collect()
+            band_hits(r, &layout, tab.row_count(), row_h).into_iter().filter_map(|row| tab.item_at_row(row)).collect()
         };
         let mut sel = base;
         sel.extend(hits.iter().filter_map(|&i| tab.entry_at(i).map(|e| e.path.clone())));
@@ -230,7 +210,23 @@ impl App {
                     return Task::none();
                 }
                 let paths = t.targets();
-                self.gesture = Gesture::Drag { paths, at, over: None };
+                self.gesture = Gesture::Drag { paths, at, over: None, right: false };
+            }
+            Gesture::RightPress { tab, index, at: from } if from.distance(at) > DRAG_START => {
+                let (id, index) = (*tab, *index);
+                let Some(t) = self.find_tab(id) else { return Task::none() };
+                if computer::is_virtual(&t.path) {
+                    return Task::none();
+                }
+                if let Some(path) = t.entry_at(index).map(|e| e.path.clone()) {
+                    if !t.selected.contains(&path) {
+                        t.selected.clear();
+                        t.selected.insert(path);
+                        t.cursor = index;
+                    }
+                }
+                let paths = t.targets();
+                self.gesture = Gesture::Drag { paths, at, over: None, right: true };
             }
             Gesture::Drag { at: pos, .. } => *pos = at,
             Gesture::Tab { .. } => return self.tab_dragging(at),
@@ -267,7 +263,69 @@ impl App {
         Task::none()
     }
 
+    pub(super) fn press_item_right(&mut self, tab: u64, index: usize) -> Task<Message> {
+        if !matches!(self.gesture, Gesture::None) {
+            return Task::none();
+        }
+        self.gesture = Gesture::RightPress { tab, index, at: pointer::get() };
+        pointer::arm(true);
+        Task::none()
+    }
+
+    /// Soltou o botão direito: sem arraste abre o menu de contexto; com arraste sobre uma pasta pergunta o que fazer.
+    pub(super) fn pointer_up_right(&mut self) -> Task<Message> {
+        if !matches!(self.gesture, Gesture::RightPress { .. } | Gesture::Drag { right: true, .. }) {
+            return Task::none();
+        }
+        pointer::arm(false);
+        match std::mem::take(&mut self.gesture) {
+            Gesture::RightPress { tab, index, .. } => self.update(Message::ContextMenu { tab, index: Some(index) }),
+            Gesture::Drag { paths, over: Some(dest), .. } if valid_target(&paths, &dest) && !pins::is_drop(&dest) => {
+                self.overlay = super::Overlay::DropChoice { paths, dest };
+                Task::none()
+            }
+            _ => Task::none(),
+        }
+    }
+
+    /// Escolha do diálogo aberto pelo arraste com o botão direito.
+    pub(super) fn drop_choice(&mut self, action: super::DropAction) -> Task<Message> {
+        let super::Overlay::DropChoice { paths, dest } = std::mem::replace(&mut self.overlay, super::Overlay::None) else {
+            return Task::none();
+        };
+        let conflict = Conflict::KeepBoth;
+        match action {
+            super::DropAction::Copy => self.transfer(Op::Copy { sources: paths, dest, conflict }),
+            super::DropAction::Move => self.transfer(Op::Move { sources: paths, dest, conflict }),
+            super::DropAction::Shortcut => {
+                let tasks: Vec<_> = paths
+                    .into_iter()
+                    .map(|target| {
+                        let dest = dest.clone();
+                        Task::perform(
+                            async move {
+                                tokio::task::spawn_blocking(move || {
+                                    let name = target.file_name().ok_or("caminho sem nome")?.to_string_lossy().into_owned();
+                                    let ext = if cfg!(windows) { ".lnk" } else { "" };
+                                    let link = arbor_core::ops::unique_dest(&dest, &format!("{name} - Atalho{ext}"));
+                                    crate::shortcut::create(&target, &link).map(|()| link)
+                                })
+                                .await
+                                .unwrap_or_else(|e| Err(e.to_string()))
+                            },
+                            Message::Created,
+                        )
+                    })
+                    .collect();
+                Task::batch(tasks)
+            }
+        }
+    }
+
     pub(super) fn pointer_up(&mut self) -> Task<Message> {
+        if matches!(self.gesture, Gesture::RightPress { .. } | Gesture::Drag { right: true, .. }) {
+            return Task::none();
+        }
         pointer::arm(false);
         match std::mem::take(&mut self.gesture) {
             Gesture::Press { tab, index, collapse: true, .. } => self.click(tab, index),
@@ -332,23 +390,24 @@ fn is_secondary(mac: bool, mods: iced::keyboard::Modifiers) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::ROW_H_NORMAL;
 
     #[test]
     fn retangulo_na_lista_pega_as_linhas_tocadas() {
         let l = Layout { grid: false, cols: 1, cell_w: 0.0, cell_h: 0.0 };
-        let r = Rectangle { x: 5.0, y: ROW_H * 1.5, width: 40.0, height: ROW_H * 2.0 };
-        assert_eq!(band_hits(r, &l, 10), [1, 2, 3]);
-        assert_eq!(band_hits(r, &l, 3), [1, 2], "não passa do fim da lista");
-        assert!(band_hits(r, &l, 0).is_empty());
+        let r = Rectangle { x: 5.0, y: ROW_H_NORMAL * 1.5, width: 40.0, height: ROW_H_NORMAL * 2.0 };
+        assert_eq!(band_hits(r, &l, 10, ROW_H_NORMAL), [1, 2, 3]);
+        assert_eq!(band_hits(r, &l, 3, ROW_H_NORMAL), [1, 2], "não passa do fim da lista");
+        assert!(band_hits(r, &l, 0, ROW_H_NORMAL).is_empty());
     }
 
     #[test]
     fn retangulo_na_grade_pega_colunas_e_linhas() {
         let l = Layout { grid: true, cols: 4, cell_w: 100.0, cell_h: 100.0 };
         let r = Rectangle { x: 150.0, y: 50.0, width: 100.0, height: 100.0 };
-        assert_eq!(band_hits(r, &l, 20), [1, 2, 5, 6]);
+        assert_eq!(band_hits(r, &l, 20, ROW_H_NORMAL), [1, 2, 5, 6]);
         let wide = Rectangle { x: 10.0, y: 10.0, width: 5000.0, height: 1.0 };
-        assert_eq!(band_hits(wide, &l, 20), [0, 1, 2, 3], "colunas além da última são ignoradas");
+        assert_eq!(band_hits(wide, &l, 20, ROW_H_NORMAL), [0, 1, 2, 3], "colunas além da última são ignoradas");
     }
 
     #[test]
@@ -365,6 +424,27 @@ mod tests {
     fn mesmo_volume_para_pasta_temporaria() {
         let t = std::env::temp_dir();
         assert!(same_volume(&t, &t));
+    }
+
+    #[test]
+    fn arraste_com_botao_direito_pede_escolha_e_ignora_soltar_esquerdo() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        let dir = tempfile::tempdir().unwrap();
+        app.tab_mut().path = dir.path().to_path_buf();
+        app.tab_mut().edit_entries(false, |e| *e = vec![arbor_core::Entry::synthetic("a.txt", false, 0)].into());
+        let id = app.tab().id;
+        app.gesture = Gesture::RightPress { tab: id, index: 0, at: Point::new(10.0, 10.0) };
+        let _ = app.pointer_moved(Point::new(40.0, 40.0));
+        assert!(matches!(app.gesture, Gesture::Drag { right: true, .. }));
+        let dest = dir.path().join("destino");
+        std::fs::create_dir(&dest).unwrap();
+        let _ = app.drag_over(Some(dest.clone()));
+        let _ = app.pointer_up();
+        assert!(matches!(app.gesture, Gesture::Drag { right: true, .. }), "soltar o esquerdo não encerra o arraste direito");
+        let _ = app.pointer_up_right();
+        assert!(matches!(app.overlay, crate::app::Overlay::DropChoice { dest: ref got, .. } if got == &dest));
     }
 
     #[test]

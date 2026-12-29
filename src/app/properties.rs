@@ -24,6 +24,11 @@ impl App {
         let Some(path) = self.properties_target().filter(|p| !computer::is_virtual(p)) else {
             return self.notify("Este local não tem propriedades", false);
         };
+        self.load_properties(path)
+    }
+
+    /// Lê de novo as propriedades de `path` (também depois de mudar o atributo ou a permissão).
+    fn load_properties(&mut self, path: PathBuf) -> Task<Message> {
         self.overlay = Overlay::Properties { path: path.clone(), props: None, preview: None };
         let mut extra = vec![];
         if let Some((free, total)) = self.drives.iter().find(|d| d.path == path).and_then(|d| d.space) {
@@ -52,5 +57,21 @@ impl App {
             }
         }
         Task::none()
+    }
+
+    /// Botão "Somente leitura" (`mode_bit == None`) ou um dos nove bits `rwx` da janela Propriedades.
+    pub(super) fn change_permission(&mut self, path: PathBuf, mode_bit: Option<u32>) -> Task<Message> {
+        let p = path.clone();
+        let result = match mode_bit {
+            None => props::toggle_readonly(&p).map(|_| ()),
+            #[cfg(unix)]
+            Some(bit) => props::toggle_mode_bit(&p, bit).map(|_| ()),
+            #[cfg(not(unix))]
+            Some(_) => Err("permissões por bit só existem no Linux e no macOS".to_string()),
+        };
+        match result {
+            Ok(()) => self.load_properties(path),
+            Err(e) => self.notify(format!("Não mudou a permissão: {e}"), true),
+        }
     }
 }

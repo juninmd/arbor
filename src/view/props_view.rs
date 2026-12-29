@@ -22,6 +22,42 @@ fn line<'a>(k: String, v: String) -> Element<'a, Message> {
     .into()
 }
 
+/// Botão de "Somente leitura" e, no Linux e no macOS, a grade rwx de dono, grupo e outros.
+fn permission_controls<'a>(path: &Path, list: &[(String, String)]) -> Element<'a, Message> {
+    let readonly = list.iter().any(|(k, v)| k == "Somente leitura" && v == "Sim");
+    let label = if readonly { "Tornar gravável" } else { "Tornar somente leitura" };
+    let mut col = Column::new().spacing(8).push(
+        button(text(tr(label)).size(theme::TEXT_SM))
+            .padding([5, 12])
+            .on_press(Message::ChangePermission { path: path.to_path_buf(), bit: None })
+            .style(theme::ghost),
+    );
+    // "rwxr-xr-x (755)": o modo vem entre parênteses, em octal
+    let mode = list
+        .iter()
+        .find(|(k, _)| k == "Permissões")
+        .and_then(|(_, v)| v.rsplit('(').next())
+        .and_then(|v| u32::from_str_radix(v.trim_end_matches(')'), 8).ok());
+    if let Some(mode) = mode {
+        for (who, shift) in [("Dono", 6u32), ("Grupo", 3), ("Outros", 0)] {
+            let mut line = row![text(tr(who)).size(theme::TEXT_SM).style(theme::ink3).width(LABEL_W)].spacing(6).align_y(Alignment::Center);
+            for (name, bit) in [("r", 4u32), ("w", 2), ("x", 1)] {
+                let mask = bit << shift;
+                let on = mode & mask != 0;
+                let style = if on { theme::primary } else { theme::ghost };
+                line = line.push(
+                    button(text(name).font(theme::MONO).size(theme::TEXT_SM).align_x(Alignment::Center).width(14))
+                        .padding([4, 8])
+                        .on_press(Message::ChangePermission { path: path.to_path_buf(), bit: Some(mask) })
+                        .style(style),
+                );
+            }
+            col = col.push(line);
+        }
+    }
+    col.into()
+}
+
 pub(super) fn count(n: usize, plus: &str, one: &str, many: &str) -> String {
     format!("{n}{plus} {}", if n == 1 && plus.is_empty() { one } else { many })
 }
@@ -66,6 +102,7 @@ pub fn sheet<'a>(path: &'a Path, props: Option<&'a [(String, String)]>, preview:
             for (k, v) in list.iter().filter(|(k, _)| k != "Tipo") {
                 rows = rows.push(line(tr(k).to_string(), crate::props::shown_value(k, v)));
             }
+            rows = rows.push(permission_controls(path, list));
             scrollable(rows).height(iced::Length::Shrink).style(theme::scrollbar).into()
         }
     };

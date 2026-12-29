@@ -69,7 +69,9 @@ use std::time::{Duration, Instant};
 /// Miniaturas na memória antes de podar o que está fora da janela.
 const THUMBS_KEPT: usize = 5000;
 const EXTRAS_KEPT: usize = 5000;
-pub const ROW_H: f32 = 34.0;
+/// Altura de uma linha da lista: 34 px, ou 26 px no modo compacto (preferência `compact`).
+pub const ROW_H_NORMAL: f32 = 34.0;
+pub const ROW_H_COMPACT: f32 = 26.0;
 pub const SIDEBAR_W: f32 = 236.0;
 /// Barra lateral estreita para janelas abaixo de `COMPACT_W`.
 pub const SIDEBAR_COMPACT_W: f32 = 184.0;
@@ -106,6 +108,10 @@ pub struct App {
     pub palette: crate::palettes::Palette,
     /// Abas numa coluna à esquerda em vez de na barra de título.
     pub vertical_tabs: bool,
+    /// Caixas de seleção nas linhas da lista (preferência `checkboxes`).
+    pub checkboxes: bool,
+    /// Linhas mais baixas na lista (preferência `compact`).
+    pub compact: bool,
     /// Barra lateral unificada recolhida em faixa de ícones; abre ao passar o mouse.
     pub sidebar_hide: bool,
     pub sidebar_hover: bool,
@@ -629,6 +635,18 @@ pub enum Overlay {
         text: String,
         action: trash_view::Irreversible,
     },
+    /// Soltou itens com o botão direito sobre uma pasta: copiar, mover ou criar atalho aqui.
+    DropChoice {
+        paths: Vec<PathBuf>,
+        dest: PathBuf,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropAction {
+    Copy,
+    Move,
+    Shortcut,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -768,13 +786,34 @@ pub enum Message {
         index: usize,
     },
     PressEmpty(u64),
+    /// Propriedades: `None` troca "somente leitura"; `Some(bit)` inverte um bit de permissão (`0o400`...).
+    ChangePermission {
+        path: PathBuf,
+        bit: Option<u32>,
+    },
+    /// Caixa de seleção da linha: liga ou desliga só este item, sem mexer nos outros.
+    ToggleCheck {
+        tab: u64,
+        index: usize,
+    },
     BandMove {
         tab: u64,
         at: iced::Point,
     },
     PointerMoved(iced::Point),
     PointerUp,
+    PointerUpRight,
+    PressItemRight {
+        tab: u64,
+        index: usize,
+    },
+    DropChoose(DropAction),
     ColResizeStart(crate::columns::Col),
+    /// Move a coluna uma posição para a esquerda ou direita na ordem exibida.
+    ColMove {
+        col: crate::columns::Col,
+        left: bool,
+    },
     HeaderMenu,
     DragOver(Option<PathBuf>),
     DragLeave {
@@ -1078,6 +1117,8 @@ impl App {
             disk_stop: Arc::new(AtomicBool::new(false)),
             next_toast: 0,
             palette,
+            checkboxes: crate::prefs::flag("checkboxes"),
+            compact: crate::prefs::flag("compact"),
             vertical_tabs: crate::session::setting("vertical_tabs").as_deref() == Some("true"),
             sidebar_hide: crate::session::setting("sidebar_autohide").as_deref() == Some("true"),
             sidebar_hover: false,
@@ -1293,6 +1334,14 @@ impl App {
         self.mode().h
     }
 
+    pub fn row_h(&self) -> f32 {
+        if self.compact {
+            ROW_H_COMPACT
+        } else {
+            ROW_H_NORMAL
+        }
+    }
+
     /// Ctrl+roda como no Explorer: Detalhes → Lista → Blocos → ícones pequenos … extra grandes, e de volta.
     fn zoom(&mut self, larger: bool) -> Task<Message> {
         let grid = self.tab().grid;
@@ -1344,6 +1393,9 @@ impl App {
             // Sempre, mesmo sem gesto armado: num toque rápido o soltar chega antes de o apertar ser tratado. Perdê-lo
             // deixava o gesto preso, e o próximo movimento arrastava o arquivo sem botão nenhum apertado.
             Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => Some(Message::PointerUp),
+            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Right)) if pointer::armed() => {
+                Some(Message::PointerUpRight)
+            }
             // Botões laterais do mouse voltam e avançam.
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Back)) => Some(Message::Run(Cmd::Back)),
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Forward)) => Some(Message::Run(Cmd::Forward)),
@@ -1405,6 +1457,7 @@ impl App {
         if let Some(v) = view {
             tab.sort = v.sort;
             tab.grid = v.grid;
+            tab.group = v.group;
         }
         Self::load_tab(tab, path, refresh)
     }
@@ -1657,7 +1710,7 @@ impl App {
 
     fn move_cursor(&mut self, delta: isize, extend: bool) -> Task<Message> {
         let cols = if self.tab().grid { self.grid_cols() as isize } else { 1 };
-        let page = ((self.tab().viewport_h / if self.tab().grid { self.cell_h() } else { ROW_H }) as isize).max(1) * cols;
+        let page = ((self.tab().viewport_h / if self.tab().grid { self.cell_h() } else { self.row_h() }) as isize).max(1) * cols;
         let delta = match delta {
             isize::MIN => isize::MIN / 2,
             isize::MAX => isize::MAX / 2,
@@ -1686,9 +1739,9 @@ impl App {
 
     /// Rola o mínimo necessário para o cursor ficar visível.
     fn reveal_cursor(&mut self, id: u64) -> Task<Message> {
-        let (cols, cell_h) = (self.grid_cols(), self.cell_h());
+        let (cols, cell_h, row_h) = (self.grid_cols(), self.cell_h(), self.row_h());
         let Some(tab) = self.find_tab(id) else { return Task::none() };
-        let (row, h) = if tab.grid { (tab.cursor / cols, cell_h) } else { (tab.row_of(tab.cursor), ROW_H) };
+        let (row, h) = if tab.grid { (tab.cursor / cols, cell_h) } else { (tab.row_of(tab.cursor), row_h) };
         let top = row as f32 * h;
         let target = if top < tab.scroll_y {
             top
@@ -1740,8 +1793,8 @@ impl App {
         if tab.grid || computer::is(&tab.path) {
             return Task::none();
         }
-        let first = ((tab.scroll_y / ROW_H).floor() as usize).saturating_sub(crate::view::OVERSCAN);
-        let end = (first + (tab.viewport_h / ROW_H).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
+        let first = ((tab.scroll_y / self.row_h()).floor() as usize).saturating_sub(crate::view::OVERSCAN);
+        let end = (first + (tab.viewport_h / self.row_h()).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
         let window: Vec<PathBuf> =
             (first..end).filter_map(|r| tab.item_at_row(r)).filter_map(|i| tab.entry_at(i)).map(|e| e.path.clone()).collect();
         let wanted: Vec<PathBuf> = window.iter().filter(|p| !self.extras.contains_key(*p)).cloned().collect();
@@ -2205,6 +2258,45 @@ impl App {
             },
             Cmd::CopyListing => self.copy_listing(),
             Cmd::CompareFiles => self.compare_files(),
+            Cmd::RotateRight | Cmd::RotateLeft => {
+                let clockwise = cmd == Cmd::RotateRight;
+                let Some(path) = self.tab().current().filter(|e| !e.is_dir).map(|e| e.path.clone()) else {
+                    return self.notify("Selecione uma imagem PNG ou JPEG", true);
+                };
+                if !crate::image_actions::is_rotatable(&path) {
+                    return self.notify("Só PNG e JPEG podem ser girados", true);
+                }
+                let p = path.clone();
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || crate::image_actions::rotate(&p, clockwise))
+                            .await
+                            .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    move |res| {
+                        Message::Notice(res.map(|()| {
+                            if clockwise {
+                                "Imagem girada para a direita".into()
+                            } else {
+                                "Imagem girada para a esquerda".into()
+                            }
+                        }))
+                    },
+                )
+            }
+            Cmd::SetWallpaper => {
+                let Some(path) = self.tab().current().filter(|e| !e.is_dir).map(|e| e.path.clone()) else {
+                    return self.notify("Selecione uma imagem", true);
+                };
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || crate::image_actions::set_wallpaper(&path))
+                            .await
+                            .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    |res| Message::Notice(res.map(|()| "Papel de parede atualizado".into())),
+                )
+            }
             Cmd::CreateChecksums => self.create_checksums(),
             Cmd::VerifyChecksums => self.verify_checksums(),
             Cmd::FolderSizes => self.toggle_folder_sizes(),
@@ -2447,7 +2539,8 @@ impl App {
                 tab.group = by;
                 tab.edit_entries(show_hidden, |_| {});
                 let id = tab.id;
-                self.reveal_cursor(id)
+                let saved = self.remember_view(id);
+                Task::batch([saved, self.reveal_cursor(id)])
             }
             Cmd::ToggleTheme => self.set_palette(self.palette.next()),
             Cmd::ThemeArbor
@@ -2725,7 +2818,7 @@ impl App {
     /// Grava ordenação e modo da pasta da aba para a próxima visita.
     fn remember_view(&mut self, id: u64) -> Task<Message> {
         let Some(tab) = self.find_tab(id) else { return Task::none() };
-        let (path, view) = (tab.path.clone(), crate::folder_views::View { sort: tab.sort, grid: tab.grid });
+        let (path, view) = (tab.path.clone(), crate::folder_views::View { sort: tab.sort, grid: tab.grid, group: tab.group });
         if computer::is_virtual(&path) {
             return Task::none();
         }
@@ -3134,6 +3227,12 @@ impl App {
             }
             Overlay::Menu(_) => return self.menu_key(named),
             Overlay::Jump(_) => return self.jump_key(named),
+            Overlay::DropChoice { .. } => {
+                if matches!(named, Some(Named::Escape)) {
+                    self.overlay = Overlay::None;
+                }
+                return Task::none();
+            }
             Overlay::Confirm { .. } => {
                 return match named {
                     Some(Named::Enter) => self.confirmed(),
@@ -3774,10 +3873,35 @@ impl App {
             },
             Message::PressItem { tab, index } => self.press_item(tab, index),
             Message::PressEmpty(tab) => self.press_empty(tab),
+            Message::ChangePermission { path, bit } => self.change_permission(path, bit),
+            Message::ToggleCheck { tab, index } => {
+                if let Some(pane) = self.pane_of(tab) {
+                    self.active = pane;
+                }
+                if let Some(t) = self.find_tab(tab) {
+                    if let Some(path) = t.entry_at(index).map(|e| e.path.clone()) {
+                        if !t.selected.remove(&path) {
+                            t.selected.insert(path);
+                        }
+                        t.cursor = index;
+                    }
+                }
+                Task::none()
+            }
             Message::BandMove { tab, at } => self.band_move(tab, at),
             Message::PointerMoved(at) => self.pointer_moved(at),
             Message::PointerUp => self.pointer_up(),
+            Message::PointerUpRight => self.pointer_up_right(),
+            Message::PressItemRight { tab, index } => self.press_item_right(tab, index),
+            Message::DropChoose(a) => self.drop_choice(a),
             Message::ColResizeStart(col) => self.resize_start(col),
+            Message::ColMove { col, left } => {
+                if self.columns.move_col(col, left) {
+                    self.save_columns()
+                } else {
+                    Task::none()
+                }
+            }
             Message::HeaderMenu => self.open_menu(MenuKind::Columns, None),
             Message::DragOver(target) => self.drag_over(target),
             Message::DragLeave { from, back } => self.drag_leave(from, back),
@@ -4421,5 +4545,19 @@ mod tests {
         assert_eq!(rename_stem_len(".gitignore", false), 10);
         assert_eq!(rename_stem_len("README", false), 6);
         assert_eq!(rename_stem_len("v1.2.3", true), 6);
+    }
+
+    #[test]
+    fn altura_da_linha_segue_o_compacto_de_cada_app() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut a = App::boot().0;
+        let mut b = App::boot().0;
+        a.compact = true;
+        b.compact = false;
+        assert_eq!(a.row_h(), ROW_H_COMPACT);
+        assert_eq!(b.row_h(), ROW_H_NORMAL);
+        a.compact = false;
+        assert_eq!(a.row_h(), ROW_H_NORMAL);
     }
 }

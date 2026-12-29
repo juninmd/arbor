@@ -43,6 +43,37 @@ pub fn props(path: &Path) -> Vec<(String, String)> {
     out
 }
 
+/// Liga ou desliga "somente leitura" e devolve o novo estado. No Unix mexe nos bits de escrita (liga: tira; desliga: devolve ao dono);
+/// no Windows troca o atributo.
+pub fn toggle_readonly(path: &Path) -> Result<bool, String> {
+    let mut perm = std::fs::metadata(path).map_err(|e| e.to_string())?.permissions();
+    let now = !perm.readonly();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = perm.mode();
+        perm.set_mode(if now { mode & !0o222 } else { mode | 0o200 });
+    }
+    #[cfg(not(unix))]
+    perm.set_readonly(now);
+    std::fs::set_permissions(path, perm).map_err(|e| e.to_string())?;
+    Ok(now)
+}
+
+/// Inverte um bit de permissão (`0o400`, `0o020`...) e devolve o modo novo. Só existe no Unix.
+#[cfg(unix)]
+pub fn toggle_mode_bit(path: &Path, bit: u32) -> Result<u32, String> {
+    use std::os::unix::fs::PermissionsExt;
+    if bit == 0 || bit > 0o777 || !bit.is_power_of_two() {
+        return Err("bit de permissão inválido".into());
+    }
+    let mut perm = std::fs::metadata(path).map_err(|e| e.to_string())?.permissions();
+    let mode = perm.mode() ^ bit;
+    perm.set_mode(mode);
+    std::fs::set_permissions(path, perm).map_err(|e| e.to_string())?;
+    Ok(mode & 0o777)
+}
+
 /// Valor de uma propriedade no idioma atual: "Pasta", "Sim" e o tipo com extensão ("Arquivo PDF").
 pub fn shown_kind(pt: &str) -> String {
     match pt.strip_prefix("Arquivo ") {
@@ -132,6 +163,22 @@ mod tests {
         assert_eq!(get(&p, "Tamanho"), Some("2.0 KB (2.048 bytes)"));
         assert_eq!(get(&p, "Local"), Some(dir.path().to_string_lossy().as_ref()));
         assert_eq!(get(&p, "Somente leitura"), Some("Não"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn toggling_readonly_and_mode_bits_changes_the_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("a.txt");
+        std::fs::write(&f, "x").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(toggle_readonly(&f), Ok(true));
+        assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o444);
+        assert_eq!(toggle_readonly(&f), Ok(false));
+        assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o644);
+        assert_eq!(toggle_mode_bit(&f, 0o100), Ok(0o744));
+        assert!(toggle_mode_bit(&f, 0o3).is_err());
     }
 
     #[test]

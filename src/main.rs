@@ -26,6 +26,7 @@ mod glass;
 mod global_search;
 mod home;
 mod i18n;
+mod image_actions;
 mod instance;
 mod keymap;
 mod launch;
