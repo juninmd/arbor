@@ -1393,9 +1393,8 @@ impl App {
             // Sempre, mesmo sem gesto armado: num toque rápido o soltar chega antes de o apertar ser tratado. Perdê-lo
             // deixava o gesto preso, e o próximo movimento arrastava o arquivo sem botão nenhum apertado.
             Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => Some(Message::PointerUp),
-            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Right)) if pointer::armed() => {
-                Some(Message::PointerUpRight)
-            }
+            // Sempre, mesmo sem gesto armado: soltar fora da janela não pode deixar o gesto preso.
+            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Right)) => Some(Message::PointerUpRight),
             // Botões laterais do mouse voltam e avançam.
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Back)) => Some(Message::Run(Cmd::Back)),
             Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Forward)) => Some(Message::Run(Cmd::Forward)),
@@ -3277,6 +3276,10 @@ impl App {
         // Teclas que funcionam mesmo com o filtro focado.
         match named {
             Some(Named::Escape) => {
+                if !matches!(self.gesture, Gesture::None) {
+                    self.gesture = Gesture::None;
+                    pointer::arm(false);
+                }
                 let tab = self.tab_mut();
                 if !tab.filter.is_empty() {
                     tab.filter.clear();
