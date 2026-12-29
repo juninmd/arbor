@@ -4,7 +4,7 @@
 //! O visual segue o protótipo "arbor Glass" (tokens em `theme.rs`): aurora ao fundo, cartões de vidro,
 //! ficha de cor por tipo, pílula de seleção e velocidade visível ("N itens em X ms").
 
-use crate::app::{row_h, App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateState, JUMP_INPUT, PALETTE_INPUT, PROMPT_INPUT};
+use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateState, JUMP_INPUT, PALETTE_INPUT, PROMPT_INPUT};
 use crate::columns::Col;
 use crate::commands::Cmd;
 use crate::computer::{self, Drive, Media};
@@ -567,18 +567,19 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
 
 fn list<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Message> {
     let total = tab.row_count();
-    let first = ((tab.scroll_y / row_h()).floor() as usize).saturating_sub(OVERSCAN).min(total);
-    let end = (first + (tab.viewport_h / row_h()).ceil() as usize + 2 * OVERSCAN).min(total);
-    let mut col = Column::new().push(space().height(first as f32 * row_h()));
+    let row_h = app.row_h();
+    let first = ((tab.scroll_y / row_h).floor() as usize).saturating_sub(OVERSCAN).min(total);
+    let end = (first + (tab.viewport_h / row_h).ceil() as usize + 2 * OVERSCAN).min(total);
+    let mut col = Column::new().push(space().height(first as f32 * row_h));
     for r in first..end {
         col = col.push(match tab.item_at_row(r) {
             Some(i) => list_row(app, tab, i, pane_active),
-            None => group_header(tab, r),
+            None => group_header(tab, r, row_h),
         });
     }
-    col = col.push(space().height((total - end) as f32 * row_h()));
+    col = col.push(space().height((total - end) as f32 * row_h));
     let id = tab.id;
-    let content = surface(app, tab, col.padding(Padding::from([0, 8]).bottom(8.0)), total as f32 * row_h() + 8.0);
+    let content = surface(app, tab, col.padding(Padding::from([0, 8]).bottom(8.0)), total as f32 * row_h + 8.0);
     scrollable(content)
         .id(tab.scroll_id())
         .on_scroll(move |viewport| Message::Scrolled { tab: id, viewport })
@@ -597,8 +598,8 @@ fn group_title(label: &str) -> String {
 }
 
 /// Cabeçalho de grupo como no Explorer: rótulo, contagem e um fio até a borda.
-fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
-    let Some(crate::app::groups::Row::Header { label, count }) = tab.grouped.rows.get(row) else { return space().height(row_h()).into() };
+fn group_header<'a>(tab: &'a Tab, row: usize, row_h: f32) -> Element<'a, Message> {
+    let Some(crate::app::groups::Row::Header { label, count }) = tab.grouped.rows.get(row) else { return space().height(row_h).into() };
     let rule = container(space().height(1))
         .width(Fill)
         .style(|t: &Theme| container::Style { background: Some(theme::alpha(theme::tokens(t).ink, 0.12).into()), ..Default::default() });
@@ -609,7 +610,7 @@ fn group_header<'a>(tab: &'a Tab, row: usize) -> Element<'a, Message> {
     ]
     .spacing(8)
     .align_y(Alignment::Center);
-    container(line).height(row_h()).padding([0, 12]).align_y(Alignment::Center).into()
+    container(line).height(row_h).padding([0, 12]).align_y(Alignment::Center).into()
 }
 
 /// Tamanho da coluna: vazio até a soma chegar, "?" quando a soma ficou incompleta.
@@ -754,7 +755,7 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         line = line.push(cell);
     }
     let hot = app.hover == Some((tab.id, i)) && !selected && !cursor && !drop_here;
-    let cell = container(line).height(row_h()).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {
+    let cell = container(line).height(app.row_h()).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {
         let s = theme::row(t, selected || drop_here, cursor || drop_here, pane_active);
         if hot {
             theme::hovered(t, s)

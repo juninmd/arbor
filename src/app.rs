@@ -71,19 +71,6 @@ const EXTRAS_KEPT: usize = 5000;
 /// Altura de uma linha da lista: 34 px, ou 26 px no modo compacto (preferência `compact`).
 pub const ROW_H_NORMAL: f32 = 34.0;
 pub const ROW_H_COMPACT: f32 = 26.0;
-static COMPACT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-pub fn set_compact(on: bool) {
-    COMPACT.store(on, std::sync::atomic::Ordering::Relaxed);
-}
-
-pub fn row_h() -> f32 {
-    if COMPACT.load(std::sync::atomic::Ordering::Relaxed) {
-        ROW_H_COMPACT
-    } else {
-        ROW_H_NORMAL
-    }
-}
 pub const SIDEBAR_W: f32 = 236.0;
 /// Barra lateral estreita para janelas abaixo de `COMPACT_W`.
 pub const SIDEBAR_COMPACT_W: f32 = 184.0;
@@ -122,6 +109,8 @@ pub struct App {
     pub vertical_tabs: bool,
     /// Caixas de seleção nas linhas da lista (preferência `checkboxes`).
     pub checkboxes: bool,
+    /// Linhas mais baixas na lista (preferência `compact`).
+    pub compact: bool,
     /// Barra lateral unificada recolhida em faixa de ícones; abre ao passar o mouse.
     pub sidebar_hide: bool,
     pub sidebar_hover: bool,
@@ -1074,10 +1063,8 @@ impl App {
             next_toast: 0,
             palette,
             checkboxes: crate::prefs::flag("checkboxes"),
-            vertical_tabs: {
-                set_compact(crate::prefs::flag("compact"));
-                crate::session::setting("vertical_tabs").as_deref() == Some("true")
-            },
+            compact: crate::prefs::flag("compact"),
+            vertical_tabs: crate::session::setting("vertical_tabs").as_deref() == Some("true"),
             sidebar_hide: crate::session::setting("sidebar_autohide").as_deref() == Some("true"),
             sidebar_hover: false,
             folder_sizes: folder_sizes::enabled(),
@@ -1283,6 +1270,14 @@ impl App {
 
     pub fn cell_h(&self) -> f32 {
         self.mode().h
+    }
+
+    pub fn row_h(&self) -> f32 {
+        if self.compact {
+            ROW_H_COMPACT
+        } else {
+            ROW_H_NORMAL
+        }
     }
 
     /// Ctrl+roda como no Explorer: Detalhes → Lista → Blocos → ícones pequenos … extra grandes, e de volta.
@@ -1645,7 +1640,7 @@ impl App {
 
     fn move_cursor(&mut self, delta: isize, extend: bool) -> Task<Message> {
         let cols = if self.tab().grid { self.grid_cols() as isize } else { 1 };
-        let page = ((self.tab().viewport_h / if self.tab().grid { self.cell_h() } else { row_h() }) as isize).max(1) * cols;
+        let page = ((self.tab().viewport_h / if self.tab().grid { self.cell_h() } else { self.row_h() }) as isize).max(1) * cols;
         let delta = match delta {
             isize::MIN => isize::MIN / 2,
             isize::MAX => isize::MAX / 2,
@@ -1674,9 +1669,9 @@ impl App {
 
     /// Rola o mínimo necessário para o cursor ficar visível.
     fn reveal_cursor(&mut self, id: u64) -> Task<Message> {
-        let (cols, cell_h) = (self.grid_cols(), self.cell_h());
+        let (cols, cell_h, row_h) = (self.grid_cols(), self.cell_h(), self.row_h());
         let Some(tab) = self.find_tab(id) else { return Task::none() };
-        let (row, h) = if tab.grid { (tab.cursor / cols, cell_h) } else { (tab.row_of(tab.cursor), row_h()) };
+        let (row, h) = if tab.grid { (tab.cursor / cols, cell_h) } else { (tab.row_of(tab.cursor), row_h) };
         let top = row as f32 * h;
         let target = if top < tab.scroll_y {
             top
@@ -1728,8 +1723,8 @@ impl App {
         if tab.grid || computer::is(&tab.path) {
             return Task::none();
         }
-        let first = ((tab.scroll_y / row_h()).floor() as usize).saturating_sub(crate::view::OVERSCAN);
-        let end = (first + (tab.viewport_h / row_h()).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
+        let first = ((tab.scroll_y / self.row_h()).floor() as usize).saturating_sub(crate::view::OVERSCAN);
+        let end = (first + (tab.viewport_h / self.row_h()).ceil() as usize + 2 * crate::view::OVERSCAN).min(tab.row_count());
         let window: Vec<PathBuf> =
             (first..end).filter_map(|r| tab.item_at_row(r)).filter_map(|i| tab.entry_at(i)).map(|e| e.path.clone()).collect();
         let wanted: Vec<PathBuf> = window.iter().filter(|p| !self.extras.contains_key(*p)).cloned().collect();
@@ -4386,5 +4381,19 @@ mod tests {
         assert_eq!(rename_stem_len(".gitignore", false), 10);
         assert_eq!(rename_stem_len("README", false), 6);
         assert_eq!(rename_stem_len("v1.2.3", true), 6);
+    }
+
+    #[test]
+    fn altura_da_linha_segue_o_compacto_de_cada_app() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut a = App::boot().0;
+        let mut b = App::boot().0;
+        a.compact = true;
+        b.compact = false;
+        assert_eq!(a.row_h(), ROW_H_COMPACT);
+        assert_eq!(b.row_h(), ROW_H_NORMAL);
+        a.compact = false;
+        assert_eq!(a.row_h(), ROW_H_NORMAL);
     }
 }

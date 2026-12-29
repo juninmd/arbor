@@ -25,7 +25,7 @@ impl App {
         match pref.key {
             "vertical_tabs" => self.vertical_tabs = on,
             "checkboxes" => self.checkboxes = on,
-            "compact" => super::set_compact(on),
+            "compact" => self.compact = on,
             "sidebar_autohide" => {
                 self.sidebar_hide = on;
                 self.sidebar_hover = false;
