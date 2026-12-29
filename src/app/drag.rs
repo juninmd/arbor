@@ -274,7 +274,7 @@ impl App {
 
     /// Soltou o botão direito: sem arraste abre o menu de contexto; com arraste sobre uma pasta pergunta o que fazer.
     pub(super) fn pointer_up_right(&mut self) -> Task<Message> {
-        if !matches!(self.gesture, Gesture::RightPress { .. } | Gesture::Drag { right: true, .. }) {
+        if !pointer::armed() || !matches!(self.gesture, Gesture::RightPress { .. } | Gesture::Drag { right: true, .. }) {
             return Task::none();
         }
         pointer::arm(false);
@@ -324,6 +324,8 @@ impl App {
 
     pub(super) fn pointer_up(&mut self) -> Task<Message> {
         if matches!(self.gesture, Gesture::RightPress { .. } | Gesture::Drag { right: true, .. }) {
+            self.gesture = Gesture::None;
+            pointer::arm(false);
             return Task::none();
         }
         pointer::arm(false);
@@ -426,25 +428,63 @@ mod tests {
         assert!(same_volume(&t, &t));
     }
 
-    #[test]
-    fn arraste_com_botao_direito_pede_escolha_e_ignora_soltar_esquerdo() {
+    fn com_app_e_arquivo(f: impl FnOnce(&mut App, &tempfile::TempDir)) {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
         let _in_runtime = runtime.enter();
         let mut app = App::boot().0;
         let dir = tempfile::tempdir().unwrap();
         app.tab_mut().path = dir.path().to_path_buf();
         app.tab_mut().edit_entries(false, |e| *e = vec![arbor_core::Entry::synthetic("a.txt", false, 0)].into());
+        f(&mut app, &dir);
+    }
+
+    fn arraste_direito_ativo(app: &mut App) -> u64 {
         let id = app.tab().id;
         app.gesture = Gesture::RightPress { tab: id, index: 0, at: Point::new(10.0, 10.0) };
+        pointer::arm(true);
         let _ = app.pointer_moved(Point::new(40.0, 40.0));
         assert!(matches!(app.gesture, Gesture::Drag { right: true, .. }));
-        let dest = dir.path().join("destino");
-        std::fs::create_dir(&dest).unwrap();
-        let _ = app.drag_over(Some(dest.clone()));
-        let _ = app.pointer_up();
-        assert!(matches!(app.gesture, Gesture::Drag { right: true, .. }), "soltar o esquerdo não encerra o arraste direito");
-        let _ = app.pointer_up_right();
-        assert!(matches!(app.overlay, crate::app::Overlay::DropChoice { dest: ref got, .. } if got == &dest));
+        id
+    }
+
+    #[test]
+    fn arraste_com_botao_direito_pede_escolha_ao_soltar_direito() {
+        com_app_e_arquivo(|app, dir| {
+            arraste_direito_ativo(app);
+            let dest = dir.path().join("destino");
+            std::fs::create_dir(&dest).unwrap();
+            let _ = app.drag_over(Some(dest.clone()));
+            let _ = app.pointer_up_right();
+            assert!(!pointer::armed());
+            assert!(matches!(app.overlay, crate::app::Overlay::DropChoice { dest: ref got, .. } if got == &dest));
+        });
+    }
+
+    #[test]
+    fn soltar_esquerdo_cancela_arraste_com_botao_direito() {
+        com_app_e_arquivo(|app, _dir| {
+            arraste_direito_ativo(app);
+            let _ = app.pointer_up();
+            assert!(matches!(app.gesture, Gesture::None));
+            assert!(!pointer::armed());
+        });
+    }
+
+    #[test]
+    fn escape_cancela_arraste_com_botao_direito_e_desarma_ponteiro() {
+        use iced::keyboard::{key::Named, Key, Modifiers};
+        com_app_e_arquivo(|app, _dir| {
+            arraste_direito_ativo(app);
+            let _ = app.update(Message::Key { key: Key::Named(Named::Escape), modifiers: Modifiers::empty(), text: None, captured: false });
+            assert!(matches!(app.gesture, Gesture::None), "Esc cancela o arraste direito preso");
+            assert!(!pointer::armed());
+            // Soltar os botões depois do cancelamento não abre menu nem escolha.
+            let _ = app.pointer_up_right();
+            let _ = app.pointer_up();
+            assert!(matches!(app.gesture, Gesture::None));
+            assert!(matches!(app.overlay, crate::app::Overlay::None));
+            assert!(!pointer::armed());
+        });
     }
 
     #[test]
