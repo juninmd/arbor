@@ -293,7 +293,7 @@ fn copy_file(src: &Path, dst: &Path, env: &Env, advance: &mut dyn FnMut(u64)) ->
             return Err(io::Error::other(format!("{}: a cópia não confere com o original", name(src))));
         }
         if fs::symlink_metadata(dst).is_ok() {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} já existe", name(dst))));
+            return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::msg::f("{} já existe", &[&name(dst)])));
         }
         fs::rename(&part, dst)
     })();

@@ -1,9 +1,19 @@
 //! Caminho longo na barra de endereço: como no Explorer, os degraus do começo somem atrás de um "«"
 //! (que lista as pastas escondidas) em vez de o caminho ser cortado sem aviso.
 
+const CHAR_W: f32 = 7.6;
+const EXTRA_W: f32 = 30.0;
+/// O "›" depois do degrau, já contado na folga.
+pub const CHEVRON_W: f32 = 16.0;
+
 /// Largura estimada de um degrau: texto de 12,5 px mais a folga do botão e o "›".
 pub fn crumb_width(label: &str) -> f32 {
-    label.chars().count() as f32 * 7.2 + 30.0
+    label.chars().count() as f32 * CHAR_W + EXTRA_W
+}
+
+/// Quantas letras de um degrau cabem em `room`.
+pub fn chars_in(room: f32) -> usize {
+    ((room - EXTRA_W) / CHAR_W).max(0.0) as usize
 }
 
 /// Índice do primeiro degrau que cabe em `budget`, contando do fim; o último sempre aparece.
@@ -38,5 +48,6 @@ mod tests {
     fn largura_cresce_com_o_nome_e_conta_unicode_por_letra() {
         assert!(crumb_width("Documentos") > crumb_width("Doc"));
         assert_eq!(crumb_width("ação"), crumb_width("acao"));
+        assert_eq!(chars_in(crumb_width("Documentos")), 10);
     }
 }

@@ -556,7 +556,7 @@ pub fn compress_zip(sources: &[PathBuf], dest: &Path, mut progress: impl FnMut(u
         file.sync_all()?;
         let _ = file.seek(io::SeekFrom::Start(0));
         if fs::symlink_metadata(dest).is_ok() {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} já existe", name(dest))));
+            return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::msg::f("{} já existe", &[&name(dest)])));
         }
         fs::rename(&part, dest)
     })();

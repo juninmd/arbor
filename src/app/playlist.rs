@@ -3,6 +3,7 @@
 
 use super::playback::{label, Open};
 use super::{App, Cmd, Message};
+use crate::i18n::trf;
 use crate::media::player::Spec;
 use crate::media::{self, Preview};
 use arbor_core::Entry;
@@ -81,7 +82,7 @@ impl App {
                 return self.preview_path(path);
             }
             let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-            return self.notify(format!("Não tocou: {name}"), true);
+            return self.notify(trf("Não tocou: {}", &[&name]), true);
         };
         let spec = Spec { video: frame, sound, from: 0.0, looping: false };
         let open = Open { label: label(&path, &info), path, duration, spec, poster };

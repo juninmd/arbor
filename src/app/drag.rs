@@ -4,6 +4,7 @@
 
 use super::{App, Message};
 use crate::columns::{Col, Columns};
+use crate::i18n::trf;
 use crate::{computer, pins, pointer};
 use arbor_core::ops::{Conflict, Op};
 use iced::{Point, Rectangle, Task};
@@ -235,7 +236,8 @@ impl App {
                 self.columns.set_width(col, w);
             }
             Gesture::DetailsResize { from_x, start_w } => {
-                self.details_w = super::details::clamp_width(*start_w + *from_x - at.x, self.window.width);
+                let w = *start_w + *from_x - at.x;
+                self.details_w = super::details::clamp_width(w, self.window.width, self.side_total());
             }
             Gesture::SidebarResize { from_x, start_w } => {
                 self.sidebar.width = super::sidebar::clamp_width(*start_w + at.x - *from_x, self.window.width);
@@ -351,10 +353,14 @@ impl App {
         match pins::save(pins::file().as_deref(), &self.pins) {
             Ok(()) if added == 0 => self.notify("Já estavam fixadas", false),
             Ok(()) => self.notify(
-                if added == 1 { "1 pasta fixada na barra lateral".to_string() } else { format!("{added} pastas fixadas na barra lateral") },
+                if added == 1 {
+                    "1 pasta fixada na barra lateral".to_string()
+                } else {
+                    trf("{} pastas fixadas na barra lateral", &[&added])
+                },
                 false,
             ),
-            Err(e) => self.notify(format!("Não salvou as pastas fixadas: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou as pastas fixadas: {}", &[&e]), true),
         }
     }
 
@@ -367,7 +373,7 @@ impl App {
     pub(super) fn save_columns(&mut self) -> Task<Message> {
         match self.columns.save(Columns::file().as_deref()) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou as colunas: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou as colunas: {}", &[&e]), true),
         }
     }
 }

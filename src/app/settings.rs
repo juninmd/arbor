@@ -2,6 +2,7 @@
 //! em memória. O resto (cópia, endereço, atualização) é lido de `settings` por quem usa, na próxima vez.
 
 use super::{App, Message};
+use crate::i18n::trf;
 use crate::prefs::{self, Pref};
 use iced::Task;
 
@@ -19,7 +20,7 @@ impl App {
 
     fn store_pref(&mut self, pref: &'static Pref, value: &str) -> Task<Message> {
         if let Err(e) = pref.save(value) {
-            return self.notify(format!("Não salvou a preferência: {e}"), true);
+            return self.notify(trf("Não salvou a preferência: {}", &[&e]), true);
         }
         let on = value == "true";
         match pref.key {

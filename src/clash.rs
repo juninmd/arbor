@@ -52,7 +52,7 @@ pub fn describe(s: &Side, newer: bool) -> String {
         parts.push(human_time(s.modified));
     }
     if newer {
-        parts.push("mais novo".into());
+        parts.push(crate::i18n::tr("mais novo").into());
     }
     parts.join(" · ")
 }

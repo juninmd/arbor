@@ -2,6 +2,7 @@
 //! sob o cursor, lidos fora da interface sempre que o cursor muda de item.
 
 use super::{App, Message};
+use crate::i18n::trf;
 use crate::media::{self, Preview};
 use crate::props;
 use iced::Task;
@@ -10,9 +11,12 @@ use std::path::PathBuf;
 pub const DEFAULT_W: f32 = 300.0;
 const MIN_W: f32 = 240.0;
 
-/// Entre 240 px e metade da janela: a lista nunca fica espremida pelo painel.
-pub fn clamp_width(w: f32, window_w: f32) -> f32 {
-    w.min((window_w * 0.5).max(MIN_W)).max(MIN_W)
+/// O que a lista guarda ao lado do painel: ícone e um nome curto.
+const LIST_MIN: f32 = 200.0;
+
+/// Entre 240 px e metade da janela, deixando lugar para a lista depois da barra lateral (`side`).
+pub fn clamp_width(w: f32, window_w: f32, side: f32) -> f32 {
+    w.min(window_w * 0.5).min(window_w - side - LIST_MIN).max(MIN_W)
 }
 
 pub fn saved_width() -> f32 {
@@ -65,7 +69,7 @@ impl App {
     pub(super) fn save_details_width(&mut self) -> Task<Message> {
         match crate::session::set_setting("details_width", &format!("{:.0}", self.details_w)) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou a largura do painel: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou a largura do painel: {}", &[&e]), true),
         }
     }
 
@@ -162,7 +166,7 @@ impl App {
 
     pub(super) fn on_hashed(&mut self, path: PathBuf, result: Result<String, String>) -> Task<Message> {
         if let Some(d) = self.details.as_mut().filter(|d| d.path == path) {
-            d.hash = Some(result.unwrap_or_else(|e| format!("Não foi possível ler: {e}")));
+            d.hash = Some(result.unwrap_or_else(|e| trf("Não foi possível ler: {}", &[&e])));
         }
         Task::none()
     }
@@ -178,10 +182,11 @@ mod tests {
 
     #[test]
     fn panel_width_stays_between_minimum_and_half_the_window() {
-        assert_eq!(clamp_width(100.0, 1280.0), MIN_W, "fino demais some o conteúdo");
-        assert_eq!(clamp_width(900.0, 1280.0), 640.0, "nunca passa da metade da janela");
-        assert_eq!(clamp_width(360.0, 1280.0), 360.0);
-        assert_eq!(clamp_width(500.0, 300.0), MIN_W, "janela minúscula ainda deixa o mínimo");
+        assert_eq!(clamp_width(100.0, 1280.0, 247.0), MIN_W, "fino demais some o conteúdo");
+        assert_eq!(clamp_width(900.0, 1280.0, 247.0), 640.0, "nunca passa da metade da janela");
+        assert_eq!(clamp_width(360.0, 1280.0, 247.0), 360.0);
+        assert_eq!(clamp_width(300.0, 640.0, 187.0), 253.0, "numa tela de 640 px a lista guarda o lugar dos nomes");
+        assert_eq!(clamp_width(500.0, 300.0, 187.0), MIN_W, "janela minúscula ainda deixa o mínimo");
     }
 
     #[cfg(unix)]

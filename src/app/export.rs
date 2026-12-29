@@ -2,6 +2,7 @@
 //! direto em planilhas e documentos, como o "Imprimir/exportar pasta" do Directory Opus.
 
 use super::{App, Message};
+use crate::i18n::trf;
 use arbor_core::{human_time, Entry};
 use iced::Task;
 
@@ -32,7 +33,7 @@ impl App {
         let n = text.lines().count() - 1;
         Task::batch([
             iced::clipboard::write(text),
-            self.notify(format!("Listagem de {} copiada (cola em planilhas)", arbor_core::count_of(n, "item", "itens")), false),
+            self.notify(trf("Listagem de {} copiada (cola em planilhas)", &[&crate::i18n::items(n)]), false),
         ])
     }
 }

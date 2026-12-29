@@ -4,7 +4,7 @@
 use super::{chrome_view, place_icon, sidebar_view};
 use crate::app::{App, Message, RAIL_W};
 use crate::commands::Cmd;
-use crate::computer;
+use crate::i18n::tr;
 use crate::theme::{self, icon, Icon};
 use iced::widget::{button, column, container, mouse_area, row, scrollable, text, tooltip, Column};
 use iced::{Alignment, Color, Element, Fill, Length, Shadow, Theme, Vector};
@@ -18,33 +18,33 @@ fn toggle(app: &App, full: bool) -> Element<'_, Message> {
         .height(30)
         .on_press(Message::Run(Cmd::SidebarAutoHide))
         .style(theme::ghost);
-    let tip = if on { "Fixar barra lateral" } else { "Ocultar barra lateral automaticamente" };
+    if !full {
+        return b.into();
+    }
+    let tip = if on { tr("Fixar barra lateral") } else { tr("Ocultar barra lateral automaticamente") };
     tooltip(b, text(tip).size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
 }
 
-fn rail_place<'a>(app: &'a App, label: &str, path: &Path, ic: Icon, color: Color) -> Element<'a, Message> {
+fn rail_place<'a>(app: &'a App, path: &Path, ic: Icon, color: Color) -> Element<'a, Message> {
     let active = app.tab().path == path;
-    let b = button(container(icon(ic, 16.0, color)).center_x(Fill))
+    button(container(icon(ic, 16.0, color)).center_x(Fill))
         .width(Fill)
         .padding([7, 0])
         .on_press(Message::Navigate(path.to_path_buf()))
-        .style(move |t: &Theme, s| theme::place(t, s, active));
-    tooltip(b, text(crate::i18n::tr(label).to_owned()).size(theme::TEXT_SM), tooltip::Position::Right)
-        .padding(8)
-        .style(theme::tooltip)
+        .style(move |t: &Theme, s| theme::place(t, s, active))
         .into()
 }
 
 fn rail_places(app: &App) -> Column<'_, Message> {
     let hues = theme::now().hues;
-    let mut col = Column::new().spacing(1).push(rail_place(app, crate::home::TITLE, &app.home, Icon::Home, hues.ice));
+    let mut col = Column::new().spacing(1).push(rail_place(app, &app.home, Icon::Home, hues.ice));
     for (label, path) in &app.places {
         let (ic, color) = place_icon(label);
-        col = col.push(rail_place(app, label, path, ic, color));
+        col = col.push(rail_place(app, path, ic, color));
     }
-    col = col.push(rail_place(app, computer::TITLE, &app.computer, Icon::Computer, hues.ice));
+    col = col.push(rail_place(app, &app.computer, Icon::Computer, hues.ice));
     if crate::trashbin::SUPPORTED {
-        col = col.push(rail_place(app, crate::trashbin::TITLE, &app.trash, Icon::Trash, hues.steel));
+        col = col.push(rail_place(app, &app.trash, Icon::Trash, hues.steel));
     }
     col
 }
@@ -59,7 +59,7 @@ fn full(app: &App) -> Element<'_, Message> {
         content = content.push(chrome_view::tab_rows(app, true)).push(chrome_view::new_tab_button(app, true));
     }
     content = content.push(container(super::separator()).padding([6, 10])).push(sidebar_view::tree(app));
-    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar))
+    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::side_scrollbar_style))
         .padding([10, 6])
         .width(app.open_side_w())
         .height(Fill)
@@ -75,7 +75,7 @@ fn rail(app: &App) -> Element<'_, Message> {
         rail_places(app),
     ]
     .spacing(4);
-    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::scrollbar))
+    container(scrollable(content).direction(theme::side_scrollbar()).height(Fill).style(theme::side_scrollbar_style))
         .padding([10, 6])
         .width(RAIL_W)
         .height(Fill)
@@ -88,11 +88,7 @@ pub fn slot(app: &App) -> Element<'_, Message> {
     if !app.sidebar_hide {
         return glass(full(app)).into();
     }
-    let r = glass(rail(app));
-    if app.sidebar_hover {
-        return r.into();
-    }
-    mouse_area(r).on_enter(Message::SidebarHover(true)).into()
+    mouse_area(glass(rail(app))).on_enter(Message::SidebarHover(true)).into()
 }
 
 /// Versão aberta por cima do conteúdo; some quando o mouse sai. Cresce a partir da própria faixa, com o

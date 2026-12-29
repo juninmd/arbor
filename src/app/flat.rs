@@ -3,6 +3,7 @@
 //! novo volta para a pasta normal. Aqui também mora a aba "Duplicados", outra lista especial de subpastas.
 
 use super::{App, Message};
+use crate::i18n::trf;
 use arbor_core::dupes::QUERY as DUPES;
 use arbor_core::search::FLAT;
 use arbor_core::{Sort, SortKey};
@@ -93,10 +94,7 @@ impl App {
         let refresh = self.refresh_shelf();
         Task::batch([
             refresh,
-            self.notify(
-                format!("{} na cesta ({total} no total). \"Abrir cesta\" na paleta", arbor_core::count_of(n, "item", "itens")),
-                false,
-            ),
+            self.notify(trf("{} na cesta ({} no total). \"Abrir cesta\" na paleta", &[&crate::i18n::items(n), &total]), false),
         ])
     }
 

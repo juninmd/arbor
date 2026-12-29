@@ -9,6 +9,7 @@ antes/depois, não como número absoluto de quadros).
 | `cargo run -p arbor-bench --release -- extract [pasta] [n]` | extrai um .zip de n arquivos pequenos (10 mil): arbor × `unzip` |
 | `cargo run -p arbor-bench --release -- churn <pasta> [s]` | pasta que muda sem parar: leituras e CPU, política antiga × atual |
 | `scripts/bench-gui.sh <pasta-com-fotos>` | app real: miniaturas a frio e com cache, CPU, memória, rolagem rápida (`ARBOR_BIN` troca o binário; precisa de Xvfb e `python-xlib`) |
+| `scripts/bench-ui-thread.py <arbor> <pasta>` | app real: CPU da thread da interface por movimento de mouse, seta e rolagem, com e sem seleção |
 
 ## Resultados (PR de desempenho 1)
 
@@ -107,3 +108,17 @@ paralela não deve ser citado sem medir no disco de destino. O workflow `bench` 
 | `zzz` (sem resultado) | 1,54 ms |
 
 Todas ficam abaixo de um quadro a 120 Hz (8 ms), com a lista inteira ranqueada por pontuação.
+
+## Interface com itens selecionados (`scripts/bench-ui-thread.py`)
+
+CPU da thread da interface por evento numa pasta de 100.064 itens (4 núcleos, Linux, Xvfb com llvmpipe, 28/12/2026).
+Cada quadro varria a pasta inteira para somar o tamanho dos selecionados; agora a soma só é refeita quando a seleção,
+a lista ou o filtro mudam.
+
+| Cenário | 0.59.5 | Agora |
+|---|---:|---:|
+| Mouse sobre a lista, nada selecionado | 1,4 ms | 1,5 ms |
+| Mouse sobre a lista, 1 selecionado | 8,9 ms | 1,5 ms |
+| Mouse sobre a lista, tudo selecionado | 12,2 ms | 1,5 ms |
+| Setas | 16,7 ms | 2,5 ms |
+| Rolagem, 1 selecionado | 11,0 ms | 2,2 ms |

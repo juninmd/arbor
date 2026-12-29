@@ -8,7 +8,7 @@ use crate::app::{App, JumpKind, Message, Overlay, Pane, PromptKind, Tab, UpdateS
 use crate::columns::Col;
 use crate::commands::Cmd;
 use crate::computer::{self, Drive, Media};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::media::Preview;
 use crate::theme::{self, icon, Icon};
 use crate::update::{self, Progress};
@@ -16,14 +16,16 @@ use crate::view_modes::Shape;
 use arbor_core::{human_count, human_size, human_time, Entry, SortKey};
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    button, center, column, container, image, mouse_area, opaque, progress_bar, row, scrollable, space, stack, text, text_input, tooltip,
-    Column, Container, MouseArea, Row,
+    button, center, column, container, image, mouse_area, opaque, progress_bar, row, scrollable, sensor, space, stack, text, text_input,
+    tooltip, Column, Container, MouseArea, Row,
 };
 use iced::{Alignment, Color, ContentFit, Element, Fill, Length, Padding, Theme};
 use std::path::{Component, Path, PathBuf};
 use std::time::Instant;
 
+mod bar_fit;
 mod chrome_view;
+use bar_fit::BarFit;
 pub use chrome_view::{tab_step, TITLE_H};
 mod commands_view;
 mod computer_view;
@@ -37,6 +39,7 @@ mod home_view;
 mod menu_style;
 mod menu_view;
 mod mini_player;
+pub use mini_player::DOCK_H;
 mod preview_style;
 mod preview_view;
 mod sidebar_view;
@@ -48,8 +51,6 @@ mod settings_view;
 pub const OVERSCAN: usize = 8;
 /// Alça entre a área de arquivos e o painel de detalhes: 1 px visível, 7 px para pegar com o mouse.
 pub const SPLIT_W: f32 = 7.0;
-/// Painel mais estreito que isto: filtro menor.
-const NARROW_PANE: f32 = 640.0;
 /// Janela mais estreita que isto: os botões com rótulo da barra viram só ícone.
 const COMPACT_WINDOW: f32 = 980.0;
 /// Largura média de um caractere do nome na grade (Manrope 12 px), usada para decidir onde cortar.
@@ -59,13 +60,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let panes: Element<_> = if app.dual { row![pane(app, 0), separator_v(), pane(app, 1)].into() } else { pane(app, app.active) };
     let mut body = Row::new().height(Fill);
     let side = if app.vertical_tabs { unified_side::slot(app) } else { sidebar_view::sidebar(app) };
-    let side_div: Element<_> = if app.vertical_tabs && app.sidebar_hide { separator_v() } else { sidebar_split() };
+    let side_div: Element<_> = if app.vertical_tabs && app.sidebar_hide { separator_v() } else { split(Message::SidebarResizeStart) };
     body = body.push(side).push(side_div).push(container(panes).width(Fill).height(Fill));
     // o painel desliza: largura cresce de 0 até a escolhida, com o conteúdo já na largura final (sem refluxo)
     let open = app.motion.details(Instant::now());
     if app.details_on || open > 0.0 {
         let w = (app.details_w * open).round();
-        body = body.push(details_split()).push(container(details_view::panel(app)).width(w).height(Fill).clip(true));
+        body = body.push(split(Message::DetailsResizeStart)).push(container(details_view::panel(app)).width(w).height(Fill).clip(true));
     }
     // faixa da cor da aba ativa: endereço (quando há um painel só) e a barra de comandos
     let mut band = Column::new();
@@ -74,24 +75,15 @@ pub fn view(app: &App) -> Element<'_, Message> {
     }
     let band = container(band.push(commands_view::bar(app))).width(Fill).style(theme::surface);
     // barra lateral recolhida: a versão aberta flutua sobre os arquivos, sem empurrá-los
-    let body: Element<_> = match app.vertical_tabs.then(|| unified_side::flyout(app)).flatten() {
-        Some(fly) => stack![body, container(fly).align_left(Fill)].into(),
-        None => body.into(),
-    };
+    // sempre em stack: embrulhar o corpo só quando ela abre recriaria a lista e perderia a rolagem
+    let mut body = stack![body].width(Fill).height(Fill);
+    if let Some(fly) = app.vertical_tabs.then(|| unified_side::flyout(app)).flatten() {
+        body = body.push(container(fly).align_left(Fill));
+    }
     let mut main = column![chrome_view::titlebar(app), band, separator(), body].width(Fill).height(Fill);
     if let Some(p) = app.playing.as_ref().filter(|p| p.docked) {
         main = main.push(separator()).push(mini_player::bar(p, app.playlist_open));
     }
-    let main: Element<_> = main.into();
-    let main: Element<_> = match notices(app) {
-        Some(n) => {
-            // sobe 12 px ao aparecer
-            let rise = 12.0 * (1.0 - app.motion.notices(Instant::now()));
-            stack![main, container(n).align_right(Fill).align_bottom(Fill).padding(Padding::new(14.0).bottom(14.0 - rise).top(14.0 + rise))]
-                .into()
-        }
-        None => main,
-    };
     // a aurora fica atrás de tudo; os cartões de vidro deixam ela (e o vidro do sistema) aparecer
     let aurora = image(app.aurora.clone()).width(Fill).height(Fill).content_fit(ContentFit::Fill);
     let mut layers = stack![aurora, main];
@@ -101,11 +93,19 @@ pub fn view(app: &App) -> Element<'_, Message> {
         }
         layers = layers.push(chrome_view::resize_edges());
     }
+    // aviso curto é resposta ao que está em foco: com um diálogo aberto fica por cima do véu; o resto fica atrás.
+    // A camada de baixo existe sempre, para o diálogo não mudar de posição (e perder o foco) quando algo aparece.
+    let (below, above) =
+        if app.toast.is_some() && !matches!(app.overlay, Overlay::None) { (None, notices(app)) } else { (notices(app), None) };
+    layers = layers.push(below.unwrap_or_else(|| space().into()));
     if let Some(o) = overlay(app) {
         layers = layers.push(o);
     }
     if let Some(g) = drag_ghost(app) {
         layers = layers.push(g);
+    }
+    if let Some(n) = above {
+        layers = layers.push(n);
     }
     layers.into()
 }
@@ -195,39 +195,44 @@ fn tabs_bar<'a>(app: &App, p: &'a Pane, pane: usize, pane_active: bool) -> Eleme
         let item = mouse_area(b).on_right_press(Message::TabMenu { pane, index: i });
         r = r.push(chrome_view::reveal(item, app.motion.tab_open(tab.id, now), 140.0, true));
     }
-    r = r.push(icon_button(Icon::Plus, Cmd::NewTab, Message::NewTabIn(pane)));
-    container(scrollable(r).direction(thin_horizontal()).style(theme::scrollbar)).padding(Padding::new(8.0).bottom(2.0)).into()
+    // o "+" fica fora da rolagem, como na barra de título: continua à mão com muitas abas ou painel estreito
+    let room = (address_width(app) - 16.0 - 34.0).max(60.0);
+    let tabs = container(scrollable(r).direction(thin_horizontal()).style(theme::scrollbar)).max_width(room);
+    let add = icon_button(Icon::Plus, Cmd::NewTab, Message::NewTabIn(pane));
+    row![tabs, add].spacing(4).align_y(Alignment::Center).padding(Padding::new(8.0).bottom(2.0)).into()
 }
 
 fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
+    let id = tab.id;
+    let has_filter = !tab.filter.is_empty();
+    let fit = BarFit::new(address_width(app), has_filter);
     let nav_btns = row![
         mouse_area(icon_button(Icon::Left, Cmd::Back, Message::Run(Cmd::Back)))
             .on_right_press(Message::JumpOpen { kind: JumpKind::Back, dir: None }),
-        mouse_area(icon_button(Icon::Right, Cmd::Forward, Message::Run(Cmd::Forward)))
-            .on_right_press(Message::JumpOpen { kind: JumpKind::Forward, dir: None }),
-        icon_button(Icon::Up, Cmd::Up, Message::Run(Cmd::Up)),
-        icon_button(Icon::Terminal, Cmd::Terminal, Message::Run(Cmd::Terminal)),
+        fit.forward.then(|| mouse_area(icon_button(Icon::Right, Cmd::Forward, Message::Run(Cmd::Forward)))
+            .on_right_press(Message::JumpOpen { kind: JumpKind::Forward, dir: None })),
+        fit.up.then(|| icon_button(Icon::Up, Cmd::Up, Message::Run(Cmd::Up))),
+        fit.terminal.then(|| icon_button(Icon::Terminal, Cmd::Terminal, Message::Run(Cmd::Terminal))),
     ]
     .spacing(1)
     .align_y(Alignment::Center);
     let nav = container(nav_btns).padding([2, 3]).height(34).center_y(34).style(theme::bar_group);
-    let id = tab.id;
-    let narrow = address_width(app) < NARROW_PANE;
-    let has_filter = !tab.filter.is_empty();
     let filter_pad_right = if has_filter {
         28.0
-    } else if !narrow {
+    } else if fit.hint {
         54.0
+    } else if fit.icon_only() {
+        2.0
     } else {
         10.0
     };
-    let filter = text_input(tr("Filtrar"), &tab.filter)
+    let filter = text_input(if fit.icon_only() { "" } else { tr("Filtrar") }, &tab.filter)
         .id(tab.filter_id())
         .on_input(move |value| Message::FilterChanged { tab: id, value })
         .on_submit(Message::FilterSubmit)
         .size(theme::TEXT_BODY)
         .padding(Padding::from([7, 10]).left(32.0).right(filter_pad_right))
-        .width(filter_width(app, tab))
+        .width(fit.filter)
         .style(theme::search_input);
     let search_ic = container(icon(Icon::Search, 13.0, theme::now().ink3)).padding(Padding::new(0.0).left(11.0)).center_y(Fill);
     let trailing: Element<'a, Message> = if has_filter {
@@ -242,7 +247,7 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         .center_y(Fill)
         .padding(Padding::new(0.0).right(6.0))
         .into()
-    } else if !narrow {
+    } else if fit.hint {
         let sc = if crate::platform::mac() { "⌘F" } else { "Ctrl+F" };
         container(container(text(sc).font(theme::MONO).size(theme::TEXT_XS).style(theme::ink3)).padding([2, 5]).style(theme::kbd))
             .align_right(Fill)
@@ -254,7 +259,7 @@ fn toolbar<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
     };
     let filter = container(stack![filter, search_ic, trailing]).height(34);
     let bar = row![nav, breadcrumbs(app, tab)].spacing(8).align_y(Alignment::Center);
-    bar.push(filter).push(view_switch(app, tab)).padding([7, 10]).into()
+    bar.push(filter).push(fit.switch.then(|| view_switch(app, tab))).padding([7, 10]).into()
 }
 
 /// Largura que o painel da aba tem para o endereço.
@@ -263,19 +268,9 @@ fn address_width(app: &App) -> f32 {
         app.window.width - chrome_view::MERGED_CHROME_W
     } else if app.dual {
         let details = if app.details_on { app.details_w + SPLIT_W } else { 0.0 };
-        (app.window.width - app.side_w() - 2.0 - details) / 2.0
+        (app.window.width - app.side_total() - 1.0 - details) / 2.0
     } else {
         app.window.width
-    }
-}
-
-/// O filtro encolhe quando o painel é apertado, para sobrar lugar para o caminho.
-fn filter_width(app: &App, tab: &Tab) -> f32 {
-    match (address_width(app) < NARROW_PANE, tab.filter.is_empty()) {
-        (true, true) => 126.0,
-        (true, false) => 165.0,
-        (false, true) => 196.0,
-        (false, false) => 240.0,
     }
 }
 
@@ -366,8 +361,8 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
     }
     // Largura real que sobra para os degraus: desconta cápsula de navegação, filtro, seletor de modo e folgas.
     let width = address_width(app);
-    let chrome = 148.0 + 72.0 + 48.0;
-    let base_budget = width - chrome - filter_width(app, tab);
+    // 12 px são a folga interna da pílula do endereço
+    let base_budget = BarFit::new(width, !tab.filter.is_empty()).crumbs(width) - 12.0;
     let root_w = crumbs::crumb_width(root_title) + 18.0;
     let widths: Vec<f32> = segments.iter().map(|(l, _)| crumbs::crumb_width(l)).collect();
     // Painel tão apertado que nem a pasta atual cabe ao lado da raiz: a raiz sai e o "«" leva aos níveis acima.
@@ -389,9 +384,14 @@ fn breadcrumbs<'a>(app: &App, tab: &'a Tab) -> Element<'a, Message> {
         );
     }
     let last = segments.len().saturating_sub(1);
+    // painel tão apertado que nem a pasta atual cabe: reticências, em vez de perder o começo do nome
+    let tight = widths.last().is_some_and(|w| avail < bar_fit::CRUMBS_MIN && *w > avail - 30.0);
     for (i, (label, path)) in segments.into_iter().enumerate().skip(first) {
+        let label = if tight { middle_ellipsis(&label, crumbs::chars_in(avail - 30.0 + crumbs::CHEVRON_W)) } else { label };
         r = r.push(crumb(tab.id, label, path.clone(), i == last));
-        r = r.push(chevron(path));
+        if !tight {
+            r = r.push(chevron(path));
+        }
     }
     let scroll = scrollable(r).direction(thin_horizontal()).anchor_right().width(Fill).style(theme::scrollbar);
     let inner = row![fixed, scroll].spacing(1).align_y(Alignment::Center).width(Fill);
@@ -516,16 +516,16 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         }
     };
     let modified = if disks {
-        "Livre"
+        tr("Livre")
     } else if crate::trashbin::is(&tab.path) {
-        "Excluído em"
+        tr("Excluído em")
     } else {
         tr("Modificado")
     };
     let spec = |c: Col| -> (&'static str, Option<SortKey>, bool) {
         match c {
             Col::Kind => (tr("Tipo"), Some(SortKey::Kind), false),
-            Col::Size => (if disks { "Total" } else { tr("Tamanho") }, Some(SortKey::Size), true),
+            Col::Size => (if disks { tr("Total") } else { tr("Tamanho") }, Some(SortKey::Size), true),
             Col::Modified => (modified, Some(SortKey::Modified), false),
             Col::Created => (tr("Criado"), None, false),
             Col::Dims => (tr("Dimensões"), None, false),
@@ -562,6 +562,9 @@ fn header<'a>(app: &'a App, tab: &'a Tab) -> Element<'a, Message> {
         }
         r = r.push(grip).push(head);
     }
+    if let Some(spare) = crate::columns::spare(app.list_width()) {
+        r = r.push(space().width(spare));
+    }
     mouse_area(container(r).padding([2, 18])).on_right_press(Message::HeaderMenu).into()
 }
 
@@ -578,15 +581,7 @@ fn list<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
         });
     }
     col = col.push(space().height((total - end) as f32 * row_h));
-    let id = tab.id;
-    let content = surface(app, tab, col.padding(Padding::from([0, 8]).bottom(8.0)), total as f32 * row_h + 8.0);
-    scrollable(content)
-        .id(tab.scroll_id())
-        .on_scroll(move |viewport| Message::Scrolled { tab: id, viewport })
-        .direction(thin_vertical())
-        .height(Fill)
-        .style(theme::scrollbar)
-        .into()
+    scroller(tab, surface(app, tab, col.padding(Padding::from([0, 8]).bottom(8.0)), total as f32 * row_h + 8.0))
 }
 
 /// Nome do grupo no idioma atual: o arbor-core agrupa em português ("Hoje", "Arquivo PDF").
@@ -754,6 +749,10 @@ fn list_row<'a>(app: &'a App, tab: &'a Tab, i: usize, pane_active: bool) -> Elem
         };
         line = line.push(cell);
     }
+    if let Some(spare) = crate::columns::spare(app.list_width()) {
+        // o espaçamento da linha (10 px) já faz parte da sobra
+        line = line.push(space().width(spare - 10.0));
+    }
     let hot = app.hover == Some((tab.id, i)) && !selected && !cursor && !drop_here;
     let cell = container(line).height(app.row_h()).padding([0, 10]).align_y(Alignment::Center).clip(true).style(move |t: &Theme| {
         let s = theme::row(t, selected || drop_here, cursor || drop_here, pane_active);
@@ -800,15 +799,21 @@ fn grid<'a>(app: &'a App, tab: &'a Tab, pane_active: bool) -> Element<'a, Messag
         col = col.push(line);
     }
     col = col.push(space().height((rows_total - end_row) as f32 * cell_h));
+    scroller(tab, surface(app, tab, col.padding([4, 10]), rows_total as f32 * cell_h + 8.0))
+}
+
+/// Rolagem da lista e da grade, que avisa a altura à mostra também quando tudo cabe: sem isso valiam os 600 px iniciais,
+/// e num monitor alto o vazio abaixo dos arquivos não aceitava clique nem o retângulo de seleção.
+fn scroller<'a>(tab: &Tab, content: Element<'a, Message>) -> Element<'a, Message> {
     let id = tab.id;
-    let content = surface(app, tab, col.padding([4, 10]), rows_total as f32 * cell_h + 8.0);
-    scrollable(content)
+    let scroll = scrollable(content)
         .id(tab.scroll_id())
         .on_scroll(move |viewport| Message::Scrolled { tab: id, viewport })
         .direction(thin_vertical())
         .height(Fill)
-        .style(theme::scrollbar)
-        .into()
+        .style(theme::scrollbar);
+    let sized = move |size| Message::ListSized { tab: id, size };
+    sensor(scroll).key(id).on_show(sized).on_resize(sized).into()
 }
 
 /// Conteúdo rolável da lista/grade: área vazia que inicia o retângulo de seleção (preenchendo até o
@@ -985,11 +990,11 @@ fn status<'a>(app: &App, tab: &'a Tab, room: f32) -> Element<'a, Message> {
     let count = if tab.view.len() == 1 { tr("1 item").to_string() } else { tr("{} itens").replace("{}", &human_count(tab.view.len())) };
     let mut parts = vec![count];
     if !tab.filter.is_empty() {
-        let total = tab.entries.iter().filter(|e| show_hidden || !e.hidden).count();
+        let total = tab.entries.len().saturating_sub(if show_hidden { 0 } else { tab.tally.hidden });
         parts[0] = tr("{} de {} itens").replacen("{}", &human_count(tab.view.len()), 1).replacen("{}", &human_count(total), 1);
     }
     if !tab.selected.is_empty() {
-        let bytes: u64 = tab.entries.iter().filter(|e| tab.selected.contains(&e.path)).map(|e| e.size).sum();
+        let bytes = tab.tally.selected_bytes;
         parts.push(format!("{}, {}", arbor_core::count_of(tab.selected.len(), tr("selecionado"), tr("selecionados")), human_size(bytes)));
     }
     if tab.loading {
@@ -1095,14 +1100,17 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
     for job in &app.jobs {
         let pct = if job.total > 0 { job.done as f32 / job.total as f32 } else { 0.0 };
         let detail = if job.queued {
-            "na fila".to_string()
+            tr("na fila").to_string()
         } else if job.paused {
-            format!("pausado  {}", job.current)
+            trf("pausado  {}", &[&job.current])
         } else if job.total > 1000 {
             // Como o Explorer: velocidade e tempo restante junto do total.
             let speed = job.rate.per_sec().map(|v| format!("  {}/s", human_size(v as u64))).unwrap_or_default();
             let eta = job.rate.eta(job.done, job.total).map(|d| format!(" · {}", crate::app::rate::human_eta(d))).unwrap_or_default();
-            format!("{} de {}{speed}{eta}  {}", human_size(job.done), human_size(job.total), job.current)
+            {
+                let sizes = trf("{} de {}", &[&human_size(job.done), &human_size(job.total)]);
+                format!("{sizes}{speed}{eta}  {}", job.current)
+            }
         } else {
             job.current.clone()
         };
@@ -1167,14 +1175,18 @@ fn notices(app: &App) -> Option<Element<'_, Message>> {
             container(text(label).font(theme::MONO).size(theme::TEXT_XS)).padding([3, 8]).style(move |t: &Theme| theme::latency(t, slow)),
         );
     }
-    Some(opaque(container(col).padding([10, 12]).width(380).style(|t: &Theme| {
+    let card = opaque(container(col).padding([10, 12]).width(380).style(|t: &Theme| {
         let mut s = theme::glass(t, false);
         s.background = Some(theme::tokens(t).surface.into());
         s.border = iced::Border { color: theme::tokens(t).stroke_hi, width: 1.0, radius: 12.0.into() };
         // cartão flutuante: sombra curta e difusa para destacar do conteúdo por trás
         s.shadow = iced::Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.35), offset: iced::Vector::new(0.0, 10.0), blur_radius: 30.0 };
         s
-    })))
+    }));
+    // sobe 12 px ao aparecer
+    let rise = 12.0 * (1.0 - app.motion.notices(Instant::now()));
+    let place = Padding::new(14.0).bottom(14.0 - rise).top(14.0 + rise);
+    Some(container(card).align_right(Fill).align_bottom(Fill).padding(place).into())
 }
 
 fn update_banner(app: &App) -> Option<Element<'_, Message>> {
@@ -1185,8 +1197,8 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
             row![
                 icon(Icon::Bolt, 15.0, theme::now().hues.ice),
                 column![
-                    text(format!("arbor {} disponível", u.version)).font(theme::UI_BOLD).size(theme::TEXT_BODY),
-                    text(format!("você usa a {}", update::CURRENT)).size(theme::TEXT_SM).style(theme::ink3),
+                    text(trf("arbor {} disponível", &[&u.version])).font(theme::UI_BOLD).size(theme::TEXT_BODY),
+                    text(trf("você usa a {}", &[&update::CURRENT])).size(theme::TEXT_SM).style(theme::ink3),
                 ]
                 .spacing(1)
                 .width(Fill),
@@ -1209,11 +1221,11 @@ fn update_banner(app: &App) -> Option<Element<'_, Message>> {
         UpdateState::Working(p) => {
             let (label, pct) = match p {
                 Progress::Downloading { received, total: Some(t) } => {
-                    (format!("Baixando {} de {}", human_size(*received), human_size(*t)), *received as f32 / (*t).max(1) as f32)
+                    (trf("Baixando {} de {}", &[&human_size(*received), &human_size(*t)]), *received as f32 / (*t).max(1) as f32)
                 }
-                Progress::Downloading { received, total: None } => (format!("Baixando {}", human_size(*received)), 0.0),
-                Progress::Verifying => ("Conferindo SHA-256…".into(), 1.0),
-                Progress::Ready => ("Atualização instalada".into(), 1.0),
+                Progress::Downloading { received, total: None } => (trf("Baixando {}", &[&human_size(*received)]), 0.0),
+                Progress::Verifying => (tr("Conferindo SHA-256…").into(), 1.0),
+                Progress::Ready => (tr("Atualização instalada").into(), 1.0),
                 Progress::Failed(e) => (e.clone(), 0.0),
             };
             let ready = matches!(p, Progress::Ready);
@@ -1318,11 +1330,23 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
         Overlay::None => return None,
         Overlay::Palette { query, selected } => {
             let card = palette(app, query, *selected);
-            return Some(stack![scrim(t), container(opaque(card)).center_x(Fill).padding(Padding::new(0.0).top(90.0 + lift))].into());
+            return Some(
+                stack![
+                    scrim(t),
+                    container(opaque(card)).center_x(Fill).padding(Padding::new(0.0).top(finder_top(app.window.height) + lift))
+                ]
+                .into(),
+            );
         }
         Overlay::Frecent { query, selected } => {
             let card = jump(app, query, *selected);
-            return Some(stack![scrim(t), container(opaque(card)).center_x(Fill).padding(Padding::new(0.0).top(90.0 + lift))].into());
+            return Some(
+                stack![
+                    scrim(t),
+                    container(opaque(card)).center_x(Fill).padding(Padding::new(0.0).top(finder_top(app.window.height) + lift))
+                ]
+                .into(),
+            );
         }
         Overlay::DiskUsage { dir, nodes } => disk_view::sheet(dir, nodes.as_deref()),
         Overlay::Settings { tab } => settings_view::sheet(*tab, app.window),
@@ -1407,7 +1431,7 @@ fn overlay(app: &App) -> Option<Element<'_, Message>> {
                         .padding([7, 14])
                         .on_press(Message::CloseOverlay)
                         .style(theme::ghost),
-                    button(text(action.verb()).size(theme::TEXT_BODY))
+                    button(text(tr(action.verb())).size(theme::TEXT_BODY))
                         .padding([7, 14])
                         .on_press(Message::Confirmed)
                         .style(if action.destroys() { theme::destructive } else { theme::primary }),
@@ -1430,12 +1454,12 @@ fn close_gap<'a>() -> Element<'a, Message> {
 fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
     let n = clashes.len();
     let title = match clashes {
-        [one] => format!("\"{}\" já existe no destino", shorten(&one.name, 40)),
-        _ => format!("{n} itens já existem no destino"),
+        [one] => trf("\"{}\" já existe no destino", &[&shorten(&one.name, 40)]),
+        _ => trf("{} itens já existem no destino", &[&n]),
     };
     let side = |label: &'static str, info: String| {
         row![
-            text(label).size(theme::TEXT_SM).style(theme::ink3).width(58),
+            text(tr(label)).size(theme::TEXT_SM).style(theme::ink3).width(58),
             text(info).size(theme::TEXT_SM).font(theme::MONO).style(theme::ink2)
         ]
         .spacing(6)
@@ -1449,16 +1473,16 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
             let same = c.same().then(|| text(tr("mesmo tamanho e data")).size(theme::TEXT_XS).style(theme::ink3));
             column![
                 row![text(shorten(&c.name, 52)).size(theme::TEXT_BODY), same].spacing(8).align_y(Alignment::Center),
-                side("Origem", crate::clash::describe(&c.source, newer)),
-                side("Destino", crate::clash::describe(&c.dest, older)),
+                side("De", crate::clash::describe(&c.source, newer)),
+                side("Para", crate::clash::describe(&c.dest, older)),
             ]
             .spacing(1)
             .into()
         })
         .collect();
-    let more = (n > 4).then(|| text(format!("… e mais {}", n - 4)).size(theme::TEXT_SM).style(theme::ink3));
+    let more = (n > 4).then(|| text(trf("… e mais {}", &[&(n - 4)])).size(theme::TEXT_SM).style(theme::ink3));
     let choice = |label: &'static str, key: &'static str, msg: Message| {
-        button(row![kbd(key.to_string()), text(label).size(theme::TEXT_BODY)].spacing(8).align_y(Alignment::Center))
+        button(row![kbd(key.to_string()), text(tr(label)).size(theme::TEXT_BODY)].spacing(8).align_y(Alignment::Center))
             .padding([6, 12])
             .on_press(msg)
             .style(theme::ghost)
@@ -1472,12 +1496,18 @@ fn conflict_sheet(clashes: &[crate::clash::Clash]) -> Element<'_, Message> {
             text(tr("Substituir manda o que já existe para a lixeira. Manter os dois cria \"nome (2)\". Só os mais novos substitui onde a origem é mais recente e pula o resto."))
                 .size(theme::TEXT_SM)
                 .style(theme::ink3),
+            // Em alemão e francês as quatro escolhas não cabem numa linha: elas quebram, e o Cancelar fica no canto.
             row![
+                row![
                 choice("Substituir", "S", Message::ResolveConflict(Some(Conflict::Replace))),
                 choice("Pular", "P", Message::ResolveConflict(Some(Conflict::Skip))),
                 choice("Manter os dois", "M", Message::ResolveConflict(Some(Conflict::KeepBoth))),
                 choice("Só os mais novos", "N", Message::KeepNewer),
-                space().width(Fill),
+                ]
+                .spacing(4)
+                .width(Fill)
+                .wrap()
+                .vertical_spacing(4),
                 choice("Cancelar", "Esc", Message::ResolveConflict(None)),
             ]
             .spacing(4)
@@ -1523,15 +1553,14 @@ fn suggestions(app: &App, kind: PromptKind) -> Element<'_, Message> {
 /// Etiqueta que segue o mouse no arraste: quantos itens e o que vai acontecer ao soltar.
 fn drag_ghost(app: &App) -> Option<Element<'_, Message>> {
     let (paths, at, over) = app.dragging()?;
-    let what = if paths.len() == 1 { shorten(&paths[0].file_name()?.to_string_lossy(), 28) } else { format!("{} itens", paths.len()) };
+    let what = if paths.len() == 1 { shorten(&paths[0].file_name()?.to_string_lossy(), 28) } else { crate::i18n::items(paths.len()) };
     let action = match over {
-        Some(dest) if crate::pins::is_drop(dest) => "Fixar na barra lateral".to_string(),
+        Some(dest) if crate::pins::is_drop(dest) => tr("Fixar na barra lateral").to_string(),
         Some(dest) if crate::app::drag_valid(paths, dest) => {
             let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| dest.display().to_string());
-            let verb = if app.drag_copies(paths, dest) { "Copiar para" } else { "Mover para" };
-            format!("{verb} {name}")
+            trf(if app.drag_copies(paths, dest) { "Copiar para {}" } else { "Mover para {}" }, &[&name])
         }
-        _ => "Solte numa pasta".to_string(),
+        _ => tr("Solte numa pasta").to_string(),
     };
     let tag = container(
         column![text(what).size(theme::TEXT_BODY).font(theme::UI_BOLD), text(action).size(theme::TEXT_SM).style(theme::ink2)].spacing(2),
@@ -1543,7 +1572,7 @@ fn drag_ghost(app: &App) -> Option<Element<'_, Message>> {
 
 /// Ajuda e prévia ao vivo da renomeação em lote.
 fn batch_hint<'a>(app: &'a App, value: &str) -> Element<'a, Message> {
-    let help = text("{name} nome · {n} ou {n:3} contador · {ext} extensão · {date} data · {upper} {lower} · antigo => novo")
+    let help = text(tr("{name} nome · {n} ou {n:3} contador · {ext} extensão · {date} data · {upper} {lower} · antigo => novo"))
         .size(theme::TEXT_SM)
         .style(theme::ink3);
     let preview: Element<_> = match app.batch_preview(value) {
@@ -1557,9 +1586,10 @@ fn batch_hint<'a>(app: &'a App, value: &str) -> Element<'a, Message> {
                 .spacing(8)
                 .into()
             });
-            let more = (n > 6).then(|| text(format!("… e mais {}", n - 6)).size(theme::TEXT_SM).style(theme::ink3));
+            let more = (n > 6).then(|| text(trf("… e mais {}", &[&(n - 6)])).size(theme::TEXT_SM).style(theme::ink3));
             column![
-                text(if n == 1 { "1 item muda de nome".to_string() } else { format!("{n} itens mudam de nome") }).size(theme::TEXT_SM),
+                text(if n == 1 { tr("1 item muda de nome").to_string() } else { trf("{} itens mudam de nome", &[&n]) })
+                    .size(theme::TEXT_SM),
                 column(rows).spacing(3),
                 more
             ]
@@ -1577,24 +1607,27 @@ fn scrim<'a>(t: f32) -> Element<'a, Message> {
         .into()
 }
 
-/// Filete entre os arquivos e o painel de detalhes; puxar redimensiona o painel.
-fn details_split<'a>() -> Element<'a, Message> {
-    let line = container(space().width(1).height(Fill))
-        .style(|t: &Theme| iced::widget::container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
-    mouse_area(container(line).center_x(SPLIT_W).height(Fill))
-        .on_press(Message::DetailsResizeStart)
+/// Filete entre dois painéis; puxar redimensiona. A alça tem o vidro dos vizinhos, senão o fundo escuro
+/// da janela aparece dos dois lados do filete e ele vira uma faixa grossa.
+fn split<'a>(on_press: Message) -> Element<'a, Message> {
+    let line = container(space().width(1).height(Fill)).style(theme::split_line);
+    mouse_area(container(line).center_x(SPLIT_W).height(Fill).style(|t| theme::glass(t, false)))
+        .on_press(on_press)
         .interaction(iced::mouse::Interaction::ResizingHorizontally)
         .into()
 }
 
-/// Filete entre a barra lateral e os arquivos; puxar redimensiona a barra.
-fn sidebar_split<'a>() -> Element<'a, Message> {
-    let line = container(space().width(1).height(Fill))
-        .style(|t: &Theme| iced::widget::container::Style { background: Some(theme::tokens(t).stroke.into()), ..Default::default() });
-    mouse_area(container(line).center_x(SPLIT_W).height(Fill))
-        .on_press(Message::SidebarResizeStart)
-        .interaction(iced::mouse::Interaction::ResizingHorizontally)
-        .into()
+/// Distância do topo da paleta e do Ctrl+K: menor em janela baixa, onde cada linha conta.
+fn finder_top(window_h: f32) -> f32 {
+    (window_h * 0.15).clamp(24.0, 90.0)
+}
+
+/// Linhas da paleta e do Ctrl+K que cabem com o campo e o rodapé à mostra (12 numa janela normal).
+fn finder_rows(window_h: f32) -> usize {
+    const ROW: f32 = 36.0;
+    /// Campo, dois filetes, rodapé, espaços entre eles, borda do cartão e um respiro até o fim da janela.
+    const CHROME: f32 = 172.0;
+    (((window_h - finder_top(window_h) - CHROME) / ROW).floor() as usize).clamp(3, 12)
 }
 
 /// Ctrl+K: pastas frequentes, filtradas pelo que se digita.
@@ -1618,7 +1651,8 @@ fn jump<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Messag
         list = list
             .push(container(text(tr("Nenhuma pasta visitada combina ainda")).size(theme::TEXT_BODY).style(theme::ink3)).padding([8, 12]));
     }
-    for (i, dir) in items.into_iter().enumerate() {
+    let rows = finder_rows(app.window.height);
+    for (i, dir) in items.into_iter().enumerate().skip(selected.saturating_sub(rows - 1)).take(rows) {
         let active = i == selected;
         let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| dir.to_string_lossy().into_owned());
         let parent = dir.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
@@ -1661,8 +1695,9 @@ fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Mes
     let input =
         stack![input, container(icon(Icon::Bolt, 18.0, theme::now().hues.ice)).padding(Padding::new(0.0).left(14.0)).center_y(Fill)];
     let mut list = Column::new().spacing(2);
-    let start = selected.saturating_sub(11);
-    for (i, cmd) in app.palette_view().into_iter().enumerate().skip(start).take(12) {
+    let rows = finder_rows(app.window.height);
+    let start = selected.saturating_sub(rows - 1);
+    for (i, cmd) in app.palette_view().into_iter().enumerate().skip(start).take(rows) {
         let active = i == selected;
         let sc = cmd.shortcut();
         let mut line = row![text(cmd.label()).size(theme::TEXT_BODY).width(Fill)].align_y(Alignment::Center);
@@ -1693,7 +1728,8 @@ fn palette<'a>(app: &'a App, query: &'a str, selected: usize) -> Element<'a, Mes
 fn preview<'a>(app: &'a App, path: &'a Path, content: Option<&'a Preview>, raw: bool) -> Element<'a, Message> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let max_h = (app.window.height - 160.0).max(200.0);
-    let max_w = (app.window.width - 160.0).clamp(300.0, 1400.0);
+    // margem de 80 px de cada lado, ou só a do modal (40 px) em janela estreita
+    let max_w = (app.window.width - 160.0).max((app.window.width - 80.0).min(640.0)).clamp(300.0, 1400.0);
     // cabeçalho de duas linhas, rodapé de atalhos e os respiros entre eles
     let chrome_h = 112.0;
     // janela baixa demais: a tira roubaria o espaço da própria prévia
@@ -1920,7 +1956,7 @@ fn shorten(s: &str, max: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{fit, middle_ellipsis, stem};
+    use super::{finder_rows, finder_top, fit, middle_ellipsis, stem};
 
     #[test]
     fn barra_estreita_tira_o_que_nao_cabe_sem_empurrar_o_resto() {
@@ -1928,6 +1964,15 @@ mod tests {
         assert_eq!(fit(200.0, [Some(100.0), Some(150.0), None, Some(60.0)]), [true, false, false, true]);
         assert_eq!(fit(0.0, [Some(1.0)]), [false]);
         assert_eq!(fit(108.0, [Some(100.0)]), [true]);
+    }
+
+    /// Numa tela baixa a lista passava do fim da janela: as setas marcavam um comando que ninguém via.
+    #[test]
+    fn paleta_cabe_em_janela_baixa_e_mostra_doze_linhas_nas_normais() {
+        for h in [420.0, 480.0, 512.0, 600.0, 768.0] {
+            assert!(finder_top(h) + 172.0 + finder_rows(h) as f32 * 36.0 <= h, "{h}");
+        }
+        assert_eq!(finder_rows(840.0), 12);
     }
 
     #[test]

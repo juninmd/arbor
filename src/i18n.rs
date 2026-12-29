@@ -99,12 +99,17 @@ pub fn detect(env: &str) -> Lang {
 }
 
 fn system() -> Lang {
+    // Os testes conferem os textos em português: o idioma da máquina (no GitHub, `C.UTF-8` vira inglês) não pode entrar.
+    if cfg!(test) {
+        return Lang::Pt;
+    }
     let env = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).unwrap_or_default();
     detect(&env)
 }
 
 /// Idioma escolhido (configuração `lang`); sem escolha ou em `auto`, o do sistema.
 pub fn init() {
+    arbor_core::msg::set_translator(tr);
     apply(&crate::session::setting(SETTING).unwrap_or_default());
 }
 
@@ -150,6 +155,25 @@ pub fn tr(pt: &str) -> &str {
     }
 }
 
+/// Frase com lacunas `{}` no idioma atual: `trf("Não abriu {}: {}", &[&nome, &erro])`.
+pub fn trf(pt: &str, args: &[&dyn std::fmt::Display]) -> String {
+    arbor_core::msg::fill(tr(pt), args)
+}
+
+/// "1 item" ou "1.234 itens" no idioma atual.
+pub fn items(n: usize) -> String {
+    count(n, "1 item", "{} itens")
+}
+
+/// A frase do singular ou, com o número na lacuna, a do plural.
+pub fn count(n: usize, one: &str, many: &str) -> String {
+    if n == 1 {
+        tr(one).to_string()
+    } else {
+        trf(many, &[&arbor_core::human_count(n)])
+    }
+}
+
 #[cfg(test)]
 pub fn translated(pt: &str) -> bool {
     CATALOGS.iter().flatten().all(|c| c.contains_key(pt))
@@ -184,8 +208,11 @@ mod tests {
                 assert_eq!(k.matches('\n').count(), v.matches('\n').count(), "quebras de linha diferentes em {k:?} ({lang:?})");
             }
         }
-        // "1 item" é igual nos dois idiomas
-        assert!(en::TABLE.iter().all(|(k, v)| k != v || *k == "1 item"), "texto em inglês igual ao português: falta traduzir");
+        // "1 item" e "Total" são iguais nos dois idiomas
+        assert!(
+            en::TABLE.iter().all(|(k, v)| k != v || matches!(*k, "1 item" | "Total")),
+            "texto em inglês igual ao português: falta traduzir"
+        );
     }
 
     #[test]
@@ -260,18 +287,22 @@ mod tests {
     fn todo_tr_do_codigo_esta_no_catalogo() {
         let known: HashSet<&str> = keys(en::TABLE).into_iter().collect();
         let mut missing = vec![];
-        let mut stack = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut stack = vec![root.join("src"), root.join("crates/arbor-core/src")];
         while let Some(dir) = stack.pop() {
             for e in std::fs::read_dir(dir).unwrap().flatten() {
                 let p = e.path();
                 if p.is_dir() {
                     stack.push(p);
-                } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("i18n.rs") {
+                } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("i18n.rs") && !p.ends_with("msg.rs") {
                     let text = std::fs::read_to_string(&p).unwrap();
-                    for (i, _) in text.match_indices("tr(\"") {
-                        let ident = text[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_');
-                        if !ident {
-                            let key = literal(&text[i + 4..]);
+                    let text = text.split("#[cfg(test)]\nmod tests").next().unwrap_or_default();
+                    // `notify` traduz sozinho o aviso fixo; os outros são as portas de entrada do catálogo.
+                    for call in ["tr(", "trf(", "msg::t(", "msg::f(", "notify("] {
+                        for (i, _) in text.match_indices(call) {
+                            let ident = text[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_');
+                            let Some(rest) = text[i + call.len()..].trim_start().strip_prefix('"').filter(|_| !ident) else { continue };
+                            let key = literal(rest);
                             if !known.contains(key.as_str()) {
                                 missing.push(format!("{}: {key:?}", p.display()));
                             }
@@ -281,6 +312,37 @@ mod tests {
             }
         }
         assert!(missing.is_empty(), "tr() sem tradução: {missing:#?}");
+    }
+
+    /// Frases escolhidas por um `if` (singular ou plural), que a busca por literais acima não enxerga.
+    #[test]
+    fn frases_no_singular_e_no_plural_estao_no_catalogo() {
+        let mut pairs = vec![
+            ("{} excluído da Lixeira", "{} excluídos da Lixeira"),
+            ("{} excluído permanentemente", "{} excluídos permanentemente"),
+            ("1 item", "{} itens"),
+            ("1 arquivo", "{} arquivos"),
+            ("Copiar para {}", "Mover para {}"),
+        ];
+        pairs.extend([
+            ("{} copiado", "{} copiados"),
+            ("{} movido", "{} movidos"),
+            ("{} recortado", "{} recortados"),
+            ("{} restaurado", "{} restaurados"),
+        ]);
+        for (one, many) in pairs {
+            assert!(translated(one) && translated(many), "{one:?} ou {many:?} sem tradução");
+        }
+    }
+
+    /// O que o núcleo escreve sai no idioma do app, com nomes de arquivo intactos.
+    #[test]
+    fn frase_com_lacunas_e_traduzida_e_preserva_o_nome() {
+        let of = |t: Table, k: &str| t.iter().find(|(pt, _)| *pt == k).map(|p| p.1).unwrap();
+        let key = "Copiando {} para {}";
+        assert_eq!(arbor_core::msg::fill(of(en::TABLE, key), &[&"Lixeira {}.txt", &"docs"]), "Copying Lixeira {}.txt to docs");
+        assert_eq!(arbor_core::msg::fill(of(de::TABLE, key), &[&"a.txt", &"docs"]), "a.txt wird nach docs kopiert");
+        assert_eq!((items(1), items(1234)), ("1 item".to_string(), "1.234 itens".to_string()));
     }
 
     #[test]

@@ -75,18 +75,18 @@ impl Op {
     }
 
     pub fn label(&self) -> String {
-        let n = |v: &Vec<PathBuf>| if v.len() == 1 { name(&v[0]) } else { format!("{} itens", v.len()) };
+        let n = |v: &Vec<PathBuf>| if v.len() == 1 { name(&v[0]) } else { count(v.len()) };
         match self {
-            Op::Copy { sources, dest, .. } => format!("Copiando {} para {}", n(sources), name(dest)),
-            Op::Move { sources, dest, .. } => format!("Movendo {} para {}", n(sources), name(dest)),
-            Op::Trash { paths } => format!("Enviando {} para a lixeira", n(paths)),
-            Op::Rename { from, .. } => format!("Renomeando {}", name(from)),
-            Op::RenameMany { pairs } => format!("Renomeando {}", count(pairs.len())),
-            Op::Mkdir { path } => format!("Criando {}", name(path)),
-            Op::Extract { archive, .. } => format!("Extraindo {}", name(archive)),
-            Op::Compress { dest, .. } => format!("Compactando {}", name(dest)),
-            Op::Resume { .. } => "Retomando a cópia interrompida".into(),
-            Op::Undo(_) => "Desfazendo".into(),
+            Op::Copy { sources, dest, .. } => crate::msg::f("Copiando {} para {}", &[&n(sources), &name(dest)]),
+            Op::Move { sources, dest, .. } => crate::msg::f("Movendo {} para {}", &[&n(sources), &name(dest)]),
+            Op::Trash { paths } => crate::msg::f("Enviando {} para a lixeira", &[&n(paths)]),
+            Op::Rename { from, .. } => crate::msg::f("Renomeando {}", &[&name(from)]),
+            Op::RenameMany { pairs } => crate::msg::f("Renomeando {}", &[&count(pairs.len())]),
+            Op::Mkdir { path } => crate::msg::f("Criando {}", &[&name(path)]),
+            Op::Extract { archive, .. } => crate::msg::f("Extraindo {}", &[&name(archive)]),
+            Op::Compress { dest, .. } => crate::msg::f("Compactando {}", &[&name(dest)]),
+            Op::Resume { .. } => crate::msg::t("Retomando a cópia interrompida").into(),
+            Op::Undo(_) => crate::msg::t("Desfazendo").into(),
         }
     }
 }
@@ -199,7 +199,7 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
                 }
                 Ok(())
             })();
-            let out = finish(result, created.len(), "copiado", Undo::Created(created.clone()), created);
+            let out = finish(result, created.len(), ("{} copiado", "{} copiados"), Undo::Created(created.clone()), created);
             with_skipped(out, skipped)
         }
         Op::Move { sources, dest, conflict } => {
@@ -222,7 +222,7 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
                 Ok(())
             })();
             let created = moved.iter().map(|(_, to)| to.clone()).collect();
-            let out = finish(result, moved.len(), "movido", Undo::Moved(moved), created);
+            let out = finish(result, moved.len(), ("{} movido", "{} movidos"), Undo::Moved(moved), created);
             with_skipped(out, skipped)
         }
         Op::Trash { paths } => {
@@ -232,25 +232,26 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
                 }
                 // Diz quem está segurando, se for isso (a lixeira não devolve o código do sistema).
                 match paths.iter().map(|p| (p, crate::lockers::who_uses(p))).find(|(_, w)| !w.is_empty()) {
-                    Some((p, who)) => {
-                        io::Error::other(format!("{} está em uso por {}. Feche e tente de novo.", name(p), crate::lockers::describe(&who)))
-                    }
+                    Some((p, who)) => io::Error::other(crate::msg::f(
+                        "{} está em uso por {}. Feche e tente de novo.",
+                        &[&name(p), &crate::lockers::describe(&who)],
+                    )),
                     None => trash_error(e),
                 }
             })?;
             Ok(Outcome {
-                summary: format!("{} na lixeira. Ctrl+Z desfaz.", count(paths.len())),
+                summary: crate::msg::f("{} na lixeira. Ctrl+Z desfaz.", &[&count(paths.len())]),
                 undo: Some(Undo::Trashed(paths)),
                 created: vec![],
             })
         }
         Op::Rename { from, to } => {
             if fs::symlink_metadata(&to).is_ok() && !same_file_ignoring_case(&to, &from) {
-                return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} já existe", name(&to))));
+                return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::msg::f("{} já existe", &[&name(&to)])));
             }
             fs::rename(&from, &to).map_err(|e| crate::lockers::explain(e, &from))?;
             Ok(Outcome {
-                summary: format!("Renomeado para {}", name(&to)),
+                summary: crate::msg::f("Renomeado para {}", &[&name(&to)]),
                 undo: Some(Undo::Moved(vec![(from, to.clone())])),
                 created: vec![to],
             })
@@ -259,7 +260,7 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
             rename_all(&pairs, ctx)?;
             let created = pairs.iter().map(|(_, to)| to.clone()).collect();
             Ok(Outcome {
-                summary: format!("{} renomeado(s). Ctrl+Z desfaz.", count(pairs.len())),
+                summary: crate::msg::f("{} renomeado(s). Ctrl+Z desfaz.", &[&count(pairs.len())]),
                 undo: Some(Undo::Renamed(pairs)),
                 created,
             })
@@ -267,7 +268,7 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
         Op::Mkdir { path } => {
             fs::create_dir(&path)?;
             Ok(Outcome {
-                summary: format!("Pasta {} criada", name(&path)),
+                summary: crate::msg::f("Pasta {} criada", &[&name(&path)]),
                 undo: Some(Undo::Created(vec![path.clone()])),
                 created: vec![path],
             })
@@ -287,7 +288,7 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
                     let n = created.len();
                     let created = if fresh { vec![dest] } else { created };
                     Ok(Outcome {
-                        summary: format!("{} extraído(s) de {}", count(n), name(&archive)),
+                        summary: crate::msg::f("{} extraído(s) de {}", &[&count(n), &name(&archive)]),
                         undo: Some(Undo::Created(created.clone())),
                         created,
                     })
@@ -307,11 +308,15 @@ pub fn run(op: Op, ctx: &mut Ctx) -> io::Result<Outcome> {
                 ctx.advance(done, &dest);
                 !ctx.cancelled()
             })?;
-            Ok(Outcome { summary: format!("{} criado", name(&dest)), undo: Some(Undo::Created(vec![dest.clone()])), created: vec![dest] })
+            Ok(Outcome {
+                summary: crate::msg::f("{} criado", &[&name(&dest)]),
+                undo: Some(Undo::Created(vec![dest.clone()])),
+                created: vec![dest],
+            })
         }
         Op::Resume { journal } => {
             let n = crate::transfer::resume(&journal, ctx)?;
-            Ok(Outcome { summary: format!("Cópia retomada: {} copiado(s)", count(n)), undo: None, created: vec![] })
+            Ok(Outcome { summary: crate::msg::f("Cópia retomada: {} copiado(s)", &[&count(n)]), undo: None, created: vec![] })
         }
         Op::Undo(undo) => run_undo(undo, ctx),
     }
@@ -373,7 +378,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
 fn with_skipped(out: io::Result<Outcome>, skipped: usize) -> io::Result<Outcome> {
     out.map(|mut o| {
         if skipped > 0 {
-            o.summary.push_str(&format!(" ({} pulado(s))", skipped));
+            o.summary.push_str(&crate::msg::f(" ({} pulado(s))", &[&skipped]));
         }
         o
     })
@@ -386,22 +391,22 @@ pub fn conflicts(sources: &[PathBuf], dest: &Path) -> Vec<String> {
 
 fn count(n: usize) -> String {
     if n == 1 {
-        "1 item".into()
+        crate::msg::t("1 item").into()
     } else {
-        format!("{n} itens")
+        crate::msg::f("{} itens", &[&n])
     }
 }
 
 /// Mesmo cancelada ou com erro no meio, a parte que deu certo continua desfazível.
-fn finish(result: io::Result<()>, n: usize, verb: &str, undo: Undo, created: Vec<PathBuf>) -> io::Result<Outcome> {
-    let plural = if n == 1 { verb.to_string() } else { format!("{verb}s") };
+fn finish(result: io::Result<()>, n: usize, (one, many): (&str, &str), undo: Undo, created: Vec<PathBuf>) -> io::Result<Outcome> {
+    let what = crate::msg::f(if n == 1 { one } else { many }, &[&count(n)]);
     let undo = if n > 0 { Some(undo) } else { None };
     match result {
-        Ok(()) => Ok(Outcome { summary: format!("{} {plural}", count(n)), undo, created }),
+        Ok(()) => Ok(Outcome { summary: what, undo, created }),
         Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-            Ok(Outcome { summary: format!("Cancelado: {} {plural} antes de parar", count(n)), undo, created })
+            Ok(Outcome { summary: crate::msg::f("Cancelado: {} antes de parar", &[&what]), undo, created })
         }
-        Err(e) if n > 0 => Ok(Outcome { summary: format!("Parou com erro depois de {} {plural}: {e}", count(n)), undo, created }),
+        Err(e) if n > 0 => Ok(Outcome { summary: crate::msg::f("Parou com erro depois de {}: {}", &[&what, &e]), undo, created }),
         Err(e) => Err(e),
     }
 }
@@ -418,25 +423,28 @@ fn run_undo(undo: Undo, ctx: &mut Ctx) -> io::Result<Outcome> {
             if !existing.is_empty() {
                 trash::delete_all(&existing).map_err(trash_error)?;
             }
-            Ok(Outcome { summary: format!("Desfeito: {} na lixeira", count(existing.len())), undo: None, created: vec![] })
+            Ok(Outcome { summary: crate::msg::f("Desfeito: {} na lixeira", &[&count(existing.len())]), undo: None, created: vec![] })
         }
         Undo::Moved(pairs) => {
             let mut back = Vec::new();
             for (from, to) in pairs.iter().rev() {
                 if fs::symlink_metadata(from).is_ok() && !same_file_ignoring_case(from, to) {
-                    return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} já existe no lugar original", name(from))));
+                    return Err(io::Error::new(
+                        io::ErrorKind::AlreadyExists,
+                        crate::msg::f("{} já existe no lugar original", &[&name(from)]),
+                    ));
                 }
                 move_item(to, from, ctx)?;
                 back.push(from.clone());
             }
-            Ok(Outcome { summary: format!("Desfeito: {} de volta", count(back.len())), undo: None, created: back })
+            Ok(Outcome { summary: crate::msg::f("Desfeito: {} de volta", &[&count(back.len())]), undo: None, created: back })
         }
         Undo::Trashed(paths) => restore(paths),
         Undo::Renamed(pairs) => {
             let back: Vec<_> = pairs.into_iter().map(|(from, to)| (to, from)).collect();
             rename_all(&back, ctx)?;
             let created = back.iter().map(|(_, to)| to.clone()).collect();
-            Ok(Outcome { summary: format!("Desfeito: {} com o nome antigo", count(back.len())), undo: None, created })
+            Ok(Outcome { summary: crate::msg::f("Desfeito: {} com o nome antigo", &[&count(back.len())]), undo: None, created })
         }
     }
 }
@@ -471,7 +479,7 @@ fn rename_all(pairs: &[(PathBuf, PathBuf)], ctx: &mut Ctx) -> io::Result<()> {
     let result = (|| {
         for ((_, to), tmp) in pairs.iter().zip(&temps) {
             if fs::symlink_metadata(to).is_ok() {
-                return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} já existe", name(to))));
+                return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::msg::f("{} já existe", &[&name(to)])));
             }
             fs::rename(tmp, to)?;
             done += 1;
@@ -500,7 +508,7 @@ fn with_leftovers(e: io::Error, stuck: &[PathBuf]) -> io::Error {
         return e;
     }
     let list = stuck.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ");
-    io::Error::new(e.kind(), format!("{e}; a reversão falhou em {} item(ns), que ficaram em: {list}", stuck.len()))
+    io::Error::new(e.kind(), crate::msg::f("{}; a reversão falhou em {} item(ns), que ficaram em: {}", &[&e, &stuck.len(), &list]))
 }
 
 #[cfg(any(windows, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
@@ -515,12 +523,14 @@ fn restore(paths: Vec<PathBuf>) -> io::Result<Outcome> {
     }
     let n = wanted.len();
     trash::os_limited::restore_all(wanted).map_err(|e| io::Error::other(e.to_string()))?;
-    Ok(Outcome { summary: format!("Desfeito: {} restaurado(s) da lixeira", count(n)), undo: None, created: paths })
+    Ok(Outcome { summary: crate::msg::f("Desfeito: {} restaurado(s) da lixeira", &[&count(n)]), undo: None, created: paths })
 }
 
 #[cfg(not(any(windows, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))))]
 fn restore(_paths: Vec<PathBuf>) -> io::Result<Outcome> {
-    Err(io::Error::other("restaurar da lixeira ainda não é suportado no macOS; use \"Colocar de volta\" no Finder"))
+    Err(io::Error::other(
+        crate::msg::t("restaurar da lixeira ainda não é suportado no macOS; use \"Colocar de volta\" no Finder").to_string(),
+    ))
 }
 
 /// `existing` só "existe" porque o disco ignora maiúsculas e ele é o próprio `other` (renomear `a` para `A`
@@ -536,7 +546,7 @@ fn has_entry_spelled(p: &Path) -> bool {
 
 fn check_not_inside(src: &Path, dest: &Path) -> io::Result<()> {
     if src.is_dir() && dest.starts_with(src) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("não dá para colocar {} dentro dela mesma", name(src))));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, crate::msg::f("não dá para colocar {} dentro dela mesma", &[&name(src)])));
     }
     Ok(())
 }

@@ -1,6 +1,7 @@
 //! Estado e lógica do app (o `update` do iced). A interface fica em `view.rs`.
 
 use crate::commands::{self, Cmd};
+use crate::i18n::{tr, trf};
 mod address;
 mod cards;
 mod compare_dirs;
@@ -256,7 +257,16 @@ impl Pane {
     }
 }
 
+/// Números da barra que dependem da pasta inteira (ver `Tab::retally`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Tally {
+    pub selected_bytes: u64,
+    /// Itens ocultos; só contado com filtro digitado, o único lugar que o usa.
+    pub hidden: usize,
+}
+
 pub struct Tab {
+    pub tally: Tally,
     pub id: u64,
     pub path: PathBuf,
     /// Snapshot imutável vindo da listagem; só é copiado se a ordenação mudar enquanto ainda é compartilhado.
@@ -339,6 +349,7 @@ impl Tab {
             forward: vec![],
             scroll_y: 0.0,
             viewport_h: 600.0,
+            tally: Tally::default(),
             grid: false,
             focus_on_load: vec![],
             search: None,
@@ -363,7 +374,7 @@ impl Tab {
             return crate::i18n::tr("Computador: {}").replace("{}", q);
         }
         if flat::is_shelf(&self.search) {
-            return crate::i18n::tr("Cesta").into();
+            return tr("Cesta").into();
         }
         if flat::is_dupes(&self.search) {
             return crate::i18n::tr("Duplicados: {}").replace("{}", &ops::name(&self.path));
@@ -494,6 +505,45 @@ impl Tab {
 
     fn position(&self, path: &Path) -> Option<usize> {
         self.view.iter().position(|&i| self.entries[i].path == path)
+    }
+
+    /// Quais de `wanted` estão na lista e a posição do primeiro deles. Uma passada só: colar milhares de arquivos numa
+    /// pasta grande com `position` para cada um travava a interface.
+    fn locate(&self, wanted: &[PathBuf]) -> Option<(usize, HashSet<PathBuf>)> {
+        let order: HashMap<&Path, usize> = wanted.iter().enumerate().map(|(i, p)| (p.as_path(), i)).collect();
+        let mut first: Option<(usize, usize)> = None;
+        let mut found = HashSet::new();
+        for (at, &i) in self.view.iter().enumerate() {
+            let path = &self.entries[i].path;
+            if let Some(&rank) = order.get(path.as_path()) {
+                found.insert(path.clone());
+                first = first.min(Some((rank, at))).or(Some((rank, at)));
+            }
+        }
+        first.map(|(_, at)| (at, found))
+    }
+
+    /// Soma da seleção e total de ocultos para a barra; a interface lê o resultado em vez de varrer a pasta a cada quadro.
+    fn retally(&mut self) {
+        let mut left = self.selected.len();
+        let mut selected_bytes = 0;
+        // o item sob o cursor quase sempre é toda a seleção: nem precisa procurar
+        match self.current() {
+            Some(e) if left == 1 && self.selected.contains(&e.path) => selected_bytes = e.size,
+            _ => {
+                for e in self.entries.iter() {
+                    if left == 0 {
+                        break;
+                    }
+                    if self.selected.contains(&e.path) {
+                        selected_bytes += e.size;
+                        left -= 1;
+                    }
+                }
+            }
+        }
+        let hidden = if self.filter.is_empty() { 0 } else { self.entries.iter().filter(|e| e.hidden).count() };
+        self.tally = Tally { selected_bytes, hidden };
     }
 }
 
@@ -804,6 +854,11 @@ pub enum Message {
     Scrolled {
         tab: u64,
         viewport: Viewport,
+    },
+    /// Tamanho da área da lista. O `Scrolled` só chega quando há o que rolar.
+    ListSized {
+        tab: u64,
+        size: Size,
     },
     Navigate(PathBuf),
     NavigateIn {
@@ -1125,6 +1180,7 @@ impl App {
         }
         let tasks = Task::batch([
             window::oldest().and_then(|id| window::run(id, crate::glass::apply)).map(Message::Glass),
+            fit_monitor(),
             lists,
             scan_drives(),
             if update::auto_enabled() {
@@ -1135,9 +1191,9 @@ impl App {
         ]);
         let resume = match crate::copy_opts::interrupted() {
             Some((_, n)) => app.notify(
-                format!(
+                trf(
                     "Uma cópia foi interrompida (faltam {}). Paleta: \"Retomar cópia interrompida\"",
-                    arbor_core::count_of(n, "arquivo", "arquivos")
+                    &[&crate::i18n::count(n, "1 arquivo", "{} arquivos")],
                 ),
                 false,
             ),
@@ -1193,7 +1249,7 @@ impl App {
         self.refresh_aurora();
         match crate::palettes::save(p) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou o tema: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou o tema: {}", &[&e]), true),
         }
     }
 
@@ -1231,6 +1287,12 @@ impl App {
         }
     }
 
+    /// Barra lateral mais o filete ou a alça que a separa dos arquivos.
+    pub fn side_total(&self) -> f32 {
+        let divider = if self.vertical_tabs && self.sidebar_hide { 1.0 } else { crate::view::SPLIT_W };
+        self.side_w() + divider
+    }
+
     /// Largura da barra lateral aberta: respeita o tamanho ajustado pelo usuário e cabe na janela.
     pub fn open_side_w(&self) -> f32 {
         if self.window.width < COMPACT_W {
@@ -1254,7 +1316,7 @@ impl App {
         // Painel de detalhes aberto tira largura da grade; sem isso a última coluna sai cortada.
         let details = if self.details_on { self.details_w + crate::view::SPLIT_W } else { 0.0 };
         // painéis encostados (filete de 1 px entre eles) e o recuo da grade
-        (self.window.width - self.side_w() - 1.0 - details - (panes - 1.0)) / panes - 20.0
+        (self.window.width - self.side_total() - details - (panes - 1.0)) / panes - 20.0
     }
 
     pub fn mode(&self) -> &'static crate::view_modes::Mode {
@@ -1263,7 +1325,7 @@ impl App {
 
     pub fn cell_w(&self) -> f32 {
         if self.mode().shape == crate::view_modes::Shape::Content {
-            return self.grid_width().max(200.0);
+            return self.grid_width().clamp(200.0, crate::columns::LIST_MAX);
         }
         self.mode().w
     }
@@ -1328,7 +1390,9 @@ impl App {
                 pointer::track(&event);
                 pointer::armed().then_some(Message::PointerMoved(position))
             }
-            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) if pointer::armed() => Some(Message::PointerUp),
+            // Sempre, mesmo sem gesto armado: num toque rápido o soltar chega antes de o apertar ser tratado. Perdê-lo
+            // deixava o gesto preso, e o próximo movimento arrastava o arquivo sem botão nenhum apertado.
+            Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => Some(Message::PointerUp),
             Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Right)) if pointer::armed() => {
                 Some(Message::PointerUpRight)
             }
@@ -1568,7 +1632,7 @@ impl App {
                     home::save(&self.recent);
                     Task::none()
                 }
-                Err(e) => self.notify(format!("Não abriu {}: {e}", entry.name), true),
+                Err(e) => self.notify(trf("Não abriu {}: {}", &[&entry.name, &e]), true),
             }
         }
     }
@@ -1587,6 +1651,9 @@ impl App {
         // "Este Computador" chega já agrupado (pastas, depois discos); só reordena se pedirem.
         let sort = tab.sort;
         let grouped = computer::is(&tab.path) || home::is(&tab.path);
+        // Sem isto o cursor acompanhava o primeiro arquivo do trecho inicial (a ordem do disco) até onde a ordenação o
+        // levasse: abrir uma pasta grande marcava um item qualquer, às vezes fora da tela.
+        let untouched = !tab.refreshing && tab.cursor == 0 && tab.selected.is_empty();
         tab.kids = false; // o snapshot novo traz só os itens desta pasta; `reopen_expanded` relê as abertas
         tab.edit_entries(show_hidden, |entries| {
             *entries = snap.entries;
@@ -1594,6 +1661,9 @@ impl App {
                 sort_entries(Arc::<Vec<Entry>>::make_mut(entries), sort);
             }
         });
+        if untouched {
+            tab.cursor = 0;
+        }
         let complete = snap.complete;
         if complete {
             if !tab.refreshing && snap.error.is_none() {
@@ -1617,10 +1687,10 @@ impl App {
         let mut task = Task::none();
         if !tab.focus_on_load.is_empty() {
             let wanted = tab.focus_on_load.clone();
-            if let Some(first) = wanted.iter().find_map(|p| tab.position(p)) {
+            if let Some((first, found)) = tab.locate(&wanted) {
                 tab.cursor = first;
                 tab.anchor = first;
-                tab.selected = wanted.iter().filter(|p| tab.position(p).is_some()).cloned().collect();
+                tab.selected = found;
                 if !tab.loading || tab.selected.len() == wanted.len() {
                     tab.focus_on_load.clear();
                 }
@@ -1889,7 +1959,9 @@ impl App {
     fn notify(&mut self, text: impl Into<String>, error: bool) -> Task<Message> {
         self.next_toast += 1;
         let id = self.next_toast;
-        self.toast = Some(Toast { id, text: text.into(), error });
+        // Aviso fixo chega em português; o que tem lacuna já veio traduzido por `trf` e passa direto.
+        let text = text.into();
+        self.toast = Some(Toast { id, text: tr(&text).to_string(), error });
         Task::perform(tokio::time::sleep(Duration::from_secs(if error { 7 } else { 4 })), move |_| Message::ToastExpired(id))
     }
 
@@ -1934,14 +2006,15 @@ impl App {
         // No Linux e no macOS o recorte fica marcado só aqui; no Windows o Explorer também o respeita.
         let shared = self.sysclip.set_files(&items, cut).is_ok();
         self.clip = Some((cut, items));
-        let verb = match (cut, n == 1) {
-            (true, true) => "recortado",
-            (true, false) => "recortados",
-            (false, true) => "copiado",
-            (false, false) => "copiados",
+        let done = match (cut, n == 1) {
+            (true, true) => "{} recortado",
+            (true, false) => "{} recortados",
+            (false, true) => "{} copiado",
+            (false, false) => "{} copiados",
         };
-        let only_here = if shared { "" } else { " (só no arbor: a área do sistema não respondeu)" };
-        self.notify(format!("{} {verb}. {} cola.{only_here}", arbor_core::count_of(n, "item", "itens"), Cmd::Paste.shortcut()), !shared)
+        let only_here = if shared { "" } else { tr(" (só no arbor: a área do sistema não respondeu)") };
+        let text = trf("{}. {} cola.", &[&trf(done, &[&crate::i18n::items(n)]), &Cmd::Paste.shortcut()]);
+        self.notify(text + only_here, !shared)
     }
 
     /// A pasta atual é o interior de um compactado: (compactado, caminho interno).
@@ -1974,8 +2047,7 @@ impl App {
                     if items.is_empty() {
                         return Task::none();
                     }
-                    let wait =
-                        self.notify(format!("Preparando {} para copiar…", arbor_core::count_of(items.len(), "item", "itens")), false);
+                    let wait = self.notify(trf("Preparando {} para copiar…", &[&crate::i18n::items(items.len())]), false);
                     let extract = Task::perform(
                         async move {
                             tokio::task::spawn_blocking(move || {
@@ -2004,7 +2076,7 @@ impl App {
         let writes_here =
             matches!(cmd, Cmd::Paste | Cmd::Trash | Cmd::Rename | Cmd::NewFolder | Cmd::NewTextFile | Cmd::Cut | Cmd::MoveToOther);
         if (here && writes_here) || (there && matches!(cmd, Cmd::CopyToOther | Cmd::MoveToOther)) {
-            return self.notify(format!("{} não aceita essa operação; abra uma pasta", computer::TITLE), true);
+            return self.notify(trf("{} não aceita essa operação; abra uma pasta", &[&tr(computer::TITLE)]), true);
         }
         match cmd {
             Cmd::Extract => {
@@ -2091,9 +2163,9 @@ impl App {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
                 match pins::save(pins::file().as_deref(), &self.pins) {
                     Ok(()) => {
-                        self.notify(if pinned { format!("{name} fixada na barra lateral") } else { format!("{name} desafixada") }, false)
+                        self.notify(if pinned { trf("{} fixada na barra lateral", &[&name]) } else { format!("{name} desafixada") }, false)
                     }
-                    Err(e) => self.notify(format!("Não salvou as pastas fixadas: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou as pastas fixadas: {}", &[&e]), true),
                 }
             }
             Cmd::Details => {
@@ -2256,7 +2328,7 @@ impl App {
                         self.persist();
                         self.notify(if on { "O arbor vai abrir com estas abas" } else { "O arbor vai abrir do zero" }, false)
                     }
-                    Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
                 }
             }
             Cmd::MoveTabLeft => self.move_active_tab(-1),
@@ -2494,7 +2566,7 @@ impl App {
                 self.vertical_tabs = !self.vertical_tabs;
                 match crate::session::set_setting("vertical_tabs", if self.vertical_tabs { "true" } else { "false" }) {
                     Ok(()) => Task::none(),
-                    Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
                 }
             }
             Cmd::SidebarAutoHide => {
@@ -2502,7 +2574,7 @@ impl App {
                 self.sidebar_hover = false;
                 match crate::session::set_setting("sidebar_autohide", if self.sidebar_hide { "true" } else { "false" }) {
                     Ok(()) => Task::none(),
-                    Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
                 }
             }
             Cmd::CopyPath => {
@@ -2561,7 +2633,7 @@ impl App {
                             if lines.is_empty() {
                                 "Nenhum programa está usando a seleção".to_string()
                             } else {
-                                format!("Em uso por {}", lines.join(" · "))
+                                trf("Em uso por {}", &[&lines.join(" · ")])
                             }
                         })
                         .await
@@ -2594,12 +2666,12 @@ impl App {
                 Ok(on) => {
                     self.notify(if on { "Cópias conferidas byte a byte (mais lento)" } else { "Cópias sem conferência extra" }, false)
                 }
-                Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
             },
             Cmd::CycleCopyLimit => match crate::copy_opts::cycle_limit() {
                 Ok(0) => self.notify("Cópia sem limite de velocidade", false),
-                Ok(mb) => self.notify(format!("Cópia limitada a {mb} MB/s"), false),
-                Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                Ok(mb) => self.notify(trf("Cópia limitada a {} MB/s", &[&mb]), false),
+                Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
             },
             Cmd::ResumeCopy => match crate::copy_opts::interrupted() {
                 Some((journal, _)) => self.start(Op::Resume { journal }),
@@ -2609,7 +2681,7 @@ impl App {
                 let on = !update::auto_enabled();
                 match update::set_auto_enabled(on) {
                     Ok(()) => self.notify(if on { "Atualização automática ligada" } else { "Atualização automática desligada" }, false),
-                    Err(e) => self.notify(format!("Não salvou a preferência: {e}"), true),
+                    Err(e) => self.notify(trf("Não salvou a preferência: {}", &[&e]), true),
                 }
             }
             Cmd::EditKeys => match keymap::ensure_file().and_then(|f| launch::open_default(&f).map(|_| f)) {
@@ -2631,21 +2703,18 @@ impl App {
                     } else if n == 0 {
                         "Nenhum filtro de cor ativo".to_string()
                     } else {
-                        format!("{n} filtros de cor ativos")
+                        trf("{} filtros de cor ativos", &[&n])
                     },
                     false,
                 ),
-                (n, bad) => self.notify(format!("{n} filtros de cor; linhas ignoradas: {}", bad.join(" | ")), true),
+                (n, bad) => self.notify(trf("Filtros de cor: {}; linhas ignoradas: {}", &[&n, &bad.join(" | ")]), true),
             },
             Cmd::ReloadKeys => {
                 let (n, bad) = keymap::reload();
                 if bad.is_empty() {
-                    self.notify(format!("{} ativos", arbor_core::count_of(n, "atalho personalizado", "atalhos personalizados")), false)
+                    self.notify(trf("Atalhos personalizados ativos: {}", &[&n]), false)
                 } else {
-                    self.notify(
-                        format!("{} ativos; linhas ignoradas: {}", arbor_core::count_of(n, "atalho", "atalhos"), bad.join(" | ")),
-                        true,
-                    )
+                    self.notify(trf("Atalhos ativos: {}; linhas ignoradas: {}", &[&n, &bad.join(" | ")]), true)
                 }
             }
             Cmd::Jump => {
@@ -2681,8 +2750,8 @@ impl App {
                     self.update = UpdateState::Available(u);
                     Task::none()
                 }
-                Ok(None) if manual => self.notify(format!("O arbor {} já é a versão mais nova", update::CURRENT), false),
-                Err(e) if manual => self.notify(format!("Atualização: {e}"), true),
+                Ok(None) if manual => self.notify(trf("O arbor {} já é a versão mais nova", &[&update::CURRENT]), false),
+                Err(e) if manual => self.notify(trf("Atualização: {}", &[&e]), true),
                 _ => Task::none(),
             },
             Message::UpdateInstall => {
@@ -2709,7 +2778,7 @@ impl App {
             }
             Message::UpdateProgress(p) => {
                 if let update::Progress::Failed(e) = &p {
-                    let text = format!("A atualização falhou: {e}");
+                    let text = trf("A atualização falhou: {}", &[&e]);
                     self.update = UpdateState::Idle;
                     return self.notify(text, true);
                 }
@@ -2718,7 +2787,7 @@ impl App {
             }
             Message::UpdateRestart => match update::restart() {
                 Ok(()) => iced::exit(),
-                Err(e) => self.notify(format!("Reabra o arbor para usar a versão nova ({e})"), true),
+                Err(e) => self.notify(trf("Reabra o arbor para usar a versão nova ({})", &[&e]), true),
             },
             Message::UpdateDismiss => {
                 if matches!(self.update, UpdateState::Working(update::Progress::Downloading { .. })) {
@@ -2754,7 +2823,7 @@ impl App {
             return Task::none();
         }
         match self.views.set(&path, view) {
-            Err(e) => self.notify(format!("Não salvou a visão da pasta: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou a visão da pasta: {}", &[&e]), true),
             Ok(()) => Task::none(),
         }
     }
@@ -2789,7 +2858,7 @@ impl App {
         }
         match saved_searches::save(saved_searches::file().as_deref(), &self.searches) {
             Ok(()) => self.notify("Busca salva na barra lateral", false),
-            Err(e) => self.notify(format!("Não salvou a busca: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou a busca: {}", &[&e]), true),
         }
     }
 
@@ -2800,7 +2869,7 @@ impl App {
         self.searches.remove(i);
         match saved_searches::save(saved_searches::file().as_deref(), &self.searches) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou as buscas: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou as buscas: {}", &[&e]), true),
         }
     }
 
@@ -2947,7 +3016,7 @@ impl App {
             PromptKind::GlobalSearch => self.start_search(format!("{}{value}", crate::global_search::PREFIX)),
             PromptKind::SelectMask | PromptKind::DeselectMask => self.submit_mask(kind, &value),
             PromptKind::SaveLayout => match crate::layouts::save(&value, &self.session()) {
-                Ok(()) => self.notify(format!("Layout \"{}\" salvo", value.trim()), false),
+                Ok(()) => self.notify(trf("Layout \"{}\" salvo", &[&value.trim()]), false),
                 Err(e) => self.notify(e, true),
             },
             PromptKind::OpenLayout => match crate::layouts::load(&value) {
@@ -3032,7 +3101,7 @@ impl App {
                         Err(e) => self.notify(e, true),
                     }
                 } else {
-                    self.notify(format!("Caminho não encontrado: {}", target.display()), true)
+                    self.notify(trf("Caminho não encontrado: {}", &[&target.display()]), true)
                 }
             }
         }
@@ -3387,8 +3456,30 @@ impl App {
                 | Message::PromptSubmit
                 | Message::PaletteRun(_)
         );
+        // estas chegam às dezenas por segundo e não mexem na seleção nem nos itens
+        let passive = matches!(
+            message,
+            Message::Hover { .. }
+                | Message::Scrolled { .. }
+                | Message::ListSized { .. }
+                | Message::PointerMoved(_)
+                | Message::DragOver(_)
+                | Message::DragLeave { .. }
+                | Message::Thumb { .. }
+                | Message::Extras(_)
+                | Message::Frame(_)
+                | Message::MotionTick
+                | Message::StallTick(_)
+                | Message::Modifiers(_)
+                | Message::MenuHover(_)
+                | Message::SubmenuHover(_)
+                | Message::PaletteHover(_)
+        );
         let before = std::mem::discriminant(&self.overlay);
         let task = self.handle(message);
+        if !passive {
+            self.panes.iter_mut().for_each(|p| p.tab_mut().retally());
+        }
         if structural {
             self.persist();
         }
@@ -3425,7 +3516,7 @@ impl App {
             }
             Message::Resized(size) => {
                 self.window = size;
-                self.details_w = details::clamp_width(self.details_w, size.width);
+                self.details_w = details::clamp_width(self.details_w, size.width, self.side_total());
                 let ids: Vec<u64> = self.panes.iter().map(|p| p.tab().id).collect();
                 let maximized = window::latest().and_then(window::is_maximized).map(Message::Maximized);
                 Task::batch(ids.into_iter().map(|id| self.request_thumbs(id)).chain([maximized]).collect::<Vec<_>>())
@@ -3612,6 +3703,12 @@ impl App {
                     None => Task::none(),
                 }
             }
+            Message::ListSized { tab, size } => {
+                if let Some(t) = self.find_tab(tab) {
+                    t.viewport_h = size.height;
+                }
+                self.request_thumbs(tab)
+            }
             Message::Scrolled { tab, viewport } => {
                 // rolando, o item sob o mouse muda sem que ele se mexa: melhor apagar que realçar o errado
                 self.hover = None;
@@ -3742,7 +3839,7 @@ impl App {
             Message::Ejected(result) => {
                 let note = match result {
                     Ok(()) => self.notify("Pode remover a mídia com segurança", false),
-                    Err(e) => self.notify(format!("Não ejetou: {e}"), true),
+                    Err(e) => self.notify(trf("Não ejetou: {}", &[&e]), true),
                 };
                 Task::batch([note, scan_drives()])
             }
@@ -3772,7 +3869,7 @@ impl App {
             },
             Message::Created(result) => match result {
                 Ok(_) => Task::none(),
-                Err(e) => self.notify(format!("Não criou o arquivo: {e}"), true),
+                Err(e) => self.notify(trf("Não criou o arquivo: {}", &[&e]), true),
             },
             Message::PressItem { tab, index } => self.press_item(tab, index),
             Message::PressEmpty(tab) => self.press_empty(tab),
@@ -3894,7 +3991,7 @@ impl App {
                 // o documento não é confiável: só endereços de rede e e-mail, nunca arquivos ou programas
                 if ["https://", "http://", "mailto:"].iter().any(|p| url.starts_with(p)) {
                     if let Err(e) = open::that_detached(&url) {
-                        return self.notify(format!("Não abriu o link: {e}"), true);
+                        return self.notify(trf("Não abriu o link: {}", &[&e]), true);
                     }
                 }
                 Task::none()
@@ -3973,7 +4070,7 @@ impl App {
                         }
                         Err(e) if e == arbor_core::ops::NO_TRASH => self.no_trash_here(job.op),
                         Err(e) => {
-                            self.cards.push(format!("Erro: {e}"), detail, true, false);
+                            self.cards.push(trf("Erro: {}", &[&e]), detail, true, false);
                             Task::none()
                         }
                     };
@@ -3983,11 +4080,11 @@ impl App {
             Message::Info(text) => self.notify(text, false),
             Message::ArchiveCopied(result) => match result {
                 Ok(items) => self.put_on_clip(false, items),
-                Err(e) => self.notify(format!("Não copiou: {e}"), true),
+                Err(e) => self.notify(trf("Não copiou: {}", &[&e]), true),
             },
             Message::Opened { name, result } => match result {
                 Ok(()) => Task::none(),
-                Err(e) => self.notify(format!("Não abriu {name}: {e}"), true),
+                Err(e) => self.notify(trf("Não abriu {}: {}", &[&name, &e]), true),
             },
             Message::CancelJob(id) => {
                 // Na fila, ainda não começou: basta tirar.
@@ -4102,6 +4199,16 @@ impl App {
             }
         }
     }
+}
+
+/// Monitor menor que a janela padrão: encolhe (vale ao restaurar) e maximiza, para nada ficar fora da tela.
+fn fit_monitor() -> Task<Message> {
+    window::oldest().and_then(|id| {
+        window::monitor_size(id).then(move |monitor| match monitor.and_then(crate::window_fit::shrunk) {
+            Some(size) => window::resize(id, size).chain(window::maximize(id, true)),
+            None => Task::none(),
+        })
+    })
 }
 
 fn frecency_file() -> Option<PathBuf> {
@@ -4259,6 +4366,63 @@ mod tests {
         assert_eq!(tab.current().unwrap().name, "e");
         tab.edit_entries(false, |e| *e = vec![entry("a")].into());
         assert_eq!(tab.cursor, 0);
+    }
+
+    #[test]
+    fn a_soma_da_barra_acompanha_a_selecao_e_o_filtro() {
+        let mut tab = Tab::new(0, PathBuf::from("/"));
+        let sized = |n: &str, size| Entry::synthetic(n, false, size);
+        tab.edit_entries(false, |e| *e = vec![sized(".oculto", 1), sized("a", 10), sized("b", 200), sized("c", 3000)].into());
+        tab.selected = ["b"].map(PathBuf::from).into();
+        tab.cursor = tab.position(Path::new("b")).unwrap();
+        tab.retally();
+        assert_eq!(tab.tally.selected_bytes, 200);
+        // o cursor em outro item não entra na soma
+        tab.cursor = tab.position(Path::new("c")).unwrap();
+        tab.retally();
+        assert_eq!(tab.tally.selected_bytes, 200);
+        // um selecionado que já não existe na pasta não conta nem trava a soma
+        tab.selected = ["a", "c", "apagado"].map(PathBuf::from).into();
+        tab.retally();
+        assert_eq!((tab.tally.selected_bytes, tab.tally.hidden), (3010, 0));
+        tab.filter = "a".into();
+        tab.retally();
+        assert_eq!(tab.tally.hidden, 1, "ocultos só interessam ao filtro");
+    }
+
+    #[test]
+    fn localizar_devolve_a_posicao_do_primeiro_pedido() {
+        let mut tab = Tab::new(0, PathBuf::from("/"));
+        tab.edit_entries(false, |e| *e = ["a", "b", "c", "d"].map(entry).to_vec().into());
+        let wanted = ["d", "nao-existe", "b"].map(PathBuf::from);
+        let (at, found) = tab.locate(&wanted).unwrap();
+        assert_eq!((at, found), (3, ["b", "d"].map(PathBuf::from).into()), "a ordem é a de quem pediu, não a da lista");
+        assert!(tab.locate(&["x"].map(PathBuf::from)).is_none() && tab.locate(&[]).is_none());
+    }
+
+    #[test]
+    fn abrir_pasta_grande_deixa_o_cursor_no_primeiro_item() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let _in_runtime = runtime.enter();
+        let mut app = App::boot().0;
+        let (id, generation) = (app.tab().id, app.tab().generation);
+        app.tab_mut().path = std::env::temp_dir();
+        let snap = |names: &[&str], complete| Snapshot {
+            entries: names.iter().map(|n| entry(n)).collect::<Vec<_>>().into(),
+            complete,
+            elapsed: Duration::ZERO,
+            error: None,
+        };
+        // o primeiro trecho vem na ordem do disco: "m" não é o primeiro da pasta
+        let _ = app.on_listed(id, generation, snap(&["m", "z"], false));
+        app.tab_mut().cursor = 0;
+        let _ = app.on_listed(id, generation, snap(&["a", "b", "m", "z"], true));
+        assert_eq!(app.tab().current().unwrap().name, "a");
+        // já com a pasta lida, atualizar respeita onde a pessoa está
+        app.tab_mut().cursor = 2;
+        app.tab_mut().refreshing = true;
+        let _ = app.on_listed(id, generation, snap(&["a", "b", "c", "m", "z"], true));
+        assert_eq!(app.tab().current().unwrap().name, "m");
     }
 
     #[test]

@@ -412,10 +412,38 @@ impl App {
         task
     }
 
+    /// Onde o item sob o cursor está na janela.
+    fn cursor_point(&self) -> Point {
+        let tab = self.tab();
+        // a lista vai até o fim da janela; só o mini player pode ficar embaixo dela
+        let dock = if self.playing.as_ref().is_some_and(|p| p.docked) { crate::view::DOCK_H } else { 0.0 };
+        let top = self.window.height - dock - tab.viewport_h;
+        let pane = if self.dual && self.active == 1 { self.list_width() + 1.0 } else { 0.0 };
+        let left = self.side_total() + pane;
+        let (x, y, h) = if tab.grid {
+            let cols = self.grid_cols();
+            ((tab.cursor % cols) as f32 * self.cell_w() + 40.0, (tab.cursor / cols) as f32 * self.cell_h(), self.cell_h())
+        } else {
+            let row_h = self.row_h();
+            (64.0, tab.row_of(tab.cursor) as f32 * row_h, row_h)
+        };
+        // item rolado para fora da vista: o menu abre na beirada mais próxima dele
+        let y = (y - tab.scroll_y + h * 0.6).clamp(0.0, tab.viewport_h.max(0.0));
+        Point::new(left + x, top + y)
+    }
+
     /// Tecla Menu ou Shift+F10: menu do item sob o cursor (ou da pasta, se estiver vazia).
     pub(super) fn keyboard_menu(&mut self) -> Task<Message> {
+        let at = self.cursor_point();
         match self.tab().current().map(|e| (e.is_dir, e.path.clone())) {
-            Some((dir, path)) => self.open_menu(MenuKind::Item { dir }, Some(path)),
+            Some((dir, path)) => {
+                let task = self.open_menu(MenuKind::Item { dir }, Some(path));
+                // o mouse pode estar em qualquer canto: pelo teclado o menu sai do item
+                if let Overlay::Menu(m) = &mut self.overlay {
+                    m.at = at;
+                }
+                task
+            }
             None => {
                 let path = self.tab().path.clone();
                 self.open_menu(MenuKind::Background, Some(path))

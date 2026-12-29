@@ -2,6 +2,7 @@
 //! os itens visíveis cujo nome casa. "Selecionar mesmo tipo" usa a extensão do item sob o cursor.
 
 use super::{App, Message, PromptKind};
+use crate::i18n::trf;
 use arbor_core::search::Mask;
 use iced::Task;
 
@@ -38,7 +39,7 @@ impl App {
     pub(super) fn submit_mask(&mut self, kind: PromptKind, value: &str) -> Task<Message> {
         let add = kind == PromptKind::SelectMask;
         match self.select_mask(value, add) {
-            Some(0) => self.notify(format!("Nenhum item casa com {value}"), false),
+            Some(0) => self.notify(trf("Nenhum item casa com {}", &[&value]), false),
             Some(_) | None => Task::none(),
         }
     }

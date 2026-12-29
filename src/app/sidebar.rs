@@ -3,6 +3,7 @@
 //! entre sessões em `settings`.
 
 use super::{App, Message, SIDEBAR_W};
+use crate::i18n::trf;
 use iced::Task;
 use std::collections::HashSet;
 
@@ -119,7 +120,7 @@ impl App {
         let value = serialize_collapsed(&self.sidebar.collapsed);
         match crate::session::set_setting("sidebar_collapsed", &value) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou o estado da barra lateral: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou o estado da barra lateral: {}", &[&e]), true),
         }
     }
 
@@ -132,7 +133,7 @@ impl App {
     pub(super) fn save_sidebar_width(&mut self) -> Task<Message> {
         match crate::session::set_setting("sidebar_width", &format!("{:.0}", self.sidebar.width)) {
             Ok(()) => Task::none(),
-            Err(e) => self.notify(format!("Não salvou a largura da barra lateral: {e}"), true),
+            Err(e) => self.notify(trf("Não salvou a largura da barra lateral: {}", &[&e]), true),
         }
     }
 }

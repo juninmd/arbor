@@ -313,12 +313,13 @@ pub fn tab_rows(app: &App, full: bool) -> Column<'_, Message> {
                 .style(move |t: &Theme, s| theme::side_tab(t, s, selected))
                 .into()
         } else {
-            let b = button(container(tab_icon(p, i, selected)).center_x(Fill))
+            // sem dica: a barra aberta cobre a faixa assim que o mouse entra, e a dica ficava por cima dela
+            button(container(tab_icon(p, i, selected)).center_x(Fill))
                 .width(Fill)
                 .padding([7, 0])
                 .on_press(Message::SelectTab { pane, index: i })
-                .style(move |t: &Theme, s| theme::side_tab(t, s, selected));
-            tooltip(b, text(tab.title()).size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into()
+                .style(move |t: &Theme, s| theme::side_tab(t, s, selected))
+                .into()
         };
         let item =
             mouse_area(b).on_middle_press(Message::CloseTabAt { pane, index: i }).on_right_press(Message::TabMenu { pane, index: i });
@@ -331,12 +332,12 @@ pub fn tab_rows(app: &App, full: bool) -> Column<'_, Message> {
 pub fn new_tab_button(app: &App, full: bool) -> Element<'_, Message> {
     let pane = app.active;
     if !full {
-        let b = button(container(icon(Icon::Plus, 14.0, theme::now().ink2)).center_x(Fill))
+        return button(container(icon(Icon::Plus, 14.0, theme::now().ink2)).center_x(Fill))
             .width(Fill)
             .padding([7, 0])
             .on_press(Message::NewTabIn(pane))
-            .style(theme::ghost);
-        return tooltip(b, text(tr("Nova aba")).size(theme::TEXT_SM), tooltip::Position::Right).padding(8).style(theme::tooltip).into();
+            .style(theme::ghost)
+            .into();
     }
     button(
         row![

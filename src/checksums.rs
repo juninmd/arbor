@@ -1,6 +1,7 @@
 //! Criar e conferir somas SHA-256 no formato do `sha256sum` (`<hex>  nome`), como o "Criar/verificar CRC" do
 //! Total Commander. Um arquivo vira `nome.sha256`; vários viram `checksums.sha256` na pasta.
 
+use crate::i18n::{tr, trf};
 use crate::props::sha256;
 use std::path::{Path, PathBuf};
 
@@ -55,15 +56,15 @@ pub fn verify(sums: &Path) -> Result<String, String> {
     for (hex, name) in &entries {
         match sha256(&dir.join(name)) {
             Ok(h) if &h == hex => {}
-            Ok(_) => bad.push(format!("{name} (diferente)")),
-            Err(_) => bad.push(format!("{name} (faltando)")),
+            Ok(_) => bad.push(trf("{} (diferente)", &[&name])),
+            Err(_) => bad.push(trf("{} (faltando)", &[&name])),
         }
     }
     let ok = entries.len() - bad.len();
     if bad.is_empty() {
-        Ok(if ok == 1 { "1 arquivo confere".to_string() } else { format!("{ok} arquivos conferem") })
+        Ok(if ok == 1 { tr("1 arquivo confere").to_string() } else { trf("{} arquivos conferem", &[&ok]) })
     } else {
-        Err(format!("{ok} ok, {} com problema: {}", bad.len(), bad.join(", ")))
+        Err(trf("{} ok, {} com problema: {}", &[&ok, &bad.len(), &bad.join(", ")]))
     }
 }
 

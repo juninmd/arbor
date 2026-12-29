@@ -48,7 +48,7 @@ pub fn explain(e: std::io::Error, path: &Path) -> std::io::Error {
         return e;
     }
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    std::io::Error::new(e.kind(), format!("{name} está em uso por {}. Feche e tente de novo.", describe(&who)))
+    std::io::Error::new(e.kind(), crate::msg::f("{} está em uso por {}. Feche e tente de novo.", &[&name, &describe(&who)]))
 }
 
 #[cfg(target_os = "linux")]

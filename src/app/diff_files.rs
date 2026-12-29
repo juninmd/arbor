@@ -2,6 +2,7 @@
 //! comando "Comparar dois arquivos" para qualquer par. Binários vão para a prévia comum ou a ferramenta externa.
 
 use super::{content::blocking, App, Message, Overlay};
+use crate::i18n::trf;
 use crate::text_diff::{self, Failure, Outcome};
 use arbor_core::{materialize, Entry};
 use iced::keyboard::key::{Key, Named};
@@ -123,8 +124,8 @@ impl App {
             match crate::diff::first_difference(&a, &b) {
                 Ok(None) => Ok("Arquivos idênticos".into()),
                 Ok(Some(at)) => crate::diff::open_tool(&a, &b)
-                    .map(|tool| format!("Diferem a partir do byte {at}; abrindo no {tool}"))
-                    .map_err(|e| format!("Diferem a partir do byte {at}; {e}")),
+                    .map(|tool| trf("Diferem a partir do byte {}; abrindo no {}", &[&at, &tool]))
+                    .map_err(|e| trf("Diferem a partir do byte {}; {}", &[&at, &e])),
                 Err(e) => Err(e.to_string()),
             }
         })
